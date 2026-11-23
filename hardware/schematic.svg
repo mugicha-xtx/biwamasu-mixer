@@ -1,138 +1,154 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 mugicha_xtx -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 660" width="1160" height="660" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
-  <rect width="1160" height="660" fill="#f8fafc"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 690" width="1160" height="690" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+  <rect width="1160" height="690" fill="#f8fafc"/>
 
   <!-- Title Banner -->
   <text x="580" y="34" text-anchor="middle" font-size="20" font-weight="bold" fill="#0f172a">
     Biwamasu Mixer — Hardware Interconnect Schematic (MIT License)
   </text>
   <text x="580" y="56" text-anchor="middle" font-size="12.5" fill="#475569">
-    Dual Raspberry Pi Pico 2 H (RP2350) + Pimoroni Pico Omnibus + 2-Wire Direct 3 Mbps UART (GP0&#8594;GP1) + Pico Audio Pack
+    Dual Raspberry Pi Pico 2 H (RP2350) + Pimoroni Pico Omnibus + 3-Wire Full-Duplex 3 Mbps UART + Pico Audio Pack
   </text>
 
   <!-- CONSOLE HOST -->
-  <rect x="24" y="106" width="136" height="96" rx="10" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
-  <text x="92" y="138" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">Switch 2 Dock</text>
-  <text x="92" y="158" text-anchor="middle" font-size="11" fill="#334155">USB Audio 1.0</text>
-  <text x="92" y="176" text-anchor="middle" font-size="11" fill="#334155">48kHz / 16bit 2ch</text>
-  <text x="92" y="192" text-anchor="middle" font-size="10" fill="#64748b">(USB-A Port)</text>
+  <rect x="24" y="102" width="140" height="110" rx="10" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+  <text x="94" y="132" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">Switch 2 Dock</text>
+  <text x="94" y="152" text-anchor="middle" font-size="10.5" fill="#334155">USB Audio 1.0 Headset</text>
+  <text x="94" y="169" text-anchor="middle" font-size="10.5" fill="#334155">OUT: 48kHz 16b Stereo</text>
+  <text x="94" y="186" text-anchor="middle" font-size="10.5" fill="#334155">IN:  48kHz 16b Mic</text>
+  <text x="94" y="202" text-anchor="middle" font-size="9.5" fill="#64748b">(USB-A Port)</text>
 
   <!-- Optional ADuM3160 USB Isolator -->
-  <line x1="160" y1="154" x2="188" y2="154" stroke="#0284c7" stroke-width="3.5"/>
-  <rect x="188" y="112" width="132" height="84" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="2" stroke-dasharray="5,3"/>
-  <text x="254" y="136" text-anchor="middle" font-size="11" font-weight="bold" fill="#9a3412">USB Isolator</text>
-  <text x="254" y="153" text-anchor="middle" font-size="10.5" fill="#c2410c">(ADuM3160 / 12Mbps)</text>
-  <text x="254" y="170" text-anchor="middle" font-size="10" fill="#7c2d12">Recommended Option</text>
-  <text x="254" y="185" text-anchor="middle" font-size="9.5" fill="#9a3412">Breaks GND Loop</text>
-  <line x1="320" y1="154" x2="362" y2="154" stroke="#0284c7" stroke-width="3.5"/>
-  <text x="341" y="144" text-anchor="middle" font-size="10" font-weight="bold" fill="#0284c7">USB</text>
+  <line x1="164" y1="157" x2="190" y2="157" stroke="#0284c7" stroke-width="3.5"/>
+  <rect x="190" y="114" width="132" height="86" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="2" stroke-dasharray="5,3"/>
+  <text x="256" y="138" text-anchor="middle" font-size="11" font-weight="bold" fill="#9a3412">USB Isolator</text>
+  <text x="256" y="155" text-anchor="middle" font-size="10.5" fill="#c2410c">(ADuM3160 / 12Mbps)</text>
+  <text x="256" y="172" text-anchor="middle" font-size="10" fill="#7c2d12">Recommended Option</text>
+  <text x="256" y="187" text-anchor="middle" font-size="9.5" fill="#9a3412">Breaks GND Loop</text>
+  <line x1="322" y1="157" x2="358" y2="157" stroke="#0284c7" stroke-width="3.5"/>
+  <text x="340" y="147" text-anchor="middle" font-size="10" font-weight="bold" fill="#0284c7">USB</text>
 
   <!-- U1: Pico 1 TX Bridge (Standalone outside Omnibus) -->
-  <rect x="362" y="88" width="218" height="266" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2.5"/>
-  <rect x="362" y="132" width="16" height="44" rx="2" fill="#94a3b8" stroke="#334155" stroke-width="1.5"/>
-  <text x="472" y="114" text-anchor="middle" font-size="13.5" font-weight="bold" fill="#14532d">U1: Pico 2 H (TX)</text>
-  <text x="472" y="132" text-anchor="middle" font-size="10.5" fill="#166534">firmware/tx-bridge (RP2350)</text>
-  <text x="472" y="148" text-anchor="middle" font-size="10.5" fill="#166534">Standalone (NOT on Omnibus!)</text>
+  <rect x="358" y="84" width="222" height="296" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2.5"/>
+  <rect x="358" y="135" width="16" height="44" rx="2" fill="#94a3b8" stroke="#334155" stroke-width="1.5"/>
+  <text x="470" y="110" text-anchor="middle" font-size="13.5" font-weight="bold" fill="#14532d">U1: Pico 2 H (TX)</text>
+  <text x="470" y="128" text-anchor="middle" font-size="10.5" fill="#166534">firmware/tx-bridge (RP2350)</text>
+  <text x="470" y="144" text-anchor="middle" font-size="10.5" fill="#166534">Standalone (NOT on Omnibus!)</text>
 
-  <!-- U1 Pins (Right side) -->
-  <rect x="466" y="176" width="114" height="24" rx="4" fill="#ffffff" stroke="#15803d"/>
-  <text x="523" y="192" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">Pin 1: GP0 (TX)</text>
+  <!-- U1 Pins (Right side: Pins 1, 2, 3) -->
+  <rect x="462" y="166" width="118" height="24" rx="4" fill="#ffffff" stroke="#15803d"/>
+  <text x="521" y="182" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#0f172a">Pin 1: GP0 (TX)</text>
 
-  <rect x="466" y="216" width="114" height="24" rx="4" fill="#ffffff" stroke="#15803d"/>
-  <text x="523" y="232" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">Pin 3: GND</text>
+  <rect x="462" y="206" width="118" height="24" rx="4" fill="#ffffff" stroke="#0284c7"/>
+  <text x="521" y="222" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#0f172a">Pin 2: GP1 (RX)</text>
+
+  <rect x="462" y="246" width="118" height="24" rx="4" fill="#ffffff" stroke="#334155"/>
+  <text x="521" y="262" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#0f172a">Pin 3: GND</text>
 
   <!-- U1 Power Isolation Warning -->
-  <rect x="376" y="266" width="190" height="72" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
-  <text x="471" y="285" text-anchor="middle" font-size="11" font-weight="bold" fill="#991b1b">ISOLATED POWER RAILS</text>
-  <text x="471" y="302" text-anchor="middle" font-size="10" fill="#b91c1c">NEVER plug U1 directly into</text>
-  <text x="471" y="316" text-anchor="middle" font-size="10" fill="#b91c1c">Pico Omnibus! Do NOT wire</text>
-  <text x="471" y="330" text-anchor="middle" font-size="10" font-weight="bold" fill="#b91c1c">VBUS (40) / VSYS (39) / 3V3</text>
+  <rect x="372" y="290" width="194" height="74" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+  <text x="469" y="309" text-anchor="middle" font-size="11" font-weight="bold" fill="#991b1b">ISOLATED POWER RAILS</text>
+  <text x="469" y="325" text-anchor="middle" font-size="10" fill="#b91c1c">NEVER plug U1 directly into</text>
+  <text x="469" y="339" text-anchor="middle" font-size="10" fill="#b91c1c">Pico Omnibus! Do NOT wire</text>
+  <text x="469" y="353" text-anchor="middle" font-size="10" font-weight="bold" fill="#b91c1c">VBUS (40) / VSYS (39) / 3V3</text>
 
-  <!-- 2-Wire Short Female-to-Female Jumper Link (<= 10 cm) -->
-  <line x1="580" y1="188" x2="684" y2="188" stroke="#d97706" stroke-width="3.2"/>
-  <text x="632" y="174" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#b45309">3 Mbps UART</text>
-  <text x="632" y="203" text-anchor="middle" font-size="9.5" fill="#64748b">F-F Jumper (&lt;=10cm)</text>
+  <!-- 3-Wire Crossed Full-Duplex Jumper Link (Pins 1 & 2 crossed, Pin 3 straight) -->
+  <!-- Wire 1: U1 Pin 1 GP0(TX) [y=178] -> Omnibus Deck 1 Pin 2 "1" GP1(RX) [y=218] -->
+  <path d="M 580 178 C 625 178, 639 218, 684 218" fill="none" stroke="#d97706" stroke-width="3.2"/>
+  <text x="632" y="162" text-anchor="middle" font-size="10" font-weight="bold" fill="#b45309">3 Mbps Full-Duplex</text>
 
-  <line x1="580" y1="228" x2="684" y2="228" stroke="#1e293b" stroke-width="3.2"/>
-  <text x="632" y="244" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#1e293b">Common GND</text>
+  <!-- Wire 2: Omnibus Deck 1 Pin 1 "0" GP0(TX) [y=178] -> U1 Pin 2 GP1(RX) [y=218] -->
+  <path d="M 684 178 C 639 178, 625 218, 580 218" fill="none" stroke="#0284c7" stroke-width="3.0"/>
+  <text x="632" y="236" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#0369a1">Mic TX (GP0&#8594;GP1)</text>
+
+  <!-- Wire 3: U1 Pin 3 GND [y=258] -> Omnibus Deck 1 Pin 3 "[-]" GND [y=258] -->
+  <line x1="580" y1="258" x2="684" y2="258" stroke="#1e293b" stroke-width="3.2"/>
+  <text x="632" y="274" text-anchor="middle" font-size="10" font-weight="bold" fill="#1e293b">Common GND</text>
 
   <!-- Power Isolation Divider -->
-  <line x1="632" y1="262" x2="632" y2="352" stroke="#dc2626" stroke-width="2" stroke-dasharray="6,4"/>
-  <text x="632" y="368" text-anchor="middle" font-size="10" font-weight="bold" fill="#dc2626">2 Wires Only</text>
-  <text x="632" y="382" text-anchor="middle" font-size="9.5" fill="#dc2626">(No Power Wire)</text>
+  <line x1="632" y1="288" x2="632" y2="372" stroke="#dc2626" stroke-width="2" stroke-dasharray="6,4"/>
+  <text x="632" y="388" text-anchor="middle" font-size="10" font-weight="bold" fill="#dc2626">3 Wires Only</text>
+  <text x="632" y="402" text-anchor="middle" font-size="9.5" fill="#dc2626">(No Power Wire)</text>
 
   <!-- PIMORONI PICO OMNIBUS CONTAINER -->
-  <rect x="684" y="76" width="452" height="428" rx="12" fill="#f1f5f9" stroke="#334155" stroke-width="2.5"/>
+  <rect x="684" y="76" width="452" height="456" rx="12" fill="#f1f5f9" stroke="#334155" stroke-width="2.5"/>
   <text x="910" y="100" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">Pimoroni Pico Omnibus (Dual Expander)</text>
   <text x="910" y="117" text-anchor="middle" font-size="10.5" fill="#475569">All 40 pins wired 1:1 in parallel across Center + Deck 1 + Deck 2 (Align "USB" silkscreen!)</text>
 
-  <!-- Deck 1 (Left Empty Male Slot: Only Pin 2 & Pin 3 used) -->
-  <rect x="700" y="132" width="128" height="202" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.8"/>
-  <text x="764" y="152" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#334155">Deck 1 (Empty)</text>
-  <text x="764" y="167" text-anchor="middle" font-size="9.5" fill="#64748b">UART Tap Only</text>
+  <!-- Deck 1 (Left Empty Male Slot: Inner-right row pins "0", "1", "[-]") -->
+  <rect x="700" y="130" width="128" height="220" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.8"/>
+  <text x="764" y="148" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#334155">Deck 1 (Empty)</text>
+  <text x="764" y="161" text-anchor="middle" font-size="9" fill="#64748b">Inner-Right Row Only</text>
 
-  <rect x="706" y="176" width="116" height="24" rx="4" fill="#fef3c7" stroke="#b45309"/>
-  <text x="764" y="192" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#0f172a">Pin 2: GP1 (RX)</text>
+  <rect x="706" y="166" width="116" height="24" rx="4" fill="#e0f2fe" stroke="#0284c7"/>
+  <text x="764" y="182" text-anchor="middle" font-size="10" font-weight="bold" fill="#0f172a">"0": GP0 (TX)</text>
 
-  <rect x="706" y="216" width="116" height="24" rx="4" fill="#e2e8f0" stroke="#334155"/>
-  <text x="764" y="232" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#0f172a">Pin 3: GND</text>
+  <rect x="706" y="206" width="116" height="24" rx="4" fill="#fef3c7" stroke="#b45309"/>
+  <text x="764" y="222" text-anchor="middle" font-size="10" font-weight="bold" fill="#0f172a">"1": GP1 (RX)</text>
 
-  <text x="764" y="274" text-anchor="middle" font-size="9.5" fill="#b91c1c" font-weight="bold">Leave other 38 pins</text>
-  <text x="764" y="288" text-anchor="middle" font-size="9.5" fill="#b91c1c" font-weight="bold">UNCONNECTED</text>
-  <text x="764" y="314" text-anchor="middle" font-size="9.5" fill="#64748b">(Keep inside PP case)</text>
+  <rect x="706" y="246" width="116" height="24" rx="4" fill="#e2e8f0" stroke="#334155"/>
+  <text x="764" y="262" text-anchor="middle" font-size="10" font-weight="bold" fill="#0f172a">"[-]": GND</text>
+
+  <text x="764" y="294" text-anchor="middle" font-size="9.5" fill="#b91c1c" font-weight="bold">Leave other 37 pins</text>
+  <text x="764" y="308" text-anchor="middle" font-size="9.5" fill="#b91c1c" font-weight="bold">UNCONNECTED</text>
+  <text x="764" y="332" text-anchor="middle" font-size="9.5" fill="#64748b">(Keep inside PP case)</text>
 
   <!-- Internal Omnibus Bus Lines Deck 1 <-> Center -->
-  <line x1="828" y1="188" x2="852" y2="188" stroke="#64748b" stroke-width="2.5" stroke-dasharray="3,2"/>
-  <line x1="828" y1="228" x2="852" y2="228" stroke="#64748b" stroke-width="2.5" stroke-dasharray="3,2"/>
+  <line x1="828" y1="178" x2="852" y2="178" stroke="#0284c7" stroke-width="2.2" stroke-dasharray="3,2"/>
+  <line x1="828" y1="218" x2="852" y2="218" stroke="#b45309" stroke-width="2.2" stroke-dasharray="3,2"/>
+  <line x1="828" y1="258" x2="852" y2="258" stroke="#64748b" stroke-width="2.2" stroke-dasharray="3,2"/>
 
   <!-- Center Socket: U2 Pico 2 H (RX Mixer) -->
-  <rect x="852" y="132" width="134" height="202" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2.2"/>
-  <rect x="900" y="320" width="38" height="14" rx="2" fill="#94a3b8" stroke="#334155" stroke-width="1.5"/>
-  <text x="919" y="152" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#1e3a8a">Center Socket</text>
-  <text x="919" y="170" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#1e40af">U2: Pico 2 H</text>
-  <text x="919" y="186" text-anchor="middle" font-size="10" fill="#1e40af">(RX Mixer)</text>
-  <text x="919" y="206" text-anchor="middle" font-size="9.5" fill="#334155">firmware/rx-mixer</text>
-  <text x="919" y="224" text-anchor="middle" font-size="9.5" fill="#334155">UART0 RX: GP1</text>
-  <text x="919" y="240" text-anchor="middle" font-size="9.5" fill="#334155">I2S: GP9/10/11</text>
-  <text x="919" y="256" text-anchor="middle" font-size="9.5" fill="#334155">MUTE: GP22</text>
-  <text x="919" y="280" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#1e3a8a">USB Powered</text>
-  <text x="919" y="294" text-anchor="middle" font-size="9.5" fill="#1e3a8a">from PC Host</text>
+  <rect x="852" y="130" width="134" height="220" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2.2"/>
+  <rect x="900" y="336" width="38" height="14" rx="2" fill="#94a3b8" stroke="#334155" stroke-width="1.5"/>
+  <text x="919" y="150" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#1e3a8a">Center Socket</text>
+  <text x="919" y="168" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#1e40af">U2: Pico 2 H</text>
+  <text x="919" y="183" text-anchor="middle" font-size="10" fill="#1e40af">(RX Mixer / Core1 DSP)</text>
+  <text x="919" y="202" text-anchor="middle" font-size="9.5" fill="#334155">firmware/rx-mixer</text>
+  <text x="919" y="218" text-anchor="middle" font-size="9.5" fill="#334155">UART0 TX/RX: GP0/GP1</text>
+  <text x="919" y="234" text-anchor="middle" font-size="9.5" fill="#334155">I2S: GP9/10/11</text>
+  <text x="919" y="250" text-anchor="middle" font-size="9.5" fill="#334155">MUTE: GP22 / PWM: GP23</text>
+  <text x="919" y="268" text-anchor="middle" font-size="9.5" fill="#334155">6 Onboard Profiles</text>
+  <text x="919" y="294" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#1e3a8a">USB Powered</text>
+  <text x="919" y="308" text-anchor="middle" font-size="9.5" fill="#1e3a8a">from PC Host</text>
 
   <!-- Internal Omnibus Bus Lines Center <-> Deck 2 -->
-  <line x1="986" y1="188" x2="1010" y2="188" stroke="#0d9488" stroke-width="2.5" stroke-dasharray="3,2"/>
-  <line x1="986" y1="228" x2="1010" y2="228" stroke="#0d9488" stroke-width="2.5" stroke-dasharray="3,2"/>
-  <line x1="986" y1="268" x2="1010" y2="268" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="3,2"/>
+  <line x1="986" y1="198" x2="1010" y2="198" stroke="#0d9488" stroke-width="2.5" stroke-dasharray="3,2"/>
+  <line x1="986" y1="238" x2="1010" y2="238" stroke="#0d9488" stroke-width="2.5" stroke-dasharray="3,2"/>
+  <line x1="986" y1="278" x2="1010" y2="278" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="3,2"/>
 
   <!-- Deck 2: U3 Pimoroni Pico Audio Pack -->
-  <rect x="1010" y="132" width="114" height="202" rx="8" fill="#fae8ff" stroke="#86198f" stroke-width="2.2"/>
-  <text x="1067" y="152" text-anchor="middle" font-size="11" font-weight="bold" fill="#701a75">Deck 2 (Plug-in)</text>
-  <text x="1067" y="170" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#86198f">U3: Pico</text>
-  <text x="1067" y="185" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#86198f">Audio Pack</text>
-  <text x="1067" y="206" text-anchor="middle" font-size="9.5" fill="#581c87">PCM5100A DAC</text>
-  <text x="1067" y="222" text-anchor="middle" font-size="9.5" fill="#581c87">PAM8908 Amp</text>
+  <rect x="1010" y="130" width="114" height="220" rx="8" fill="#fae8ff" stroke="#86198f" stroke-width="2.2"/>
+  <text x="1067" y="150" text-anchor="middle" font-size="11" font-weight="bold" fill="#701a75">Deck 2 (Plug-in)</text>
+  <text x="1067" y="168" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#86198f">U3: Pico</text>
+  <text x="1067" y="183" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#86198f">Audio Pack</text>
+  <text x="1067" y="204" text-anchor="middle" font-size="9.5" fill="#581c87">PCM5100A DAC</text>
+  <text x="1067" y="220" text-anchor="middle" font-size="9.5" fill="#581c87">PAM8908 Amp</text>
   <text x="1067" y="242" text-anchor="middle" font-size="9.5" fill="#334155">VSYS/GND/I2S</text>
   <text x="1067" y="256" text-anchor="middle" font-size="9.5" fill="#334155">Direct via PCB</text>
-  <rect x="1019" y="272" width="96" height="48" rx="5" fill="#ffffff" stroke="#a21caf"/>
-  <text x="1067" y="290" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#701a75">3.5mm PHONES</text>
-  <text x="1067" y="305" text-anchor="middle" font-size="9" fill="#86198f">GAIN = LO GAIN</text>
+  <rect x="1019" y="278" width="96" height="54" rx="5" fill="#ffffff" stroke="#a21caf"/>
+  <text x="1067" y="296" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#701a75">3.5mm PHONES</text>
+  <text x="1067" y="311" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#701a75">&amp; LINE OUT</text>
+  <text x="1067" y="325" text-anchor="middle" font-size="9" fill="#86198f">GAIN = LO GAIN</text>
 
   <!-- PC HOST (Connected to U2 Center Socket USB) -->
-  <line x1="919" y1="334" x2="919" y2="378" stroke="#0284c7" stroke-width="3.5"/>
-  <text x="945" y="362" text-anchor="middle" font-size="10" font-weight="bold" fill="#0284c7">USB</text>
-  <rect x="752" y="378" width="334" height="106" rx="10" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
-  <text x="919" y="402" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">Windows PC Host</text>
-  <text x="919" y="422" text-anchor="middle" font-size="10.5" fill="#334155">Playback: Headphone (Biwamasu Mixer) — PC Audio Mix</text>
-  <text x="919" y="440" text-anchor="middle" font-size="10.5" fill="#334155">Capture:  Line (Biwamasu Mixer) — OBS Raw Pre-EQ</text>
-  <text x="919" y="458" text-anchor="middle" font-size="10.5" fill="#334155">HID: Setting Tool (11-Band EQ / Gains / Flash / Update)</text>
-  <text x="919" y="474" text-anchor="middle" font-size="9.5" fill="#64748b">(Use soft flexible data-capable Micro-USB cables)</text>
+  <line x1="919" y1="350" x2="919" y2="386" stroke="#0284c7" stroke-width="3.5"/>
+  <text x="945" y="372" text-anchor="middle" font-size="10" font-weight="bold" fill="#0284c7">USB</text>
+  <rect x="726" y="386" width="386" height="128" rx="10" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+  <text x="919" y="408" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">Windows PC Host (Dual UAC 2.0 + WebHID)</text>
+  <text x="919" y="427" text-anchor="middle" font-size="10.2" fill="#334155">Playback 1: Headphone (Biwamasu Mixer) — PC Audio Mix</text>
+  <text x="919" y="444" text-anchor="middle" font-size="10.2" fill="#334155">Capture:    Line (Biwamasu Mixer) — OBS Raw Pre-EQ</text>
+  <text x="919" y="461" text-anchor="middle" font-size="10.2" fill="#334155">Playback 2: Line Out (Biwamasu Mic to Switch2) — Voice Chat</text>
+  <text x="919" y="478" text-anchor="middle" font-size="10.2" fill="#334155">WebHID/USB: Browser Tuning &amp; 1-Click Update (web/index.html)</text>
+  <text x="919" y="498" text-anchor="middle" font-size="9.5" fill="#64748b">(Zero .exe install — self-contained offline-capable HTML)</text>
 
   <!-- Footnote -->
-  <rect x="24" y="524" width="1112" height="114" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
-  <text x="40" y="547" font-size="12" font-weight="bold" fill="#0f172a">Design &amp; Assembly Notes:</text>
-  <text x="40" y="567" font-size="11" fill="#334155">1. Solderless assembly using Pimoroni Pico Omnibus + 2 short female-to-female jumper wires (&lt;=10 cm). U2 and U3 plug directly into Omnibus (0 loose I2S wires).</text>
-  <text x="40" y="586" font-size="11" fill="#334155">2. U1 (TX) sits standalone beside Omnibus and connects ONLY Pin 1 (GP0) &#8594; Omnibus Pin 2 (GP1) and Pin 3 (GND) &#8594; Omnibus Pin 3 (GND).</text>
-  <text x="40" y="605" font-size="11" fill="#334155">3. Both U1 and U2 MUST be Raspberry Pi Pico 2 H (RP2350): RP2350 digital GPIOs are 3.3V failsafe when unpowered, and TX GP0 uses 2 mA / SLOW slew damping (no external 33-ohm resistor required).</text>
-  <text x="40" y="624" font-size="11" fill="#334155">4. For HDMI capture card setups with ground-loop hum, plug a commercial ADuM3160 12 Mbps USB isolator directly into the Switch 2 Dock USB-A port (away from the analog DAC).</text>
+  <rect x="24" y="550" width="1112" height="118" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="40" y="572" font-size="12" font-weight="bold" fill="#0f172a">Design &amp; Assembly Notes:</text>
+  <text x="40" y="592" font-size="11" fill="#334155">1. Solderless assembly using Pimoroni Pico Omnibus + 3 short female-to-female jumper wires (&lt;=20 cm). U2 and U3 plug directly into Omnibus (0 loose I2S wires).</text>
+  <text x="40" y="611" font-size="11" fill="#334155">2. Cross Pins 1 &amp; 2: U1 Pin 1 (GP0 TX) &#8594; Deck 1 "1" (GP1 RX), U1 Pin 2 (GP1 RX) &#8592; Deck 1 "0" (GP0 TX), and Pin 3 (GND) &#8596; Deck 1 "[-]" (GND).</text>
+  <text x="40" y="630" font-size="11" fill="#334155">3. Miswiring safety: U2 keeps GP0 in High-Z input mode until valid S2AUD002 frames lock on GP1; when voice chat is idle, GP0 sends only a 20B heartbeat every 500 ms.</text>
+  <text x="40" y="649" font-size="11" fill="#334155">4. For HDMI capture card setups with ground-loop hum, plug a commercial ADuM3160 12 Mbps USB isolator directly into the Switch 2 Dock USB-A port.</text>
 </svg>

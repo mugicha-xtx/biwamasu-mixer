@@ -18,12 +18,14 @@ required_files = [
     'licenses/tinyusb-MIT.txt',
     'licenses/cmsis-Apache-2.0.txt',
     'licenses/pico-printf-MIT.txt',
-    'licenses/fluentui-emoji-MIT.txt',
     'licenses/newlib-COPYING.txt',
     'presets/sample-peace.txt',
-    'host-gui/BiwamasuMixerGui.cs',
-    'scripts/Build-Gui.ps1',
+    'web/index.html',
+    'scripts/Build-Release.ps1',
     'scripts/Control-BiwamasuMixer.ps1',
+    'tests/test_tx_bridge_arm.py',
+    'tests/test_rx_dsp_arm.py',
+    'tests/test_web_tool.py',
     'images/overview.jpg',
     'images/wiring-2-uart-link.jpg',
     'images/wiring-3-case.jpg',
@@ -128,7 +130,7 @@ if __name__ == '__main__':
     ]
     email_rx = re.compile(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}')
 
-    spdx_exts = {'.c', '.h', '.pio', '.ps1', '.py', '.cs'}
+    spdx_exts = {'.c', '.h', '.pio', '.ps1', '.py', '.html', '.svg'}
     checked_files = 0
     spdx_files = 0
     clean_images = 0
