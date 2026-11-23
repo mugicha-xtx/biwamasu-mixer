@@ -1052,6 +1052,13 @@ fieldset.grp-box > legend {
         <div class="diag-meter-row"><span data-i18n="mtr_mic">Switch2へ送るマイク音</span><div class="diag-meter-bg"><div id="mtrChat" class="diag-meter-fill"></div></div><span id="dbChat" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
         <div class="diag-meter-row"><span data-i18n="mtr_out">ヘッドホン出力 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrOutL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrOutR" class="diag-meter-fill"></div></div></div><span id="dbOut" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:6px;border-top:1px solid #dcdfe4;flex-wrap:wrap;">
+          <span data-i18n="dg_clip">音割れした回数（0 dBFS超過）:</span>
+          <span style="display:inline-flex;align-items:center;gap:8px;">
+            <strong id="diagClips" style="font-family:var(--font-mono);">0 回</strong>
+            <button type="button" id="btnClearClips" class="wf-btn" style="height:22px;padding:0 8px;font-size:11.5px;" disabled data-i18n="btn_clear_clips">リセット</button>
+          </span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid #dcdfe4;flex-wrap:wrap;">
           <span style="font-size:11.5px;color:var(--text-sec);" data-i18n="lbl_tone_desc">イヤホン左右の配線確認用（左: 低めの音 ／ 右: 高めの音）</span>
           <button type="button" id="btnTestTone" class="wf-btn" style="min-width:136px;" disabled>左右テスト音: OFF</button>
         </div>
@@ -1063,17 +1070,11 @@ fieldset.grp-box > legend {
           <tbody>
             <tr><td data-i18n="dg_self">本体の動作チェック</td><td id="diagSelftest" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
             <tr><td data-i18n="dg_win">Windows側の音量設定</td><td id="diagWinVols" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            <tr><td data-i18n="dg_rx">Switch2からの受信パケット / エラー数</td><td id="diagUartRx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            <tr><td data-i18n="dg_tx">Switch2へのマイク送信パケット / 通信確認</td><td id="diagUartTx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            <tr><td data-i18n="dg_under">音途切れカウント (SW / PC / マイク / OBS)</td><td id="diagUnder" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            <tr><td data-i18n="dg_time">マイコン処理時間 (音声処理 / メイン処理)</td><td id="diagTiming" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            <tr>
-              <td data-i18n="dg_clip">音割れ回数 / 本体への保存回数</td>
-              <td style="text-align:right;">
-                <span id="diagClipsSaves" style="font-family:var(--font-mono);margin-right:6px;">--</span>
-                <button type="button" id="btnClearClips" class="wf-btn" style="height:21px;padding:0 7px;font-size:11px;" disabled data-i18n="btn_clear_clips">回数リセット</button>
-              </td>
-            </tr>
+            <tr><td data-i18n="dg_rx">Switch2からの音声受信</td><td id="diagUartRx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+            <tr><td data-i18n="dg_tx">Switch2へのマイク送信</td><td id="diagUartTx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+            <tr><td data-i18n="dg_under">音途切れカウント</td><td id="diagUnder" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+            <tr><td data-i18n="dg_time">マイコン処理時間</td><td id="diagTiming" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+            <tr><td data-i18n="dg_saves">本体への保存回数（接続中）</td><td id="diagSaves" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
           </tbody>
         </table>
       </fieldset>
@@ -1198,9 +1199,9 @@ fieldset.grp-box > legend {
       mtr_sw: 'Switch2の音 (L / R)', mtr_pc: 'PCの音 (L / R)', mtr_mic: 'Switch2へ送るマイク音', mtr_out: 'ヘッドホン出力 (L / R)',
       lbl_tone_desc: 'イヤホン左右の配線確認用（左: 低めの音 ／ 右: 高めの音）',
       grp_diag_hw: '通信・動作の状態（トラブル確認用）',
-      dg_self: '本体の動作チェック', dg_win: 'Windows側の音量設定', dg_rx: 'Switch2からの受信パケット / エラー数',
-      dg_tx: 'Switch2へのマイク送信パケット / 通信確認', dg_under: '音途切れカウント (SW / PC / マイク / OBS)',
-      dg_time: 'マイコン処理時間 (音声処理 / メイン処理)', dg_clip: '音割れ回数 / 本体への保存回数', btn_clear_clips: '回数リセット',
+      dg_self: '本体の動作チェック', dg_win: 'Windows側の音量設定', dg_rx: 'Switch2からの音声受信',
+      dg_tx: 'Switch2へのマイク送信', dg_under: '音途切れカウント',
+      dg_time: 'マイコン処理時間', dg_clip: '音割れした回数（0 dBFS超過）:', dg_saves: '本体への保存回数（接続中）', btn_clear_clips: 'リセット',
       dlg_help_title: '使い方・設定ヘルプ', btn_close: '閉じる',
       tone_off: '左右テスト音: OFF', tone_on: '左右テスト音: ON'
     },
@@ -1242,9 +1243,9 @@ fieldset.grp-box > legend {
       mtr_sw: 'Switch 2 Audio (L / R)', mtr_pc: 'PC Audio (L / R)', mtr_mic: 'Mic Sent to Switch 2', mtr_out: 'Headphone Out (L / R)',
       lbl_tone_desc: 'Left/Right wiring check tone (Left: lower pitch / Right: higher pitch)',
       grp_diag_hw: 'Link & Hardware Status (Troubleshooting)',
-      dg_self: 'Hardware Self-Test', dg_win: 'Windows Volume Levels', dg_rx: 'Packets from Switch 2 / CRC Errors',
-      dg_tx: 'Mic Packets to Switch 2 / Heartbeats', dg_under: 'Buffer Underflows (SW / PC / Mic / OBS)',
-      dg_time: 'MCU Peak Load (DSP ISR / Main Loop)', dg_clip: 'Clipped Samples / Flash Saves', btn_clear_clips: 'Reset Count',
+      dg_self: 'Hardware Self-Test', dg_win: 'Windows Volume Levels', dg_rx: 'Switch 2 Audio Link',
+      dg_tx: 'Mic Link to Switch 2', dg_under: 'Buffer Underflows',
+      dg_time: 'MCU Peak Processing Time', dg_clip: 'Clipped Samples (Over 0 dBFS):', dg_saves: 'Flash Saves (This Session)', btn_clear_clips: 'Reset',
       dlg_help_title: 'User Guide & Setup Help', btn_close: 'Close',
       tone_off: 'L/R Test Tone: OFF', tone_on: 'L/R Test Tone: ON'
     }
@@ -2181,9 +2182,9 @@ fieldset.grp-box > legend {
       $('dbPc').textContent   = peakToDbStr(Math.max(state.meters.pcL, state.meters.pcR));
       $('dbChat').textContent = peakToDbStr(state.meters.chat);
       $('dbOut').textContent  = peakToDbStr(Math.max(state.meters.outL, state.meters.outR));
-      $('diagClipsSaves').textContent = state.lang === 'ja'
-        ? `${state.clips} / ${state.saves} 回`
-        : `${state.clips} / ${state.saves}`;
+      $('diagClips').textContent = state.lang === 'ja' ? `${state.clips} 回` : String(state.clips);
+      $('diagClips').style.color = state.clips > 0 ? 'var(--red)' : 'var(--text)';
+      $('diagSaves').textContent = state.lang === 'ja' ? `${state.saves} 回` : String(state.saves);
     }
 
     updateStatusUi();
@@ -2275,14 +2276,24 @@ fieldset.grp-box > legend {
           $('diagSelftest').textContent = state.lastSelftestLine === 0
             ? (ja ? '正常 (OK)' : 'OK (PASS)')
             : (ja ? `異常 (line ${state.lastSelftestLine})` : `FAIL (line ${state.lastSelftestLine})`);
-          $('diagWinVols').textContent = `PC ${state.winSpkDb.toFixed(1)} dB / Mic ${state.winChatDb.toFixed(1)} dB`;
-          $('diagUartRx').textContent = `${p11.getUint32(8, true)} / err ${p11.getUint32(16, true)}`;
-          $('diagUartTx').textContent = `${p11.getUint32(20, true)} / ${p11.getUint32(24, true)}`;
-          $('diagUnder').textContent = `${p11.getUint32(36, true)} / ${p11.getUint32(40, true)} / ${p11.getUint32(44, true)} / ${p11.getUint32(32, true)}`;
-          $('diagTiming').textContent = `${p1.getUint32(52, true)} µs / ${p1.getUint32(56, true)} µs`;
-          $('diagClipsSaves').textContent = ja
-            ? `${state.clips} / ${state.saves} 回`
-            : `${state.clips} / ${state.saves}`;
+          const spkMute = (state.winMuteFlags & 1) ? (ja ? ' (ミュート)' : ' (Muted)') : '';
+          const micMute = (state.winMuteFlags & 4) ? (ja ? ' (ミュート)' : ' (Muted)') : '';
+          $('diagWinVols').textContent = ja
+            ? `PC音 ${state.winSpkDb.toFixed(1)} dB${spkMute} ／ マイク送信 ${state.winChatDb.toFixed(1)} dB${micMute}`
+            : `PC ${state.winSpkDb.toFixed(1)} dB${spkMute} / Mic ${state.winChatDb.toFixed(1)} dB${micMute}`;
+          $('diagUartRx').textContent = ja
+            ? `受信 ${p11.getUint32(8, true)} ／ エラー ${p11.getUint32(16, true)}`
+            : `Pkts ${p11.getUint32(8, true)} / Err ${p11.getUint32(16, true)}`;
+          $('diagUartTx').textContent = ja
+            ? `音声 ${p11.getUint32(20, true)} ／ 待機通信 ${p11.getUint32(24, true)}`
+            : `Audio ${p11.getUint32(20, true)} / HB ${p11.getUint32(24, true)}`;
+          $('diagUnder').textContent = ja
+            ? `SW:${p11.getUint32(36, true)} / PC:${p11.getUint32(40, true)} / マイク:${p11.getUint32(44, true)} / OBS:${p11.getUint32(32, true)}`
+            : `SW:${p11.getUint32(36, true)} / PC:${p11.getUint32(40, true)} / Mic:${p11.getUint32(44, true)} / OBS:${p11.getUint32(32, true)}`;
+          $('diagTiming').textContent = ja
+            ? `音声処理 ${p1.getUint32(52, true)} µs ／ メイン ${p1.getUint32(56, true)} µs`
+            : `DSP ${p1.getUint32(52, true)} µs / Main ${p1.getUint32(56, true)} µs`;
+          $('diagSaves').textContent = ja ? `${state.saves} 回` : String(state.saves);
         }
         state.diagTick = (state.diagTick + 1) % 12;
       }
@@ -2643,9 +2654,8 @@ fieldset.grp-box > legend {
     if (!state.dev) return;
     await withHidLock(() => sendHidCmd([0x53, 0xa5]));
     state.clips = 0;
-    $('diagClipsSaves').textContent = state.lang === 'ja'
-      ? `0 / ${state.saves} 回`
-      : `0 / ${state.saves}`;
+    $('diagClips').textContent = state.lang === 'ja' ? '0 回' : '0';
+    $('diagClips').style.color = 'var(--text)';
   });
 
   async function saveToDevice(slotIdx) {
