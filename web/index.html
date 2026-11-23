@@ -547,7 +547,7 @@ fieldset.grp-box > legend {
   background: #e8f2fc;
 }
 
-/* Favorite ListBox */
+/* Profile ListBox */
 .prof-listbox {
   background: #ffffff;
   border: 1px solid var(--border-ctrl);
@@ -944,12 +944,12 @@ fieldset.grp-box > legend {
 </div>
 
 <!-- ======================================================================= -->
-<!-- MODAL 3: プロファイル選択・管理 (Pico 2 H本体保存・最大6個)                 -->
+<!-- MODAL 3: プロファイル選択・管理 (ミキサー本体保存・最大6個)                 -->
 <!-- ======================================================================= -->
 <div id="modalProfiles" class="modal-backdrop">
   <div class="modal-win" style="max-width:560px;">
     <div class="modal-titlebar">
-      <strong data-i18n="dlg_prof_title">プロファイルの選択・管理（Pico 2 H本体に6個まで保存）</strong>
+      <strong data-i18n="dlg_prof_title">プロファイルの選択・管理（ミキサー本体に6個まで保存）</strong>
       <button type="button" class="modal-close-x" data-close="modalProfiles">✕</button>
     </div>
     <div class="modal-content">
@@ -963,7 +963,7 @@ fieldset.grp-box > legend {
         </div>
       </div>
       <div style="margin-top:8px;font-size:11.5px;color:var(--text-sec);" data-i18n="lbl_prof_note">
-        ※プロファイル 1〜6 はすべてPico 2 H本体のメモリに保存されます。あとでファームウェアを更新しても消えずにそのまま残ります。
+        ※プロファイル 1〜6 はすべてミキサー本体のメモリに保存されます。あとでファームウェアを更新しても消えずにそのまま残ります。
       </div>
     </div>
     <div class="modal-footer">
@@ -974,12 +974,12 @@ fieldset.grp-box > legend {
 </div>
 
 <!-- ======================================================================= -->
-<!-- MODAL 3B: Pico 2 H本体にプロファイルを保存 (保存先スロット + 名前指定)    -->
+<!-- MODAL 3B: ミキサー本体にプロファイルを保存 (保存先スロット + 名前指定)    -->
 <!-- ======================================================================= -->
 <div id="modalSave" class="modal-backdrop">
   <div class="modal-win" style="max-width:480px;">
     <div class="modal-titlebar">
-      <strong data-i18n="dlg_save_title">Pico 2 H本体にプロファイルを保存</strong>
+      <strong data-i18n="dlg_save_title">ミキサー本体にプロファイルを保存</strong>
       <button type="button" class="modal-close-x" data-close="modalSave">✕</button>
     </div>
     <div class="modal-content">
@@ -1012,7 +1012,7 @@ fieldset.grp-box > legend {
     </div>
     <div class="modal-content">
       <div style="font-size:12px;color:var(--text-sec);margin-bottom:8px;" data-i18n="lbl_flash_intro">
-        基板の白い BOOTSEL ボタンを押したり、専用ドライバ（Zadigなど）を入れたりしなくても、このままブラウザから書き換えられます。（Pico 2 H本体に保存したプロファイル 1〜6 も消えずにそのまま残ります）
+        基板の白い BOOTSEL ボタンを押したり、専用ドライバ（Zadigなど）を入れたりしなくても、このままブラウザから書き換えられます。（ミキサー本体に保存したプロファイル 1〜6 も消えずにそのまま残ります）
       </div>
 
       <fieldset class="grp-box">
@@ -1102,7 +1102,7 @@ fieldset.grp-box > legend {
             <tr><td data-i18n="dg_tx">Switch2へのマイク送信</td><td id="diagUartTx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
             <tr><td data-i18n="dg_under">音途切れカウント</td><td id="diagUnder" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
             <tr><td data-i18n="dg_time">マイコン処理時間</td><td id="diagTiming" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            <tr><td data-i18n="dg_saves">Pico 2 Hへの保存回数（接続中）</td><td id="diagSaves" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+            <tr><td data-i18n="dg_saves">ミキサー本体への保存回数（接続中）</td><td id="diagSaves" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
           </tbody>
         </table>
       </fieldset>
@@ -1153,7 +1153,7 @@ fieldset.grp-box > legend {
     ja: [
       {
         title: '1. 基本の使い方',
-        body: `1. 右上の「接続する(C)」を押して、出てきた「Biwamasu Mixer」を選んで接続します。\n\n2. 最初はイヤホンを耳に着けず机に置いたまま、マスター音量を少しずつ動かしてちょうどいい音量を探してみてください。（初期設定は -45.0 dB です。スライダーをダブルクリックすると初期値に戻ります）\n\n3. 好みの設定ができたら、右下の「本体に保存(S)」（または Ctrl+S）を押して、保存するプロファイル枠（1〜6）と名前を決めて保存しましょう。Pico 2 H本体のメモリに記憶されるので、保存したあとはこのページを閉じてしまって大丈夫です。（保存した瞬間も音は途切れず、PCを再起動したりUSBを抜き差ししたりしても設定は自動で戻ります）`
+        body: `1. 右上の「接続する(C)」を押して、出てきた「Biwamasu Mixer」を選んで接続します。\n\n2. 最初はイヤホンを耳に着けず机に置いたまま、マスター音量を少しずつ動かしてちょうどいい音量を探してみてください。（初期設定は -45.0 dB です。スライダーをダブルクリックすると初期値に戻ります）\n\n3. 好みの設定ができたら、右下の「本体に保存(S)」（または Ctrl+S）を押して、保存するプロファイル枠（1〜6）と名前を決めて保存しましょう。ミキサー本体のメモリに記憶されるので、保存したあとはこのページを閉じてしまって大丈夫です。（保存した瞬間も音は途切れず、PCを再起動したりUSBを抜き差ししたりしても設定は自動で戻ります）`
       },
       {
         title: '2. Windows・OBS・ゲームチャット',
@@ -1165,7 +1165,7 @@ fieldset.grp-box > legend {
       },
       {
         title: '4. プロファイル（6枠）と更新',
-        body: `■ プロファイル機能（最大6個）\nイヤホンごと・ゲームごとの音量バランスやEQ設定を、最大6個までPico 2 H本体に名前を付けて保存し、「プロファイル」欄から1クリックで切り替えられます。\n\n■ ファームウェアのアップデート\n「Pico書込ツール (組立・更新)」から、基板のボタンを押さずにワンクリックで新しいファームウェアへ書き換えられます。書き換えても、Pico 2 H本体に保存したプロファイル 1〜6 の中身は消えずにそのまま残ります。（詳しい配線方法やノイズ対策などのFAQは、GitHubの README を見てください）`
+        body: `■ プロファイル機能（最大6個）\nイヤホンごと・ゲームごとの音量バランスやEQ設定を、最大6個までミキサー本体に名前を付けて保存し、「プロファイル」欄から1クリックで切り替えられます。\n\n■ ファームウェアのアップデート\n「Pico書込ツール (組立・更新)」から、基板のボタンを押さずにワンクリックで新しいファームウェアへ書き換えられます。書き換えても、ミキサー本体に保存したプロファイル 1〜6 の中身は消えずにそのまま残ります。（詳しい配線方法やノイズ対策などのFAQは、GitHubの README を見てください）`
       }
     ],
     en: [
@@ -1213,15 +1213,15 @@ fieldset.grp-box > legend {
       ai_step1: '1. AIへの依頼文を作る（入力しなくてもOK）', ai_lbl_model: 'イヤホン・ヘッドホン名:', ai_lbl_goal: '音の好み・やりたいこと:',
       ai_hint: 'コピーした依頼文を ChatGPT / Claude / Gemini などに送って、出てきた設定を下に貼り付けてください。',
       btn_copy_prompt: 'AIへの依頼文をコピー', ai_step2: '2. AIの回答や Equalizer APO のテキストを貼り付け', btn_apply_paste: '読み込んで反映',
-      dlg_prof_title: 'プロファイルの選択・管理（Pico 2 H本体に6個まで保存）',
+      dlg_prof_title: 'プロファイルの選択・管理（ミキサー本体に6個まで保存）',
       btn_prof_switch: '選んだ枠に切り替え', btn_prof_save: '今の設定をこの枠に保存...', btn_prof_rename: '名前を変える...', btn_prof_factory: '6個すべて初期化...',
-      lbl_prof_note: '※プロファイル 1〜6 はすべてPico 2 H本体のメモリに保存されます。あとでファームウェアを更新しても消えずにそのまま残ります。',
-      dlg_save_title: 'Pico 2 H本体にプロファイルを保存',
+      lbl_prof_note: '※プロファイル 1〜6 はすべてミキサー本体のメモリに保存されます。あとでファームウェアを更新しても消えずにそのまま残ります。',
+      dlg_save_title: 'ミキサー本体にプロファイルを保存',
       lbl_save_slot: '1. 保存先のプロファイル枠を選ぶ（1〜6）:',
       lbl_save_name: '2. 保存するプロファイル名（日本語は約10文字まで）:',
       btn_do_save: '保存する', btn_cancel: 'キャンセル',
       dlg_flash_title: 'Pico 2 H ファームウェア書き込み（組み立て・アップデート）',
-      lbl_flash_intro: '基板の白い BOOTSEL ボタンを押したり、専用ドライバ（Zadigなど）を入れたりしなくても、このままブラウザから書き換えられます。（Pico 2 H本体に保存したプロファイル 1〜6 も消えずにそのまま残ります）',
+      lbl_flash_intro: '基板の白い BOOTSEL ボタンを押したり、専用ドライバ（Zadigなど）を入れたりしなくても、このままブラウザから書き換えられます。（ミキサー本体に保存したプロファイル 1〜6 も消えずにそのまま残ります）',
       grp_flash_rx: 'PC側（Pico② / Biwamasu Mixer）', btn_flash_rx: 'ブラウザからワンクリック更新 (PC側)', btn_rx_drive: '手動用ドライブを開く', btn_dl_rx: 'PC側 .uf2 を保存',
       grp_flash_tx: 'Switch2側（Pico① / Biwamasu Mixer TX）', lbl_tx_note: '※Pico① を更新するときだけ、Pico① のUSBケーブルを一時的にPCへ繋いでから押してください。',
       btn_flash_tx: 'ブラウザからワンクリック更新 (Switch2側)', btn_tx_drive: '手動用ドライブを開く', btn_dl_tx: 'Switch2側 .uf2 を保存',
@@ -1233,7 +1233,7 @@ fieldset.grp-box > legend {
       grp_diag_hw: '通信・動作の状態（トラブル確認用）',
       dg_self: '本体の動作チェック', dg_win: 'Windows側の音量設定', dg_rx: 'Switch2からの音声受信',
       dg_tx: 'Switch2へのマイク送信', dg_under: '音途切れカウント',
-      dg_time: 'マイコン処理時間', dg_clip: '音割れした回数（0 dBFS超過）:', dg_saves: 'Pico 2 Hへの保存回数（接続中）', btn_clear_clips: 'リセット',
+      dg_time: 'マイコン処理時間', dg_clip: '音割れした回数（0 dBFS超過）:', dg_saves: 'ミキサー本体への保存回数（接続中）', btn_clear_clips: 'リセット',
       dlg_help_title: '使い方・設定ヘルプ', btn_close: '閉じる',
       tone_off: '左右テスト音: OFF', tone_on: '左右テスト音: ON'
     },
@@ -1261,10 +1261,10 @@ fieldset.grp-box > legend {
       ai_step1: '1. Generate AI Prompt (Optional)', ai_lbl_model: 'Headphones / IEM Model:', ai_lbl_goal: 'Sound Preference:',
       ai_hint: 'Copy the prompt, send it to ChatGPT / Claude / Gemini, and paste the output below.',
       btn_copy_prompt: 'Copy Prompt for AI', ai_step2: '2. Paste AI Reply or Equalizer APO Text', btn_apply_paste: 'Load & Apply',
-      dlg_prof_title: 'Manage Profiles (Up to 6 Stored on Pico 2 H)',
+      dlg_prof_title: 'Manage Profiles (Up to 6 Stored on Mixer)',
       btn_prof_switch: 'Switch to Selected', btn_prof_save: 'Save Current Here...', btn_prof_rename: 'Rename...', btn_prof_factory: 'Reset All 6...',
-      lbl_prof_note: 'Profiles 1-6 are stored in Pico 2 H flash memory and stay intact even after firmware updates.',
-      dlg_save_title: 'Save Profile to Pico 2 H',
+      lbl_prof_note: 'Profiles 1-6 are stored in mixer flash memory and stay intact even after firmware updates.',
+      dlg_save_title: 'Save Profile to Mixer',
       lbl_save_slot: '1. Choose Target Profile Slot (1-6):',
       lbl_save_name: '2. Profile Name (up to 31 UTF-8 bytes):',
       btn_do_save: 'Save', btn_cancel: 'Cancel',
@@ -2802,7 +2802,7 @@ fieldset.grp-box > legend {
   async function resetCurrentSlot() {
     if (!state.dev) return;
     const ok = confirm(state.lang === 'ja'
-      ? '今開いているプロファイルを初期状態（EQオフ / マスター音量 -45.0 dB）に戻しますか？\n（※右下の「本体に保存」を押すまでは、Pico 2 H本体のメモリには上書きされません）'
+      ? '今開いているプロファイルを初期状態（EQオフ / マスター音量 -45.0 dB）に戻しますか？\n（※右下の「本体に保存」を押すまでは、ミキサー本体のメモリには上書きされません）'
       : 'Reset the current Profile to default settings (EQ Off / Master -45.0 dB)?\n(Pico 2 H flash memory is not overwritten until you save.)');
     if (!ok) return;
     await withHidLock(() => sendHidCmd([0x52, 0xa5, 0x00]));
@@ -2815,7 +2815,7 @@ fieldset.grp-box > legend {
   async function factoryResetAll() {
     if (!state.dev) return;
     const ok = confirm(state.lang === 'ja'
-      ? 'プロファイル 1〜6 の中身をすべて初期状態に戻して、Pico 2 H本体に上書き保存します。本当に初期化していいですか？'
+      ? 'プロファイル 1〜6 の中身をすべて初期状態に戻して、ミキサー本体に上書き保存します。本当に初期化していいですか？'
       : 'Initialize all Profiles 1-6 back to factory defaults and overwrite Pico 2 H memory?');
     if (!ok) return;
     await withHidLock(() => sendHidCmd([0x52, 0xa5, 0x01]));
@@ -2830,7 +2830,7 @@ fieldset.grp-box > legend {
     if (!state.dev || slot === state.activeSlot) return;
     if (state.dirty) {
       const ok = confirm(state.lang === 'ja'
-        ? '今の設定がまだPico 2 H本体に保存されていません。保存せずに別のプロファイルへ切り替えますか？'
+        ? '今の設定がまだミキサー本体に保存されていません。保存せずに別のプロファイルへ切り替えますか？'
         : 'Current changes are not saved to Pico 2 H yet. Switch Profiles without saving?');
       if (!ok) {
         $('selSlotQuick').value = String(state.activeSlot);
@@ -3337,7 +3337,7 @@ fieldset.grp-box > legend {
     }
 
     logFw(ja
-      ? '更新が完了しました！Pico 2 H本体に保存したプロファイル 1〜6 もそのまま残っています。'
+      ? '更新が完了しました！ミキサー本体に保存したプロファイル 1〜6 もそのまま残っています。'
       : 'Update complete! Your 6 saved Profiles on Pico 2 H remain intact.', false);
     if (roleLabel === 'RX' && ('hid' in navigator)) {
       setTimeout(async () => {
