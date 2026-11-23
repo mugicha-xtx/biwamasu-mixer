@@ -184,16 +184,16 @@ function makeMockEl(id) {{
     click: () => {{}},
     setPointerCapture: () => {{}},
     getContext: () => ({{
-      setTransform: () => {{}}, fillRect: () => {{}}, beginPath: () => {{}},
-      moveTo: () => {{}}, lineTo: () => {{}}, stroke: () => {{}},
-      fillText: () => {{}}, closePath: () => {{}}, fill: () => {{}}, rect: () => {{}}
+      setTransform: () => {{}}, clearRect: () => {{}}, fillRect: () => {{}}, strokeRect: () => {{}},
+      beginPath: () => {{}}, moveTo: () => {{}}, lineTo: () => {{}}, stroke: () => {{}},
+      fillText: () => {{}}, closePath: () => {{}}, fill: () => {{}}, rect: () => {{}}, arc: () => {{}}
     }})
   }};
 }}
 
 const elements = new Map();
 for (const id of htmlIds) elements.set(id, makeMockEl(id));
-const dynamicIdPattern = /^(eqRow|eqOn|eqType|eqFc|eqGain|eqQ)\\d+$/;
+const dynamicIdPattern = /^(eqRow|eqOn|eqType|eqFc|eqRng|eqGain|eqQ)\\d+$/;
 const missingIds = [];
 
 globalThis.window = {{
@@ -214,7 +214,8 @@ globalThis.document = {{
     return null;
   }},
   querySelectorAll: () => [],
-  createElement: (tag) => makeMockEl(tag)
+  createElement: (tag) => makeMockEl(tag),
+  createTextNode: (s) => ({{ textContent: s }})
 }};
 Object.defineProperty(globalThis, 'navigator', {{
   configurable: true,

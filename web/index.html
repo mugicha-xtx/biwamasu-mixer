@@ -6,39 +6,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self';">
-<title>Biwamasu Mixer — Tuning &amp; Control</title>
+<title>Biwamasu-Mixer Setting tool</title>
 <style>
 :root {
-  --bg-root: #101216;
-  --bg-header: #15181e;
-  --bg-panel: #1a1e26;
-  --bg-panel-sub: #14171d;
-  --bg-row: #202530;
-  --bg-row-hover: #262c39;
-  --border: #2b313e;
-  --border-strong: #3a4253;
-  --accent: #e02532;
-  --accent-hover: #f23542;
-  --accent-muted: rgba(224, 37, 50, 0.16);
-  --ok: #35b267;
-  --warn: #dba028;
-  --danger: #e02532;
-  --text: #eceff4;
-  --text-sec: #9aa3b4;
-  --text-dim: #646d7e;
-  --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, "Yu Gothic UI", "Meiryo", sans-serif;
-  --font-mono: "Consolas", "Cascadia Mono", "SFMono-Regular", monospace;
+  --desk-bg: #dce3ec;
+  --form-bg: #f0f0f0;
+  --panel-bg: #f7f7f7;
+  --input-bg: #ffffff;
+  --border-win: #88929e;
+  --border-grp: #d0d4da;
+  --border-ctrl: #adadad;
+  --border-hover: #0078d7;
+  --blue: #0078d7;
+  --blue-dark: #005499;
+  --blue-soft: #e5f1fb;
+  --amber: #dc9e0c;
+  --amber-bg: #fff4ce;
+  --green: #106c30;
+  --red: #b4161b;
+  --text: #1b1f23;
+  --text-sec: #545b64;
+  --text-dis: #8d939b;
+  --font-ui: "Yu Gothic UI", "Segoe UI", "Meiryo", sans-serif;
+  --font-mono: "Consolas", "BIZ UDGothic", monospace;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body {
   margin: 0;
   padding: 0;
-  background: var(--bg-root);
+  min-height: 100vh;
+  background: var(--desk-bg);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.4;
-  -webkit-font-smoothing: antialiased;
   user-select: none;
 }
 input, select, textarea, button {
@@ -46,539 +47,476 @@ input, select, textarea, button {
   font-size: inherit;
   color: inherit;
 }
-.mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
+
+.page-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 12px 28px;
 }
 
-/* Top Navigation Bar (Adrenalin Style) */
-.topbar {
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  height: 48px;
-  background: var(--bg-header);
-  border-bottom: 1px solid var(--border);
-  padding: 0 16px;
+/* WinForms Main Window Frame */
+.win-form {
+  width: 100%;
+  max-width: 684px;
+  background: var(--form-bg);
+  border: 1px solid var(--border-win);
+  border-radius: 5px 5px 3px 3px;
+  box-shadow: 0 8px 26px rgba(18, 28, 42, 0.18);
+  overflow: visible;
 }
-.topbar-left {
-  display: flex;
-  align-items: stretch;
-  gap: 24px;
-}
-.brand {
+
+/* Windows Title Bar */
+.win-titlebar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  font-size: 14px;
-  text-transform: uppercase;
+  justify-content: space-between;
+  height: 31px;
+  padding: 0 10px;
+  background: linear-gradient(180deg, #dbe8f6 0%, #c9dcf0 100%);
+  border-bottom: 1px solid #b4c7dc;
+  border-radius: 4px 4px 0 0;
 }
-.brand-mark {
-  width: 4px;
-  height: 20px;
-  background: var(--accent);
+.win-title-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: #162230;
 }
-.brand-ver {
-  font-family: var(--font-mono);
+.fish-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.lang-toggle {
+  display: inline-flex;
+  border: 1px solid #9ab0c7;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #f5f8fc;
+}
+.lang-btn {
+  border: none;
+  background: transparent;
+  padding: 1px 7px;
   font-size: 11px;
+  cursor: pointer;
+  color: #3a4a5c;
+}
+.lang-btn.active {
+  background: var(--blue);
+  color: #fff;
   font-weight: 600;
-  color: var(--text-sec);
-  background: var(--bg-row);
-  border: 1px solid var(--border);
-  padding: 1px 6px;
+}
+
+/* MenuStrip */
+.menustrip {
+  display: flex;
+  align-items: center;
+  height: 25px;
+  padding: 0 6px;
+  background: #f9f9fa;
+  border-bottom: 1px solid #dcdcdc;
+  position: relative;
+  z-index: 20;
+}
+.menu-item {
+  position: relative;
+}
+.menu-trigger {
+  height: 23px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
   border-radius: 2px;
 }
-.nav-tabs {
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
+.menu-trigger:hover, .menu-item.open .menu-trigger {
+  background: var(--blue-soft);
+  border-color: #99d1ff;
 }
-.nav-tab {
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  padding: 0 16px;
-  color: var(--text-sec);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  cursor: pointer;
-  transition: color 0.12s, border-color 0.12s, background 0.12s;
+.menu-dropdown {
+  display: none;
+  position: absolute;
+  top: 23px;
+  left: 0;
+  min-width: 235px;
+  background: #ffffff;
+  border: 1px solid #a0a0a0;
+  box-shadow: 2px 3px 8px rgba(0,0,0,0.16);
+  padding: 3px 0;
+  z-index: 40;
 }
-.nav-tab:hover {
-  color: var(--text);
-  background: rgba(255,255,255,0.02);
+.menu-item.open .menu-dropdown {
+  display: block;
 }
-.nav-tab.active {
-  color: var(--text);
-  border-bottom-color: var(--accent);
-}
-.topbar-right {
+.menu-cmd {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  width: 100%;
+  padding: 4px 14px 4px 24px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+  position: relative;
+  white-space: nowrap;
+}
+.menu-cmd:hover:not(:disabled) {
+  background: #e5f1fb;
+}
+.menu-cmd:disabled {
+  color: var(--text-dis);
+  cursor: default;
+}
+.menu-cmd .chk {
+  position: absolute;
+  left: 8px;
+  font-weight: 700;
+  color: var(--blue);
+}
+.menu-sep {
+  height: 1px;
+  background: #e2e4e7;
+  margin: 3px 6px;
 }
 
-/* Buttons */
-.btn {
+/* Warning Banner (only if browser lacks WebHID or file://) */
+.warn-strip {
+  display: none;
+  background: #fff3cd;
+  border-bottom: 1px solid #e0be63;
+  color: #664d03;
+  padding: 7px 12px;
+  font-size: 12px;
+}
+.warn-strip.show { display: block; }
+
+/* Main Body Container */
+.win-body {
+  padding: 10px 12px 8px;
+}
+
+/* Classic WinForms GroupBox */
+fieldset.grp-box {
+  margin: 0 0 9px 0;
+  padding: 7px 12px 10px;
+  border: 1px solid var(--border-grp);
+  border-radius: 3px;
+  background: var(--form-bg);
+}
+fieldset.grp-box > legend {
+  padding: 0 5px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+/* Standard WinForms Buttons & Inputs */
+.wf-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 30px;
+  height: 27px;
   padding: 0 12px;
-  background: var(--bg-row);
-  border: 1px solid var(--border-strong);
+  background: linear-gradient(180deg, #fdfdfd 0%, #eaeaea 100%);
+  border: 1px solid var(--border-ctrl);
   border-radius: 2px;
   color: var(--text);
-  font-weight: 600;
   font-size: 12px;
   cursor: pointer;
-  transition: background 0.1s, border-color 0.1s;
   white-space: nowrap;
 }
-.btn:hover:not(:disabled) {
-  background: var(--bg-row-hover);
-  border-color: var(--text-sec);
+.wf-btn:hover:not(:disabled) {
+  background: var(--blue-soft);
+  border-color: var(--border-hover);
 }
-.btn:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
+.wf-btn:active:not(:disabled) {
+  background: #cce4f7;
+  border-color: var(--blue-dark);
 }
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+.wf-btn:disabled {
+  background: #efefef;
+  border-color: #cccccc;
+  color: var(--text-dis);
+  cursor: default;
 }
-.btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+.wf-btn-primary {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px rgba(0, 120, 215, 0.35);
 }
-.btn-sm {
-  height: 25px;
-  padding: 0 9px;
-  font-size: 11.5px;
-}
-.btn-mute {
-  min-width: 58px;
-  height: 26px;
-  padding: 0 8px;
-  font-size: 11px;
-  letter-spacing: 0.03em;
-}
-.btn-mute.muted {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-/* Status Indicators */
-.conn-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 11px;
-  background: var(--bg-panel-sub);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  font-size: 12px;
+.wf-btn-save-dirty {
+  background: linear-gradient(180deg, #fff8df 0%, #ffe69c 100%);
+  border-color: #c98a00;
   font-weight: 600;
 }
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--text-dim);
-}
-.dot.ok { background: var(--ok); }
-.dot.warn { background: var(--warn); }
-.dot.err { background: var(--danger); }
 
-.dirty-badge {
-  display: none;
-  align-items: center;
+.wf-select, .wf-text, .wf-num {
   height: 24px;
-  padding: 0 8px;
-  background: rgba(219, 160, 40, 0.15);
-  border: 1px solid var(--warn);
-  color: var(--warn);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  padding: 0 6px;
+  background: var(--input-bg);
+  border: 1px solid var(--border-ctrl);
   border-radius: 2px;
 }
-.dirty-badge.visible { display: inline-flex; }
-
-/* Profile Strip */
-.profile-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 16px;
-  background: var(--bg-panel-sub);
-  border-bottom: 1px solid var(--border);
-  flex-wrap: wrap;
+.wf-select:focus, .wf-text:focus, .wf-num:focus {
+  outline: none;
+  border-color: var(--blue);
 }
-.profile-slots {
-  display: flex;
+.wf-select:disabled, .wf-text:disabled, .wf-num:disabled {
+  background: #efefef;
+  color: var(--text-dis);
+}
+.wf-num {
+  width: 68px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+.wf-text { user-select: text; }
+
+.wf-chk {
+  display: inline-flex;
   align-items: center;
   gap: 4px;
-  flex-wrap: wrap;
-}
-.slot-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-left: 3px solid transparent;
-  border-radius: 2px;
-  color: var(--text-sec);
-  font-size: 12px;
-  font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
-.slot-btn:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--bg-row);
-}
-.slot-btn.active {
-  color: var(--text);
-  background: var(--bg-row);
-  border-color: var(--border-strong);
-  border-left-color: var(--accent);
-}
-.slot-num {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-dim);
-}
-.slot-btn.active .slot-num { color: var(--accent); }
-.profile-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.text-input {
-  height: 26px;
-  padding: 0 8px;
-  background: var(--bg-root);
-  border: 1px solid var(--border-strong);
-  border-radius: 2px;
-  color: var(--text);
-  user-select: text;
-}
-.text-input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
+.wf-chk input { margin: 0; }
 
-/* Telemetry Banner */
-.status-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 16px;
-  background: var(--bg-header);
-  border-bottom: 1px solid var(--border);
-  font-size: 11.5px;
-  color: var(--text-sec);
-  flex-wrap: wrap;
-}
-.status-items {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  flex-wrap: wrap;
-}
-.status-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Main Workspace Grid */
-.workspace {
-  padding: 12px 16px 20px;
-  max-width: 1560px;
-  margin: 0 auto;
-}
-.tab-view { display: none; }
-.tab-view.active { display: block; }
-
-.tuning-grid {
-  display: grid;
-  grid-template-columns: 430px 1fr;
-  gap: 12px;
-  align-items: start;
-}
-@media (max-width: 1120px) {
-  .tuning-grid { grid-template-columns: 1fr; }
-}
-
-/* Adrenalin Panels */
-.panel {
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-}
-.panel-hdr {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 12px;
-  background: var(--bg-panel-sub);
-  border-bottom: 1px solid var(--border);
-}
-.panel-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-.panel-title::before {
-  content: "";
-  display: inline-block;
-  width: 3px;
-  height: 13px;
-  background: var(--accent);
-}
-.panel-body {
-  padding: 12px;
-}
-
-/* Mixer Channel Strips */
-.ch-card {
-  background: var(--bg-panel-sub);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  padding: 10px 12px;
-  margin-bottom: 8px;
-}
-.ch-card:last-child { margin-bottom: 0; }
-.ch-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-.ch-label {
-  font-weight: 600;
-  font-size: 12.5px;
-}
-.ch-sub {
-  font-size: 11px;
-  color: var(--text-dim);
-  margin-left: 6px;
-}
-.ch-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.num-box {
-  width: 68px;
-  height: 26px;
-  padding: 0 6px;
-  background: var(--bg-root);
-  border: 1px solid var(--border-strong);
-  border-radius: 2px;
-  text-align: right;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 12px;
-  user-select: text;
-}
-.num-box:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-.unit {
-  font-size: 11px;
-  color: var(--text-sec);
-  width: 18px;
-}
-
-/* Adrenalin Range Sliders */
-.slider-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 22px;
-}
-input[type="range"].adr-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 6px;
-  background: var(--bg-row);
-  border: 1px solid var(--border);
-  border-radius: 1px;
-  outline: none;
-  margin: 0;
-}
-input[type="range"].adr-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 12px;
-  height: 18px;
-  background: var(--text);
-  border: 1px solid #000;
-  border-radius: 1px;
-  cursor: ew-resize;
-}
-input[type="range"].adr-slider:hover::-webkit-slider-thumb {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-input[type="range"].adr-slider:disabled {
-  opacity: 0.4;
-}
-
-.cap-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-  padding-top: 7px;
-  border-top: 1px solid var(--border);
-  font-size: 11.5px;
-  color: var(--text-sec);
-}
-
-/* Meter Bars */
-.meter-group {
-  margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.meter-track {
-  position: relative;
-  height: 6px;
-  background: #0d0f13;
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-.meter-fill {
-  height: 100%;
-  width: 0%;
-  background: var(--ok);
-  transition: width 0.04s linear;
-}
-.meter-fill.hot { background: var(--warn); }
-.meter-fill.clip { background: var(--danger); }
-.meter-hold {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--text);
-  left: 0%;
-  opacity: 0.75;
-}
-
-/* Adrenalin Toggle & Segmented Control */
-.toggle-lbl {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 12px;
-}
-.toggle-sw {
-  position: relative;
-  width: 34px;
-  height: 18px;
-  background: var(--bg-root);
-  border: 1px solid var(--border-strong);
-  border-radius: 2px;
-  transition: background 0.12s, border-color 0.12s;
-}
-.toggle-sw::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  background: var(--text-sec);
-  border-radius: 1px;
-  transition: transform 0.12s, background 0.12s;
-}
-input[type="checkbox"].sr-only {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-input[type="checkbox"].sr-only:checked + .toggle-sw {
-  background: var(--accent-muted);
-  border-color: var(--accent);
-}
-input[type="checkbox"].sr-only:checked + .toggle-sw::after {
-  transform: translateX(16px);
-  background: var(--accent);
-}
-
-.seg-group {
-  display: inline-flex;
-  border: 1px solid var(--border-strong);
-  border-radius: 2px;
-  overflow: hidden;
-}
-.seg-btn {
-  height: 25px;
-  padding: 0 10px;
-  background: var(--bg-root);
-  border: none;
-  border-right: 1px solid var(--border-strong);
-  color: var(--text-sec);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.seg-btn:last-child { border-right: none; }
-.seg-btn.active {
-  background: var(--accent);
-  color: #fff;
-}
-
-/* EQ Section */
-.eq-toolbar {
+/* Connection Group Layout */
+.conn-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
 }
-.eq-toolbar-grp {
+.conn-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.conn-line1 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   flex-wrap: wrap;
 }
-.eq-canvas-box {
-  position: relative;
+.conn-state {
+  font-weight: 600;
+}
+.conn-state.ok { color: var(--green); }
+.conn-sub {
+  font-size: 11.8px;
+  color: var(--text-sec);
+}
+.conn-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Volume Balance Rows (Replica of AudioSliderControl) */
+.vol-row {
+  display: grid;
+  grid-template-columns: 122px 1fr 70px 22px 66px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+@media (max-width: 600px) {
+  .vol-row {
+    grid-template-columns: 105px 1fr 64px 18px 60px;
+    gap: 5px;
+  }
+}
+.vol-lbl {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.slider-canvas {
   width: 100%;
-  height: 230px;
-  background: #101318;
-  border: 1px solid var(--border);
-  margin-bottom: 10px;
+  height: 36px;
+  display: block;
+  cursor: pointer;
+  touch-action: none;
+}
+.slider-canvas.disabled {
+  cursor: default;
+}
+.unit-lbl {
+  font-size: 12px;
+  color: var(--text);
+}
+.vol-divider {
+  border: none;
+  border-top: 1px solid #d5d8de;
+  margin: 6px 0 8px;
+}
+.cap-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: -2px 0 4px;
+  font-size: 11.5px;
+  color: var(--text-sec);
+}
+
+/* Equalizer Group */
+.eq-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.eq-left-opts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.eq-btn-grp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.eq-summary {
+  font-size: 11.8px;
+  color: var(--text-sec);
+}
+
+/* Utility 2x3 Button Grid */
+.util-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+@media (max-width: 580px) {
+  .util-grid { grid-template-columns: 1fr; }
+}
+.util-grid .wf-btn {
+  width: 100%;
+}
+
+/* Bottom Action Row */
+.bottom-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0 6px;
+  flex-wrap: wrap;
+}
+.bottom-left, .bottom-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Bottom WinForms StatusStrip */
+.status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  padding: 2px 10px;
+  background: #e9ebee;
+  border-top: 1px solid #d0d4da;
+  border-radius: 0 0 3px 3px;
+  font-size: 11.5px;
+  color: var(--text-sec);
+}
+.status-strip.clip {
+  background: #fde8e8;
+  color: var(--red);
+  font-weight: 600;
+}
+.status-strip.dirty {
+  color: #8a5a00;
+}
+
+/* Drag-and-Drop Overlay */
+.win-form.drag-over {
+  outline: 2px dashed var(--blue);
+  outline-offset: -4px;
+}
+
+/* Classic WinForms Modal Dialogs */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 28, 38, 0.38);
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 14px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-win {
+  width: 100%;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--form-bg);
+  border: 1px solid var(--border-win);
+  border-radius: 5px 5px 3px 3px;
+  box-shadow: 0 10px 32px rgba(0,0,0,0.28);
+}
+.modal-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 10px;
+  background: linear-gradient(180deg, #dbe8f6 0%, #c9dcf0 100%);
+  border-bottom: 1px solid #b4c7dc;
+  border-radius: 4px 4px 0 0;
+  flex-shrink: 0;
+}
+.modal-close-x {
+  width: 26px;
+  height: 22px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.modal-close-x:hover {
+  background: #e81123;
+  color: #fff;
+}
+.modal-content {
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-grp);
+  background: #ebebeb;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+/* EQ Detail Modal Specifics */
+.eq-graph-box {
+  background: #ffffff;
+  border: 1px solid #b8bcc4;
+  height: 190px;
+  margin-bottom: 6px;
 }
 #eqCanvas {
   width: 100%;
@@ -586,497 +524,600 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
   display: block;
   cursor: crosshair;
 }
-.eq-hint {
-  font-size: 11px;
-  color: var(--text-dim);
-  margin-bottom: 8px;
-  display: flex;
-  justify-content: space-between;
-}
-
-.eq-table {
+.eq-band-table {
   width: 100%;
   border-collapse: collapse;
+  background: #ffffff;
+  border: 1px solid #c6cad0;
   font-size: 12px;
 }
-.eq-table th {
-  text-align: left;
-  padding: 5px 6px;
-  background: var(--bg-panel-sub);
-  border-bottom: 1px solid var(--border);
-  color: var(--text-sec);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.eq-table td {
+.eq-band-table th {
+  background: #eef0f3;
+  border-bottom: 1px solid #c6cad0;
   padding: 4px 6px;
-  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-weight: 600;
 }
-.eq-table tr.selected {
-  background: rgba(224, 37, 50, 0.08);
+.eq-band-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid #e5e7eb;
 }
-.eq-sel {
-  height: 24px;
-  background: var(--bg-root);
-  border: 1px solid var(--border-strong);
-  border-radius: 2px;
-  padding: 0 4px;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-}
-.eq-num {
-  width: 74px;
-  height: 24px;
-  padding: 0 6px;
-  background: var(--bg-root);
-  border: 1px solid var(--border-strong);
-  border-radius: 2px;
-  text-align: right;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  user-select: text;
-}
-.eq-num:focus, .eq-sel:focus {
-  outline: none;
-  border-color: var(--accent);
+.eq-band-table tr.selected {
+  background: #e8f2fc;
 }
 
-/* System & Firmware Update Grid */
-.sys-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+/* Profile ListBox */
+.prof-listbox {
+  background: #ffffff;
+  border: 1px solid var(--border-ctrl);
+  min-height: 186px;
 }
-@media (max-width: 960px) {
-  .sys-grid { grid-template-columns: 1fr; }
+.prof-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid #eceef1;
+  cursor: pointer;
 }
-.kv-table {
-  width: 100%;
-  border-collapse: collapse;
+.prof-item:hover { background: #f2f7fd; }
+.prof-item.selected {
+  background: var(--blue);
+  color: #fff;
 }
-.kv-table td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-}
-.kv-table td:first-child {
+.prof-item.selected .prof-meta { color: #e2effb; }
+.prof-meta {
+  font-size: 11px;
   color: var(--text-sec);
-  width: 48%;
-}
-.kv-table td:last-child {
   font-family: var(--font-mono);
-  text-align: right;
 }
 
-.fw-box {
-  background: var(--bg-panel-sub);
-  border: 1px solid var(--border);
-  padding: 12px;
-  margin-bottom: 10px;
+/* Meter Bars in Diagnostics Modal */
+.diag-meter-row {
+  display: grid;
+  grid-template-columns: 135px 1fr 56px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
 }
-.progress-track {
-  height: 8px;
-  background: #0d0f13;
-  border: 1px solid var(--border);
-  margin: 8px 0;
+.diag-meter-bg {
+  position: relative;
+  height: 11px;
+  background: #e2e5ea;
+  border: 1px solid #b5bac2;
+  overflow: hidden;
 }
-.progress-fill {
+.diag-meter-fill {
   height: 100%;
   width: 0%;
-  background: var(--accent);
-  transition: width 0.08s linear;
+  background: #1ca449;
 }
-.log-box {
-  background: #0d0f13;
-  border: 1px solid var(--border);
-  padding: 8px 10px;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--text-sec);
-  min-height: 64px;
-  max-height: 150px;
+.diag-meter-fill.hot { background: #e09b00; }
+.diag-meter-fill.clip { background: #d1242f; }
+
+/* Help Split Layout */
+.help-split {
+  display: grid;
+  grid-template-columns: 205px 1fr;
+  gap: 10px;
+  min-height: 330px;
+}
+@media (max-width: 600px) {
+  .help-split { grid-template-columns: 1fr; }
+}
+.help-topics {
+  background: #ffffff;
+  border: 1px solid var(--border-ctrl);
   overflow-y: auto;
-  white-space: pre-wrap;
-  user-select: text;
 }
-
-/* Modal Dialog (AI / Text Import) */
-.modal-backdrop {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.72);
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-  padding: 16px;
-}
-.modal-backdrop.open { display: flex; }
-.modal {
+.help-topic-btn {
+  display: block;
   width: 100%;
-  max-width: 680px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-strong);
-  border-radius: 2px;
-}
-.modal-body { padding: 12px; }
-.code-area {
-  width: 100%;
-  height: 180px;
-  background: #0d0f13;
-  border: 1px solid var(--border-strong);
-  color: var(--text);
-  font-family: var(--font-mono);
+  padding: 7px 9px;
+  border: none;
+  border-bottom: 1px solid #eef0f2;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
   font-size: 12px;
-  padding: 8px;
-  resize: vertical;
-  user-select: text;
 }
-.code-area:focus { outline: none; border-color: var(--accent); }
-
-.banner-warn {
-  display: none;
-  padding: 10px 16px;
-  background: rgba(224, 37, 50, 0.14);
-  border-bottom: 1px solid var(--accent);
-  color: var(--text);
+.help-topic-btn.active {
+  background: var(--blue);
+  color: #fff;
   font-weight: 600;
 }
-.banner-warn.show { display: block; }
+.help-body {
+  background: #ffffff;
+  border: 1px solid var(--border-ctrl);
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  line-height: 1.55;
+  user-select: text;
+  overflow-y: auto;
+  max-height: 380px;
+}
+
+.progress-box {
+  height: 14px;
+  background: #e4e7eb;
+  border: 1px solid #b0b5bd;
+  margin: 6px 0;
+  overflow: hidden;
+}
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: #06b025;
+  transition: width 0.08s linear;
+}
 </style>
 </head>
 <body>
 
-<div id="browserWarn" class="banner-warn"></div>
-
-<header class="topbar">
-  <div class="topbar-left">
-    <div class="brand">
-      <span class="brand-mark"></span>
-      <span>BIWAMASU MIXER</span>
-      <span class="brand-ver" id="uiLatestVer">v1.0.0</span>
+<div class="page-wrap">
+  <div class="win-form" id="mainWinForm">
+    <!-- Title Bar -->
+    <div class="win-titlebar">
+      <div class="win-title-left">
+        <svg class="fish-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#1a8cff" d="M21.5 12c-2.4-3.6-6.2-5.5-10.3-5.5-2.6 0-5 .8-6.9 2.2L1.5 6.5v11l2.8-2.2c1.9 1.4 4.3 2.2 6.9 2.2 4.1 0 7.9-1.9 10.3-5.5z"/>
+          <circle cx="16.2" cy="10.6" r="1.3" fill="#ffffff"/>
+          <circle cx="16.5" cy="10.6" r="0.65" fill="#0d2238"/>
+        </svg>
+        <strong>Biwamasu-Mixer Setting tool</strong>
+      </div>
+      <div class="lang-toggle">
+        <button type="button" class="lang-btn active" id="langJa">JP</button>
+        <button type="button" class="lang-btn" id="langEn">EN</button>
+      </div>
     </div>
-    <nav class="nav-tabs">
-      <button type="button" class="nav-tab active" data-tab="tuning" data-i18n="tab_tuning">ミキサー &amp; EQ</button>
-      <button type="button" class="nav-tab" data-tab="system" data-i18n="tab_system">システム &amp; 更新</button>
-    </nav>
-  </div>
-  <div class="topbar-right">
-    <span id="dirtyBadge" class="dirty-badge" data-i18n="unsaved">未保存の変更</span>
-    <button type="button" id="btnRevert" class="btn btn-sm" disabled data-i18n="btn_discard">変更を破棄</button>
-    <button type="button" id="btnSave" class="btn btn-primary btn-sm" disabled data-i18n="btn_save">本体に保存 (Ctrl+S)</button>
-    <div class="conn-pill">
-      <span id="connDot" class="dot"></span>
-      <span id="connText" data-i18n="disconnected">未接続</span>
-    </div>
-    <button type="button" id="btnConnect" class="btn btn-primary" data-i18n="btn_connect">デバイス接続</button>
-    <div class="seg-group">
-      <button type="button" class="seg-btn active" id="langJa">JP</button>
-      <button type="button" class="seg-btn" id="langEn">EN</button>
-    </div>
-  </div>
-</header>
 
-<!-- Profile Strip -->
-<section class="profile-strip">
-  <div class="profile-slots" id="profileSlots"></div>
-  <div class="profile-actions">
-    <span style="color:var(--text-sec);font-size:11.5px;" data-i18n="prof_name_lbl">プロファイル名:</span>
-    <input type="text" id="inpProfileName" class="text-input" maxlength="31" style="width:165px;" disabled placeholder="Profile 1">
-    <button type="button" id="btnResetSlot" class="btn btn-sm" disabled data-i18n="btn_reset_slot">初期値に戻す</button>
-    <button type="button" id="btnExportJson" class="btn btn-sm" disabled data-i18n="btn_export_json">JSON書出</button>
-    <button type="button" id="btnImportJson" class="btn btn-sm" disabled data-i18n="btn_import_json">JSON読込</button>
-    <input type="file" id="fileJsonIn" accept=".json" style="display:none;">
-  </div>
-</section>
-
-<!-- Telemetry Status Bar -->
-<section class="status-bar">
-  <div class="status-items">
-    <span class="status-item"><span id="dotRxLink" class="dot"></span><span id="txtRxLink">Switch2 受信 (GP1): --</span></span>
-    <span class="status-item"><span id="dotTxLink" class="dot"></span><span id="txtTxLink">Switch2 マイク逆送 (GP0): --</span></span>
-    <span class="status-item"><span id="dotObs" class="dot"></span><span id="txtObs">OBS 録音: --</span></span>
-    <span class="status-item"><span id="dotSwMic" class="dot"></span><span id="txtSwMic">Switch2 ボイチャ: --</span></span>
-  </div>
-  <div class="status-items">
-    <span class="mono" id="txtVersions">RX: -- / TX: --</span>
-    <span class="status-item">
-      <span class="mono" id="txtClips">Clip: 0</span>
-      <button type="button" id="btnClearClips" class="btn btn-sm" style="height:20px;padding:0 6px;font-size:10.5px;" disabled>Reset</button>
-    </span>
-  </div>
-</section>
-
-<main class="workspace">
-  <!-- TAB 1: TUNING (MIXER & EQ) -->
-  <div id="tab-tuning" class="tab-view active">
-    <div class="tuning-grid">
-      <!-- Left: Hardware Mixer -->
-      <div class="panel">
-        <div class="panel-hdr">
-          <div class="panel-title" data-i18n="hdr_mixer">チャンネル・ミキサー</div>
-          <button type="button" id="btnToneQuick" class="btn btn-sm" disabled>L/R テスト音: OFF</button>
-        </div>
-        <div class="panel-body">
-
-          <!-- Master Output -->
-          <div class="ch-card">
-            <div class="ch-top">
-              <div>
-                <span class="ch-label" data-i18n="ch_master">マスター出力</span>
-                <span class="ch-sub" data-i18n="ch_master_sub">PHONES / LINE OUT</span>
-              </div>
-              <div class="ch-controls">
-                <input type="number" id="numMaster" class="num-box" step="0.5" min="-80" max="6" value="-45.0" disabled>
-                <span class="unit">dB</span>
-                <button type="button" id="muteMaster" class="btn btn-mute" disabled>MUTE</button>
-              </div>
-            </div>
-            <div class="slider-wrap">
-              <input type="range" id="sldMaster" class="adr-slider" min="-80" max="6" step="0.5" value="-45" disabled>
-            </div>
-            <div class="meter-group">
-              <div class="meter-track"><div id="mtrOutL" class="meter-fill"></div><div id="hldOutL" class="meter-hold"></div></div>
-              <div class="meter-track"><div id="mtrOutR" class="meter-fill"></div><div id="hldOutR" class="meter-hold"></div></div>
-            </div>
-            <div class="cap-row">
-              <label class="toggle-lbl">
-                <input type="checkbox" id="chkCap" class="sr-only" disabled>
-                <span class="toggle-sw"></span>
-                <span data-i18n="cap_lbl">最大音量ストッパー (誤操作防止)</span>
-              </label>
-              <div class="ch-controls">
-                <input type="number" id="numCap" class="num-box" step="0.5" min="-60" max="6" value="-15.0" style="width:62px;height:23px;" disabled>
-                <span class="unit">dB</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Switch 2 Game Audio -->
-          <div class="ch-card">
-            <div class="ch-top">
-              <div>
-                <span class="ch-label" data-i18n="ch_game">Switch2 ゲーム音</span>
-                <span class="ch-sub" data-i18n="ch_game_sub">OBS生音には非干渉</span>
-              </div>
-              <div class="ch-controls">
-                <input type="number" id="numGame" class="num-box" step="0.5" min="-60" max="24" value="0.0" disabled>
-                <span class="unit">dB</span>
-                <button type="button" id="muteGame" class="btn btn-mute" disabled>MUTE</button>
-              </div>
-            </div>
-            <div class="slider-wrap">
-              <input type="range" id="sldGame" class="adr-slider" min="-60" max="24" step="0.5" value="0" disabled>
-            </div>
-            <div class="meter-group">
-              <div class="meter-track"><div id="mtrSwL" class="meter-fill"></div><div id="hldSwL" class="meter-hold"></div></div>
-              <div class="meter-track"><div id="mtrSwR" class="meter-fill"></div><div id="hldSwR" class="meter-hold"></div></div>
-            </div>
-          </div>
-
-          <!-- PC Audio Trim -->
-          <div class="ch-card">
-            <div class="ch-top">
-              <div>
-                <span class="ch-label" data-i18n="ch_pc">PC 音声補正</span>
-                <span class="ch-sub mono" id="txtWinVol">Win: 0.0 dB</span>
-              </div>
-              <div class="ch-controls">
-                <input type="number" id="numPc" class="num-box" step="0.5" min="-24" max="24" value="0.0" disabled>
-                <span class="unit">dB</span>
-                <button type="button" id="mutePc" class="btn btn-mute" disabled>MUTE</button>
-              </div>
-            </div>
-            <div class="slider-wrap">
-              <input type="range" id="sldPc" class="adr-slider" min="-24" max="24" step="0.5" value="0" disabled>
-            </div>
-            <div class="meter-group">
-              <div class="meter-track"><div id="mtrPcL" class="meter-fill"></div><div id="hldPcL" class="meter-hold"></div></div>
-              <div class="meter-track"><div id="mtrPcR" class="meter-fill"></div><div id="hldPcR" class="meter-hold"></div></div>
-            </div>
-          </div>
-
-          <!-- Mic Send to Switch 2 -->
-          <div class="ch-card">
-            <div class="ch-top">
-              <div>
-                <span class="ch-label" data-i18n="ch_mic">Switch2 マイク送信</span>
-                <span class="ch-sub mono" id="txtChatWinVol">Mic to Switch2</span>
-              </div>
-              <div class="ch-controls">
-                <input type="number" id="numMic" class="num-box" step="0.5" min="-60" max="24" value="0.0" disabled>
-                <span class="unit">dB</span>
-                <button type="button" id="muteMic" class="btn btn-mute" disabled>MUTE</button>
-              </div>
-            </div>
-            <div class="slider-wrap">
-              <input type="range" id="sldMic" class="adr-slider" min="-60" max="24" step="0.5" value="0" disabled>
-            </div>
-            <div class="meter-group">
-              <div class="meter-track"><div id="mtrChat" class="meter-fill"></div><div id="hldChat" class="meter-hold"></div></div>
-            </div>
-          </div>
-
+    <!-- Menu Bar (Identical to .exe) -->
+    <nav class="menustrip" id="menuBar">
+      <div class="menu-item">
+        <button type="button" class="menu-trigger" data-i18n="m_file">ファイル(F)</button>
+        <div class="menu-dropdown">
+          <button type="button" class="menu-cmd" id="miLoadPeace" disabled data-i18n="mi_load_peace">EQファイル読込 (.peace/.txt)...</button>
+          <button type="button" class="menu-cmd" id="miExportPeace" disabled data-i18n="mi_export_peace">現在のEQをファイル書出 (.txt)...</button>
+          <div class="menu-sep"></div>
+          <button type="button" class="menu-cmd" id="miExportJson" disabled data-i18n="mi_export_json">プロファイルをJSON書出...</button>
+          <button type="button" class="menu-cmd" id="miImportJson" disabled data-i18n="mi_import_json">JSONプロファイル読込...</button>
+          <div class="menu-sep"></div>
+          <button type="button" class="menu-cmd" id="miSave" disabled data-i18n="mi_save">本体に保存 (Ctrl+S)</button>
+          <button type="button" class="menu-cmd" id="miDisconnect" disabled data-i18n="mi_disconnect">切断</button>
         </div>
       </div>
+      <div class="menu-item">
+        <button type="button" class="menu-trigger" data-i18n="m_prof">プロファイル(P)</button>
+        <div class="menu-dropdown" id="menuProfileDropdown"></div>
+      </div>
+      <div class="menu-item">
+        <button type="button" class="menu-trigger" data-i18n="m_tools">ツール(T)</button>
+        <div class="menu-dropdown">
+          <button type="button" class="menu-cmd" id="miTestTone" disabled data-i18n="mi_tone">左右テスト音 ON/OFF</button>
+          <button type="button" class="menu-cmd" id="miDiag" disabled data-i18n="mi_diag">レベルメーター・通信診断...</button>
+          <div class="menu-sep"></div>
+          <button type="button" class="menu-cmd" id="miResetSlot" disabled data-i18n="mi_reset_slot">現在のプロファイルを初期値に戻す</button>
+          <button type="button" class="menu-cmd" id="miFactoryReset" disabled data-i18n="mi_factory">全6プロファイルを工場出荷状態へ初期化...</button>
+        </div>
+      </div>
+      <div class="menu-item">
+        <button type="button" class="menu-trigger" data-i18n="m_update">更新・書込(U)</button>
+        <div class="menu-dropdown">
+          <button type="button" class="menu-cmd" id="miOpenFlash" data-i18n="mi_flash">Pico書込ツール (組立・ワンクリック更新)...</button>
+          <div class="menu-sep"></div>
+          <button type="button" class="menu-cmd" id="miRxBootsel" disabled data-i18n="mi_rx_boot">PC側 (Pico② RX) をBOOTSELにする</button>
+          <button type="button" class="menu-cmd" id="miTxBootsel" data-i18n="mi_tx_boot">接続中のSwitch2側 (Pico① TX) をBOOTSELにする</button>
+        </div>
+      </div>
+      <div class="menu-item">
+        <button type="button" class="menu-trigger" data-i18n="m_help">ヘルプ(H)</button>
+        <div class="menu-dropdown">
+          <button type="button" class="menu-cmd" id="miHelpGuide" data-i18n="mi_guide">使い方・ヘルプ (F1)...</button>
+          <button type="button" class="menu-cmd" id="miSoundGuide" data-i18n="mi_snd_guide">Windows音声・ボイチャ設定案内...</button>
+          <div class="menu-sep"></div>
+          <button type="button" class="menu-cmd" id="miAbout" data-i18n="mi_about">バージョン情報...</button>
+        </div>
+      </div>
+    </nav>
 
-      <!-- Right: 11-Band Parametric EQ -->
-      <div class="panel">
-        <div class="panel-hdr">
-          <div class="panel-title" data-i18n="hdr_eq">11バンド・パラメトリック EQ</div>
-          <div class="eq-toolbar-grp">
-            <button type="button" id="btnLoadPeace" class="btn btn-sm" disabled data-i18n="btn_load_peace">Peace読込 (.txt/.peace)</button>
-            <button type="button" id="btnExportPeace" class="btn btn-sm" disabled data-i18n="btn_export_peace">Peace書出</button>
-            <button type="button" id="btnAiModal" class="btn btn-sm" disabled data-i18n="btn_ai_eq">AI作成・テキスト貼付</button>
-            <button type="button" id="btnFlatEq" class="btn btn-sm" disabled data-i18n="btn_flat_eq">フラット</button>
+    <div id="browserWarn" class="warn-strip"></div>
+
+    <!-- Main Form Body -->
+    <div class="win-body">
+      <!-- 1. 接続状態 -->
+      <fieldset class="grp-box">
+        <legend data-i18n="grp_conn">接続状態</legend>
+        <div class="conn-row">
+          <div class="conn-info">
+            <div class="conn-line1">
+              <span id="lblConnState" class="conn-state">状態: 未接続（右の「接続する」を押してください）</span>
+              <span style="display:inline-flex;align-items:center;gap:4px;">
+                <label for="selSlotQuick" style="font-size:12px;color:var(--text-sec);" data-i18n="lbl_slot">保存枠:</label>
+                <select id="selSlotQuick" class="wf-select" style="width:158px;" disabled></select>
+              </span>
+            </div>
+            <div id="lblLinkSummary" class="conn-sub">Switch2: --  |  ボイチャ逆送: --  |  OBS: --</div>
+          </div>
+          <div class="conn-btns">
+            <button type="button" id="btnConnect" class="wf-btn wf-btn-primary" data-i18n="btn_connect">接続する(C)</button>
+            <button type="button" id="btnReload" class="wf-btn" style="display:none;" data-i18n="btn_reload">再読込(R)</button>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- 2. 音量バランス -->
+      <fieldset class="grp-box">
+        <legend data-i18n="grp_vol">音量バランス</legend>
+
+        <div class="vol-row">
+          <span class="vol-lbl" data-i18n="lbl_master">マスター音量:</span>
+          <canvas id="cvsMaster" class="slider-canvas disabled"></canvas>
+          <input type="number" id="numMaster" class="wf-num" step="0.5" min="-80" max="6" value="-45.0" disabled>
+          <span class="unit-lbl">dB</span>
+          <label class="wf-chk"><input type="checkbox" id="muteMaster" disabled><span data-i18n="lbl_mute">ミュート</span></label>
+        </div>
+        <div class="cap-subrow">
+          <label class="wf-chk">
+            <input type="checkbox" id="chkCap" disabled>
+            <span data-i18n="lbl_cap">最大音量ストッパー（誤操作防止）:</span>
+          </label>
+          <input type="number" id="numCap" class="wf-num" style="width:60px;height:21px;font-size:11.5px;" step="0.5" min="-60" max="6" value="-15.0" disabled>
+          <span>dB</span>
+        </div>
+
+        <hr class="vol-divider">
+
+        <div class="vol-row">
+          <span class="vol-lbl" data-i18n="lbl_game">Switch2 補正:</span>
+          <canvas id="cvsGame" class="slider-canvas disabled"></canvas>
+          <input type="number" id="numGame" class="wf-num" step="0.5" min="-60" max="24" value="0.0" disabled>
+          <span class="unit-lbl">dB</span>
+          <label class="wf-chk"><input type="checkbox" id="muteGame" disabled><span data-i18n="lbl_mute">ミュート</span></label>
+        </div>
+
+        <div class="vol-row">
+          <span class="vol-lbl" data-i18n="lbl_pc">PC 音量補正:</span>
+          <canvas id="cvsPc" class="slider-canvas disabled"></canvas>
+          <input type="number" id="numPc" class="wf-num" step="0.5" min="-24" max="24" value="0.0" disabled>
+          <span class="unit-lbl">dB</span>
+          <label class="wf-chk"><input type="checkbox" id="mutePc" disabled><span data-i18n="lbl_mute">ミュート</span></label>
+        </div>
+
+        <div class="vol-row" style="margin-bottom:0;">
+          <span class="vol-lbl" data-i18n="lbl_mic">マイク送信補正:</span>
+          <canvas id="cvsMic" class="slider-canvas disabled"></canvas>
+          <input type="number" id="numMic" class="wf-num" step="0.5" min="-60" max="24" value="0.0" disabled>
+          <span class="unit-lbl">dB</span>
+          <label class="wf-chk"><input type="checkbox" id="muteMic" disabled><span data-i18n="lbl_mute">ミュート</span></label>
+        </div>
+      </fieldset>
+
+      <!-- 3. イコライザー -->
+      <fieldset class="grp-box">
+        <legend data-i18n="grp_eq">イコライザー</legend>
+        <div class="eq-top-row">
+          <div class="eq-left-opts">
+            <label class="wf-chk">
+              <input type="checkbox" id="chkEq" disabled>
+              <span data-i18n="lbl_eq_en">有効にする(E)</span>
+            </label>
+            <span style="display:inline-flex;align-items:center;gap:4px;">
+              <label for="selEqTarget" style="font-size:12px;color:var(--text-sec);" data-i18n="lbl_eq_target">対象:</label>
+              <select id="selEqTarget" class="wf-select" disabled>
+                <option value="0" data-i18n="opt_target_all">Switch2 + PC 全体</option>
+                <option value="1" data-i18n="opt_target_game">Switch2 のみ</option>
+              </select>
+            </span>
+          </div>
+          <div class="eq-btn-grp">
+            <button type="button" id="btnLoadPeace" class="wf-btn" disabled data-i18n="btn_load_peace">ファイル読込(L)...</button>
+            <button type="button" id="btnOpenAi" class="wf-btn" disabled data-i18n="btn_open_ai">AI・テキスト貼付(P)...</button>
+            <button type="button" id="btnOpenEqDetail" class="wf-btn" disabled data-i18n="btn_open_detail">詳細設定(D)...</button>
             <input type="file" id="filePeaceIn" accept=".txt,.peace" style="display:none;">
           </div>
         </div>
-        <div class="panel-body">
-          <div class="eq-toolbar">
-            <div class="eq-toolbar-grp">
-              <label class="toggle-lbl">
-                <input type="checkbox" id="chkEq" class="sr-only" disabled>
-                <span class="toggle-sw"></span>
-                <span data-i18n="eq_enable">EQ 有効</span>
-              </label>
-              <span style="color:var(--text-sec);font-size:11.5px;margin-left:8px;" data-i18n="eq_target_lbl">適用対象:</span>
-              <div class="seg-group">
-                <button type="button" class="seg-btn active" id="segTargetAll" disabled data-i18n="eq_target_all">Switch2 + PC 全体</button>
-                <button type="button" class="seg-btn" id="segTargetGame" disabled data-i18n="eq_target_game">Switch2 のみ</button>
-              </div>
-            </div>
-            <div class="eq-toolbar-grp">
-              <span style="color:var(--text-sec);font-size:11.5px;">Preamp:</span>
-              <input type="number" id="numPreamp" class="num-box" step="0.1" min="-36" max="12" value="0.0" style="width:64px;height:25px;" disabled>
-              <span class="unit">dB</span>
-              <button type="button" id="btnAutoPreamp" class="btn btn-sm" disabled data-i18n="btn_auto_preamp">自動Preamp</button>
-            </div>
-          </div>
+        <div id="lblEqSummary" class="eq-summary">設定: 標準11バンド (Preamp 0.0 dB / ピーク 0.0 dB / 対象: Switch2 + PC 全体)</div>
+      </fieldset>
 
-          <div class="eq-canvas-box">
-            <canvas id="eqCanvas"></canvas>
-          </div>
-          <div class="eq-hint">
-            <span data-i18n="eq_graph_hint">グラフ上のポイントをドラッグで周波数・Gain調整 / ホイールでQ調整 / ダブルクリックで 0 dB</span>
-            <span class="mono" id="eqPeakReadout">Peak: +0.0 dB</span>
-          </div>
-
-          <div style="overflow-x:auto;">
-            <table class="eq-table">
-              <thead>
-                <tr>
-                  <th style="width:44px;">#</th>
-                  <th style="width:62px;">ON</th>
-                  <th style="width:94px;">Type</th>
-                  <th>Freq (Hz)</th>
-                  <th>Gain (dB)</th>
-                  <th>Q</th>
-                </tr>
-              </thead>
-              <tbody id="eqTableBody"></tbody>
-            </table>
-          </div>
+      <!-- 4. 便利機能・サポート (Identical 2x3 Grid to .exe) -->
+      <fieldset class="grp-box">
+        <legend data-i18n="grp_util">便利機能・サポート</legend>
+        <div class="util-grid">
+          <button type="button" id="btnRenameQuick" class="wf-btn" disabled data-i18n="btn_rename_slot">現在のプロファイル名変更</button>
+          <button type="button" id="btnOpenProfiles" class="wf-btn" disabled data-i18n="btn_manage_prof">プロファイル選択・管理 (6枠)</button>
+          <button type="button" id="btnOpenSoundGuide" class="wf-btn" data-i18n="btn_sound_guide">Windows・ボイチャ設定案内</button>
+          <button type="button" id="btnOpenFlash" class="wf-btn" data-i18n="btn_open_flash">Pico書込ツール (組立・更新)</button>
+          <button type="button" id="btnOpenDiag" class="wf-btn" disabled data-i18n="btn_open_diag">レベルメーター・通信診断</button>
+          <button type="button" id="btnOpenHelp" class="wf-btn" data-i18n="btn_open_help">使い方・ヘルプ</button>
         </div>
+        <input type="file" id="fileJsonIn" accept=".json" style="display:none;">
+      </fieldset>
+
+      <!-- 5. Bottom Action Row (Identical to .exe) -->
+      <div class="bottom-actions">
+        <div class="bottom-left">
+          <button type="button" id="btnTestTone" class="wf-btn" style="min-width:112px;" disabled>テスト音: OFF</button>
+          <button type="button" id="btnResetSlot" class="wf-btn" disabled data-i18n="btn_reset_slot">初期値に戻す</button>
+          <button type="button" id="btnRevert" class="wf-btn" disabled data-i18n="btn_revert">変更を破棄</button>
+        </div>
+        <div class="bottom-right">
+          <button type="button" id="btnSave" class="wf-btn wf-btn-primary" style="min-width:122px;" disabled data-i18n="btn_save">本体に保存(S)</button>
+          <button type="button" id="btnDisconnectBottom" class="wf-btn" style="min-width:82px;" disabled data-i18n="btn_disconnect">切断</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Status Strip -->
+    <div id="statusStrip" class="status-strip">
+      <span id="txtStatusLeft">未接続 — 右上の「接続する(C)」を押して Biwamasu Mixer を選択してください</span>
+      <span id="txtStatusRight" style="display:inline-flex;align-items:center;gap:6px;">
+        <span id="txtVerMini"></span>
+        <button type="button" id="btnClearClips" class="wf-btn" style="display:none;height:20px;padding:0 6px;font-size:11px;">警告リセット</button>
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================================= -->
+<!-- MODAL 1: イコライザー詳細設定 (EqDetailForm replica)                       -->
+<!-- ======================================================================= -->
+<div id="modalEqDetail" class="modal-backdrop">
+  <div class="modal-win" style="max-width:760px;">
+    <div class="modal-titlebar">
+      <strong data-i18n="dlg_eq_title">イコライザー詳細設定 (11バンド・パラメトリックEQ)</strong>
+      <button type="button" class="modal-close-x" data-close="modalEqDetail">✕</button>
+    </div>
+    <div class="modal-content">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <label class="wf-chk"><input type="checkbox" id="chkEqModal"><span data-i18n="lbl_eq_en">有効にする(E)</span></label>
+          <span style="display:inline-flex;align-items:center;gap:4px;">
+            <span>Preamp:</span>
+            <input type="number" id="numPreamp" class="wf-num" style="width:64px;" step="0.1" min="-36" max="12" value="0.0">
+            <span>dB</span>
+          </span>
+          <button type="button" id="btnAutoPreamp" class="wf-btn">自動調整 (0.0)</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <select id="selEqPreset" class="wf-select">
+            <option value="std11">標準 11バンド構成</option>
+            <option value="gfx10">グラフィックEQ風 (31.5Hz - 16kHz)</option>
+            <option value="bass">サンプル: 低音ブースト</option>
+            <option value="fps">サンプル: ボイス・足音重視</option>
+            <option value="flat">フラット (すべて 0.0 dB)</option>
+          </select>
+          <button type="button" id="btnApplyTemplate" class="wf-btn">プリセット反映</button>
+        </div>
+      </div>
+
+      <div class="eq-graph-box">
+        <canvas id="eqCanvas"></canvas>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-sec);margin-bottom:6px;">
+        <span>丸印をドラッグで周波数・ゲイン変更 ／ ホイールでQ変更 ／ ダブルクリックで 0.0 dB</span>
+        <span id="lblModalPeak" style="font-family:var(--font-mono);">ピーク: +0.0 dB</span>
+      </div>
+
+      <div style="max-height:275px;overflow-y:auto;">
+        <table class="eq-band-table">
+          <thead>
+            <tr>
+              <th style="width:42px;">#</th>
+              <th style="width:46px;">有効</th>
+              <th style="width:78px;">種類</th>
+              <th style="width:95px;">周波数 (Hz)</th>
+              <th>ゲイン (dB)</th>
+              <th style="width:82px;">Q値</th>
+            </tr>
+          </thead>
+          <tbody id="eqTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" id="btnModalLoadPeace" class="wf-btn">ファイル読込 (.peace/.txt)...</button>
+        <button type="button" id="btnModalExportPeace" class="wf-btn">ファイル書出 (.txt)...</button>
+        <button type="button" id="btnModalAi" class="wf-btn">AI・テキスト貼付...</button>
+      </div>
+      <button type="button" class="wf-btn wf-btn-primary" style="min-width:96px;" data-close="modalEqDetail">OK (閉じる)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================================= -->
+<!-- MODAL 2: AI・テキスト貼付 (AiEqPasteForm replica)                         -->
+<!-- ======================================================================= -->
+<div id="modalAi" class="modal-backdrop">
+  <div class="modal-win" style="max-width:620px;">
+    <div class="modal-titlebar">
+      <strong>AI イコライザー作成 &amp; Equalizer APO テキスト貼付</strong>
+      <button type="button" class="modal-close-x" data-close="modalAi">✕</button>
+    </div>
+    <div class="modal-content">
+      <fieldset class="grp-box">
+        <legend>1. AIへの依頼文を作成（任意）</legend>
+        <div style="display:grid;grid-template-columns:130px 1fr;gap:6px;align-items:center;margin-bottom:6px;">
+          <span>イヤホン・機種名:</span>
+          <input type="text" id="inpAiModel" class="wf-text" placeholder="例: Sony WH-1000XM6 / Apple EarPods など">
+          <span>音の好み・目的:</span>
+          <input type="text" id="inpAiGoal" class="wf-text" placeholder="例: 低音のボワつきを抑えて足音や声を聞きやすくしたい">
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:11.5px;color:var(--text-sec);">ChatGPT / Claude / Gemini 等に貼り付けて依頼できます。</span>
+          <button type="button" id="btnCopyPrompt" class="wf-btn">AIへの依頼文をコピー</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="grp-box" style="margin-bottom:0;">
+        <legend>2. AIの回答 または Equalizer APO テキストを貼り付け</legend>
+        <textarea id="txtEqPaste" class="wf-text" style="width:100%;height:150px;padding:6px;font-family:var(--font-mono);font-size:12px;resize:vertical;" spellcheck="false" placeholder="# Preset: カスタムEQ&#10;Preamp: -3.5 dB&#10;Filter 1: ON LSC Fc 100 Hz Gain 3.0 dB Q 0.71&#10;Filter 2: ON PK Fc 1000 Hz Gain -2.0 dB Q 1.41"></textarea>
+        <div id="lblAiMsg" style="min-height:18px;margin-top:4px;font-size:12px;"></div>
+      </fieldset>
+    </div>
+    <div class="modal-footer">
+      <span></span>
+      <div style="display:flex;gap:6px;">
+        <button type="button" id="btnApplyPaste" class="wf-btn wf-btn-primary">読み込んで適用</button>
+        <button type="button" class="wf-btn" data-close="modalAi">キャンセル</button>
       </div>
     </div>
   </div>
+</div>
 
-  <!-- TAB 2: SYSTEM & FIRMWARE UPDATE -->
-  <div id="tab-system" class="tab-view">
-    <div class="sys-grid">
-      <!-- Firmware Update Panel -->
-      <div class="panel">
-        <div class="panel-hdr">
-          <div class="panel-title" data-i18n="hdr_fw">ファームウェア更新 (Pico 2 H / RP2350)</div>
-        </div>
-        <div class="panel-body">
-          <div class="fw-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <strong>Pico② (PC側 — Biwamasu Mixer)</strong>
-              <span class="mono" id="sysRxVer">現在: -- / 最新: v1.0.0</span>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" id="btnFlashRxAuto" class="btn btn-primary btn-sm" data-i18n="btn_flash_rx_auto">WebUSB で Pico② をワンクリック更新</button>
-              <button type="button" id="btnRxBootsel" class="btn btn-sm" disabled data-i18n="btn_rx_bootsel">BOOTSEL ドライブを開く</button>
-              <a href="./biwamasu-mixer-rx.uf2" download="biwamasu-mixer-rx.uf2" class="btn btn-sm" style="text-decoration:none;" data-i18n="btn_dl_rx">公式 RX .uf2 保存</a>
-            </div>
-          </div>
-
-          <div class="fw-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <strong>Pico① (Switch2側 — Biwamasu Mixer TX)</strong>
-              <span class="mono" id="sysTxVer">現在: -- / 最新: v1.0.0</span>
-            </div>
-            <div style="font-size:11.5px;color:var(--text-sec);margin-bottom:8px;" data-i18n="tx_update_note">
-              ※Pico① を更新するときだけ、Pico① のUSBケーブルを一時的にPCへ繋いでボタンを押してください。
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" id="btnFlashTxAuto" class="btn btn-primary btn-sm" data-i18n="btn_flash_tx_auto">WebUSB で Pico① をワンクリック更新</button>
-              <button type="button" id="btnTxBootsel" class="btn btn-sm" data-i18n="btn_tx_bootsel">接続中の Pico① を BOOTSEL にする</button>
-              <a href="./biwamasu-mixer-tx.uf2" download="biwamasu-mixer-tx.uf2" class="btn btn-sm" style="text-decoration:none;" data-i18n="btn_dl_tx">公式 TX .uf2 保存</a>
-            </div>
-          </div>
-
-          <div class="fw-box" style="margin-bottom:0;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-              <span style="font-weight:600;font-size:12px;" data-i18n="custom_uf2_lbl">手元の .uf2 ファイルを指定して WebUSB 書き込み</span>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" id="btnContinueWebUsb" class="btn btn-primary btn-sm" style="display:none;" data-i18n="btn_continue_usb">準備完了: RP2350 Boot を選択して書き込み開始</button>
-                <button type="button" id="btnPickLocalUf2" class="btn btn-sm" data-i18n="btn_pick_uf2">.uf2 を選択して書き込む</button>
-              </div>
-              <input type="file" id="fileUf2In" accept=".uf2" style="display:none;">
-            </div>
-            <div class="progress-track"><div id="fwProgress" class="progress-fill"></div></div>
-            <div id="fwLog" class="log-box" data-i18n="fw_idle_msg">待機中。設定プロファイル（全6枠）はファームウェアを更新しても消えずにそのまま維持されます。</div>
-          </div>
+<!-- ======================================================================= -->
+<!-- MODAL 3: プロファイル選択・管理 (6枠 Onboard FavoritesForm replica)       -->
+<!-- ======================================================================= -->
+<div id="modalProfiles" class="modal-backdrop">
+  <div class="modal-win" style="max-width:580px;">
+    <div class="modal-titlebar">
+      <strong>プロファイル設定の管理（本体メモリ保存・全6枠）</strong>
+      <button type="button" class="modal-close-x" data-close="modalProfiles">✕</button>
+    </div>
+    <div class="modal-content">
+      <div style="display:grid;grid-template-columns:1fr 168px;gap:10px;">
+        <div id="profListBox" class="prof-listbox"></div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <button type="button" id="btnProfSwitch" class="wf-btn wf-btn-primary">選択枠へ切替</button>
+          <button type="button" id="btnProfSaveHere" class="wf-btn">現在値を選択枠へ保存</button>
+          <button type="button" id="btnProfRename" class="wf-btn">名前変更...</button>
+          <button type="button" id="btnProfExport" class="wf-btn">JSONファイル書出...</button>
+          <button type="button" id="btnProfImport" class="wf-btn">JSONファイル読込...</button>
+          <button type="button" id="btnProfFactory" class="wf-btn" style="margin-top:8px;">全6枠を初期化...</button>
         </div>
       </div>
-
-      <!-- Diagnostics & Maintenance -->
-      <div class="panel">
-        <div class="panel-hdr">
-          <div class="panel-title" data-i18n="hdr_diag">ハードウェア診断 &amp; 初期化</div>
-          <button type="button" id="btnFactoryReset" class="btn btn-sm" disabled data-i18n="btn_factory_reset">全6プロファイルを工場出荷状態へ初期化</button>
-        </div>
-        <div class="panel-body">
-          <table class="kv-table">
-            <tbody>
-              <tr><td>Self-Test Status</td><td id="diagSelftest">--</td></tr>
-              <tr><td>Switch2 → Pico② (GP1 RX) Audio Pkts</td><td id="diagUartAudio">--</td></tr>
-              <tr><td>Switch2 → Pico② Status Pkts / CRC Err</td><td id="diagUartErr">--</td></tr>
-              <tr><td>Pico② → Switch2 (GP0 TX) Mic Pkts / HB</td><td id="diagS2Mic">--</td></tr>
-              <tr><td>Underflows (SW / PC / MicSend / OBS)</td><td id="diagUnderflows">--</td></tr>
-              <tr><td>Core 1 SRAM DSP Max ISR (µs)</td><td id="diagIsrUs">--</td></tr>
-              <tr><td>Core 0 Main Loop Max (µs)</td><td id="diagLoopUs">--</td></tr>
-              <tr><td>Onboard Flash Saves</td><td id="diagSaves">--</td></tr>
-            </tbody>
-          </table>
-        </div>
+      <div style="margin-top:8px;font-size:11.5px;color:var(--text-sec);">
+        ※全6枠のプロファイルはすべてミキサー本体のフラッシュメモリに保存され、ファームウェアを更新しても消えずに維持されます。
       </div>
+    </div>
+    <div class="modal-footer">
+      <span></span>
+      <button type="button" class="wf-btn" style="min-width:88px;" data-close="modalProfiles">閉じる</button>
     </div>
   </div>
-</main>
+</div>
 
-<!-- AI / Text Paste Modal -->
-<div id="aiModal" class="modal-backdrop">
-  <div class="modal">
-    <div class="panel-hdr">
-      <div class="panel-title" data-i18n="modal_ai_title">AI イコライザー作成 &amp; Equalizer APO テキスト貼付</div>
-      <button type="button" id="btnCloseModal" class="btn btn-sm">✕</button>
+<!-- ======================================================================= -->
+<!-- MODAL 4: Pico書込ツール (FirmwareFlashForm replica)                       -->
+<!-- ======================================================================= -->
+<div id="modalFlash" class="modal-backdrop">
+  <div class="modal-win" style="max-width:610px;">
+    <div class="modal-titlebar">
+      <strong>Pico 2 H ファームウェア書き込み (初回組立・ワンクリック更新)</strong>
+      <button type="button" class="modal-close-x" data-close="modalFlash">✕</button>
     </div>
-    <div class="modal-body">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-        <span style="font-size:12px;color:var(--text-sec);" data-i18n="modal_ai_desc">AIへの依頼文をコピーして ChatGPT / Claude / Gemini に送り、出力された設定テキストを下に貼り付けてください。</span>
-        <button type="button" id="btnCopyPrompt" class="btn btn-sm" data-i18n="btn_copy_prompt">AI依頼文をコピー</button>
+    <div class="modal-content">
+      <div style="font-size:12px;color:var(--text-sec);margin-bottom:8px;">
+        基板の白い BOOTSEL ボタンを押したり Zadig 等を入れたりしなくても、ブラウザから直接更新できます。（保存済みプロファイル全6枠も消えずにそのまま残ります）
       </div>
-      <textarea id="txtEqPaste" class="code-area" spellcheck="false" placeholder="# Preset: Custom EQ&#10;Preamp: -3.5 dB&#10;Filter 1: ON LSC Fc 100 Hz Gain 3.0 dB Q 0.71&#10;Filter 2: ON PK Fc 1000 Hz Gain -2.0 dB Q 1.41"></textarea>
-      <div id="modalErr" style="color:var(--danger);font-size:12px;min-height:18px;margin-top:6px;"></div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
-        <button type="button" id="btnApplyPaste" class="btn btn-primary" data-i18n="btn_apply_paste">読み込んで適用</button>
+
+      <fieldset class="grp-box">
+        <legend>PC・ヘッドホン側ミキサー本体 (Pico② / RX)</legend>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;">
+          <span id="sysRxVer">現在の版数: -- / 最新版: v1.0.0</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" id="btnFlashRxAuto" class="wf-btn wf-btn-primary">WebUSBでワンクリック更新 (RX)</button>
+          <button type="button" id="btnRxBootsel" class="wf-btn" disabled>BOOTSELドライブを開く</button>
+          <a href="./biwamasu-mixer-rx.uf2" download="biwamasu-mixer-rx.uf2" class="wf-btn" style="text-decoration:none;">公式 RX .uf2 保存</a>
+        </div>
+      </fieldset>
+
+      <fieldset class="grp-box">
+        <legend>Switch2 ドック側ブリッジ (Pico① / TX)</legend>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:12px;">
+          <span id="sysTxVer">現在の版数: -- / 最新版: v1.0.0</span>
+        </div>
+        <div style="font-size:11.5px;color:var(--text-sec);margin-bottom:6px;">
+          ※Pico① を更新するときだけ、Pico① のUSBケーブルを一時的にPCへ繋いでから押してください。
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" id="btnFlashTxAuto" class="wf-btn wf-btn-primary">WebUSBでワンクリック更新 (TX)</button>
+          <button type="button" id="btnTxBootsel" class="wf-btn">接続中のPico①をBOOTSELにする</button>
+          <a href="./biwamasu-mixer-tx.uf2" download="biwamasu-mixer-tx.uf2" class="wf-btn" style="text-decoration:none;">公式 TX .uf2 保存</a>
+        </div>
+      </fieldset>
+
+      <fieldset class="grp-box" style="margin-bottom:0;">
+        <legend>手元の .uf2 ファイル指定 &amp; 進捗</legend>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:12px;">配布ZIP内の .uf2 を直接選んで書き込む場合:</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btnContinueWebUsb" class="wf-btn wf-btn-save-dirty" style="display:none;">準備完了: RP2350 Boot を選択して書込開始</button>
+            <button type="button" id="btnPickLocalUf2" class="wf-btn">.uf2 を参照してWebUSB書込...</button>
+          </div>
+          <input type="file" id="fileUf2In" accept=".uf2" style="display:none;">
+        </div>
+        <div class="progress-box"><div id="fwProgress" class="progress-bar"></div></div>
+        <div id="fwLog" style="font-size:12px;color:var(--text-sec);min-height:20px;">待機中。</div>
+      </fieldset>
+    </div>
+    <div class="modal-footer">
+      <span></span>
+      <button type="button" class="wf-btn" style="min-width:88px;" data-close="modalFlash">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================================= -->
+<!-- MODAL 5: レベルメーター・通信診断                                         -->
+<!-- ======================================================================= -->
+<div id="modalDiag" class="modal-backdrop">
+  <div class="modal-win" style="max-width:560px;">
+    <div class="modal-titlebar">
+      <strong>リアルタイム・レベルメーター &amp; 通信診断</strong>
+      <button type="button" class="modal-close-x" data-close="modalDiag">✕</button>
+    </div>
+    <div class="modal-content">
+      <fieldset class="grp-box">
+        <legend>ピーク・レベルメーター (-60 〜 0 dBFS)</legend>
+        <div class="diag-meter-row"><span>Switch2 入力 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrSwL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrSwR" class="diag-meter-fill"></div></div></div><span id="dbSw" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
+        <div class="diag-meter-row"><span>PC 音声入力 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrPcL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrPcR" class="diag-meter-fill"></div></div></div><span id="dbPc" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
+        <div class="diag-meter-row"><span>Switch2 マイク送信</span><div class="diag-meter-bg"><div id="mtrChat" class="diag-meter-fill"></div></div><span id="dbChat" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
+        <div class="diag-meter-row" style="margin-bottom:0;"><span>ヘッドホン出力 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrOutL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrOutR" class="diag-meter-fill"></div></div></div><span id="dbOut" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
+      </fieldset>
+
+      <fieldset class="grp-box" style="margin-bottom:0;">
+        <legend>ハードウェア内部診断</legend>
+        <table class="eq-band-table">
+          <tbody>
+            <tr><td>内蔵セルフテスト</td><td id="diagSelftest" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+            <tr><td>Windows側ミキサー音量 / ボイチャ送信音量</td><td id="diagWinVols" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+            <tr><td>Switch2 → Pico② (GP1) 音声パケット / CRCエラー</td><td id="diagUartRx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+            <tr><td>Pico② → Switch2 (GP0) マイクパケット / 死活監視</td><td id="diagUartTx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+            <tr><td>アンダーフロー (SW / PC / MicSend / OBS)</td><td id="diagUnder" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+            <tr><td>Core 1 SRAM DSP 最大負荷 / Core 0 ループ最大</td><td id="diagTiming" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+            <tr><td>デジタル音割れ検知 (Clip) / 本体Flash保存回数</td><td id="diagClipsSaves" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+          </tbody>
+        </table>
+      </fieldset>
+    </div>
+    <div class="modal-footer">
+      <span></span>
+      <button type="button" class="wf-btn" style="min-width:88px;" data-close="modalDiag">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================================= -->
+<!-- MODAL 6: 使い方・ヘルプ & Windows音声設定案内 (HelpGuideForm replica)      -->
+<!-- ======================================================================= -->
+<div id="modalHelp" class="modal-backdrop">
+  <div class="modal-win" style="max-width:670px;">
+    <div class="modal-titlebar">
+      <strong>Biwamasu Mixer 使い方・設定ガイド</strong>
+      <button type="button" class="modal-close-x" data-close="modalHelp">✕</button>
+    </div>
+    <div class="modal-content">
+      <div class="help-split">
+        <div id="helpTopicList" class="help-topics"></div>
+        <div id="helpTopicBody" class="help-body"></div>
       </div>
+    </div>
+    <div class="modal-footer">
+      <span></span>
+      <button type="button" class="wf-btn" style="min-width:88px;" data-close="modalHelp">閉じる</button>
     </div>
   </div>
 </div>
@@ -1089,144 +1130,71 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
   const DEFAULT_FC = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 12000, 16000];
   const FILT_NAMES = ['PK', 'LSC', 'HSC'];
 
+  const HELP_TOPICS = [
+    {
+      title: '1. はじめに・基本の使い方',
+      body: `■ 接続手順\n1. 右上の [接続する(C)] を押し、一覧から「Biwamasu Mixer」を選んで接続します。（※Switch2側の「Biwamasu Mixer TX」ではなく無印の方を選びます）\n2. まずはイヤホンを耳に着けず机に置いたまま、マスター音量を少しずつ調整してください。（初期値は -45.0 dB です。うっかり上げすぎないよう「最大音量ストッパー」をONにしておくのもおすすめです）\n3. 好みの設定ができたら右下の [本体に保存(S)]（または Ctrl+S）を押すとミキサー本体に記憶され、ブラウザを閉じても設定が維持されます。（保存した瞬間も音途切れは起きません）`
+    },
+    {
+      title: '2. Windows・OBS・ボイチャ設定',
+      body: `■ PCの普段の再生先\nWindowsのサウンド出力先に「ヘッドホン (Biwamasu Mixer)」を選びます。Windowsの音量スライダーはPC音だけに効きます。\n（※「ライン (Biwamasu Mic to Switch2)」はボイチャ逆送専用なので普段の再生先には選ばないでください）\n\n■ OBSでのSwitch2ゲーム音取り込み（無加工生音）\nOBSの「音声入力キャプチャ」で「ライン (Biwamasu Mixer)」を選び、Windows録音レベルを「100」・オーディオの強化を「オフ」にします。EQや音量変更の影響を受けない綺麗な生音が入ります。\n\n■ PCマイクの声をSwitch2「ゲームチャット」へ送る方法（ジャンパ3本配線時）\n・OBSを使う場合：OBSの「設定 → 音声 → 詳細 → モニタリングデバイス」で「ライン (Biwamasu Mic to Switch2)」を選び、自分のマイクの「音声モニタリング」を「モニターと出力」にします。（※ゲーム音のモニタリングは必ずオフのままにしてください）\n・OBSを使わない場合：Win+R → mmsys.cpl →「録音」タブ → 自分のマイクのプロパティ →「聴く」タブで「このデバイスを聴く」をONにし、再生先に「ライン (Biwamasu Mic to Switch2)」を選びます。\n・Switch2側：本体設定の「オーディオ」やゲームチャット設定で、マイクをUSBマイク（Biwamasu Mixer TX）に切り替えられます。`
+    },
+    {
+      title: '3. EQ対象切替・詳細設定',
+      body: `■ EQの適用対象の切り替え\n・「Switch2 + PC 全体」：ミックス後の音全体に同じイコライザーをかけます。\n・「Switch2 のみ」：Switch2のゲーム音だけにイコライザーをかけます。PC側の音にはPC上の Equalizer APO 等で別のEQをかけたい場合に、二重でEQがかからず便利です。\n\n■ スライダーの便利操作\n・各音量スライダーをダブルクリックすると基準値（マスターは -45.0 dB、各補正は 0.0 dB）へ瞬時に戻ります。\n・マスター音量と補正の合計が 0.0 dB を超える音割れ注意ゾーンは黄色で表示されます。`
+    },
+    {
+      title: '4. Peace・AutoEQ・AI読込',
+      body: `■ Peace / Equalizer APO ファイルの読込\nPeace画面の「エクスポート」は押さず、C:\\Program Files\\EqualizerAPO\\config 内の「.peace」または「peace.txt」を [ファイル読込(L)...] から選ぶか、この画面へそのままドラッグ＆ドロップしてください。\n\n■ AIでのイコライザー作成\n[AI・テキスト貼付(P)...] から依頼文をコピーして ChatGPT / Claude / Gemini 等に送り、出力されたテキストを貼り付ける（またはメイン画面で Ctrl+V を押す）だけで適用できます。`
+    },
+    {
+      title: '5. 全6枠プロファイルと更新',
+      body: `■ 本体保存プロファイル（全6枠）\n上部の「保存枠」ドロップダウンや [プロファイル選択・管理 (6枠)] から、イヤホン別・ゲーム別に最大6個の設定を本体メモリへ名前付きで保存できます。\n\n■ ワンクリックファームウェア更新\n[Pico書込ツール (組立・更新)] から、基板のBOOTSELボタンを押さずにWebUSB経由で直接ファームウェアを更新できます。更新しても全6枠のプロファイルは消えずに維持されます。`
+    }
+  ];
+
   const I18N = {
     ja: {
-      tab_tuning: 'ミキサー & EQ',
-      tab_system: 'システム & 更新',
-      unsaved: '未保存の変更',
-      btn_discard: '変更を破棄',
-      btn_save: '本体に保存 (Ctrl+S)',
-      disconnected: '未接続',
-      connected: '接続済',
-      btn_connect: 'デバイス接続',
-      btn_disconnect: '切断',
-      prof_name_lbl: 'プロファイル名:',
-      btn_reset_slot: '初期値に戻す',
-      btn_export_json: 'JSON書出',
-      btn_import_json: 'JSON読込',
-      hdr_mixer: 'チャンネル・ミキサー',
-      btn_test_tone_off: 'L/R テスト音: OFF',
-      btn_test_tone_on: 'L/R テスト音: ON',
-      ch_master: 'マスター出力',
-      ch_master_sub: 'PHONES / LINE OUT',
-      cap_lbl: '最大音量ストッパー (誤操作防止)',
-      ch_game: 'Switch2 ゲーム音',
-      ch_game_sub: 'OBS生音には非干渉',
-      ch_pc: 'PC 音声補正',
-      ch_mic: 'Switch2 マイク送信',
-      hdr_eq: '11バンド・パラメトリック EQ',
-      btn_load_peace: 'Peace読込 (.txt/.peace)',
-      btn_export_peace: 'Peace書出',
-      btn_ai_eq: 'AI作成・テキスト貼付',
-      btn_flat_eq: 'フラット',
-      eq_enable: 'EQ 有効',
-      eq_target_lbl: '適用対象:',
-      eq_target_all: 'Switch2 + PC 全体',
-      eq_target_game: 'Switch2 のみ',
-      btn_auto_preamp: '自動Preamp',
-      eq_graph_hint: 'グラフ上のポイントをドラッグで周波数・Gain調整 / ホイールでQ調整 / ダブルクリックで 0 dB',
-      hdr_fw: 'ファームウェア更新 (Pico 2 H / RP2350)',
-      btn_flash_rx_auto: 'WebUSB で Pico② をワンクリック更新',
-      btn_rx_bootsel: 'BOOTSEL ドライブを開く',
-      btn_dl_rx: '公式 RX .uf2 保存',
-      tx_update_note: '※Pico① を更新するときだけ、Pico① のUSBケーブルを一時的にPCへ繋いでボタンを押してください。',
-      btn_flash_tx_auto: 'WebUSB で Pico① をワンクリック更新',
-      btn_tx_bootsel: '接続中の Pico① を BOOTSEL にする',
-      btn_dl_tx: '公式 TX .uf2 保存',
-      custom_uf2_lbl: '手元の .uf2 ファイルを指定して WebUSB 書き込み',
-      btn_continue_usb: '準備完了: RP2350 Boot を選択して書き込み開始',
-      btn_pick_uf2: '.uf2 を選択して書き込む',
-      fw_idle_msg: '待機中。設定プロファイル（全6枠）はファームウェアを更新しても消えずにそのまま維持されます。',
-      hdr_diag: 'ハードウェア診断 & 初期化',
-      btn_factory_reset: '全6プロファイルを工場出荷状態へ初期化',
-      modal_ai_title: 'AI イコライザー作成 & Equalizer APO テキスト貼付',
-      modal_ai_desc: 'AIへの依頼文をコピーして ChatGPT / Claude / Gemini に送り、出力された設定テキストを下に貼り付けてください。',
-      btn_copy_prompt: 'AI依頼文をコピー',
-      btn_apply_paste: '読み込んで適用',
-      st_rx_ok: 'Switch2 受信 (GP1): 正常',
-      st_rx_wait: 'Switch2 受信 (GP1): 待機中',
-      st_rx_off: 'Switch2 受信 (GP1): --',
-      st_tx_ok: 'Switch2 マイク逆送 (GP0): 正常',
-      st_tx_wait: 'Switch2 マイク逆送 (GP0): 未確認',
-      st_tx_off: 'Switch2 マイク逆送 (GP0): --',
-      st_obs_on: 'OBS 録音: ON',
-      st_obs_wait: 'OBS 録音: 待機',
-      st_obs_off: 'OBS 録音: --',
-      st_mic_on: 'Switch2 ボイチャ: 送信中',
-      st_mic_wait: 'Switch2 ボイチャ: 待機',
-      st_mic_off: 'Switch2 ボイチャ: --',
-      ver_cur: '現在',
-      ver_latest: '最新',
-      ver_unavail: '未受信'
+      m_file: 'ファイル(F)', mi_load_peace: 'EQファイル読込 (.peace/.txt)...', mi_export_peace: '現在のEQをファイル書出 (.txt)...',
+      mi_export_json: 'プロファイルをJSON書出...', mi_import_json: 'JSONプロファイル読込...', mi_save: '本体に保存 (Ctrl+S)', mi_disconnect: '切断',
+      m_prof: 'プロファイル(P)', m_tools: 'ツール(T)', mi_tone: '左右テスト音 ON/OFF', mi_diag: 'レベルメーター・通信診断...',
+      mi_reset_slot: '現在のプロファイルを初期値に戻す', mi_factory: '全6プロファイルを工場出荷状態へ初期化...',
+      m_update: '更新・書込(U)', mi_flash: 'Pico書込ツール (組立・ワンクリック更新)...',
+      mi_rx_boot: 'PC側 (Pico② RX) をBOOTSELにする', mi_tx_boot: '接続中のSwitch2側 (Pico① TX) をBOOTSELにする',
+      m_help: 'ヘルプ(H)', mi_guide: '使い方・ヘルプ (F1)...', mi_snd_guide: 'Windows音声・ボイチャ設定案内...', mi_about: 'バージョン情報...',
+      grp_conn: '接続状態', lbl_slot: '保存枠:', btn_connect: '接続する(C)', btn_reload: '再読込(R)',
+      grp_vol: '音量バランス', lbl_master: 'マスター音量:', lbl_mute: 'ミュート', lbl_cap: '最大音量ストッパー（誤操作防止）:',
+      lbl_game: 'Switch2 補正:', lbl_pc: 'PC 音量補正:', lbl_mic: 'マイク送信補正:',
+      grp_eq: 'イコライザー', lbl_eq_en: '有効にする(E)', lbl_eq_target: '対象:',
+      opt_target_all: 'Switch2 + PC 全体', opt_target_game: 'Switch2 のみ',
+      btn_load_peace: 'ファイル読込(L)...', btn_open_ai: 'AI・テキスト貼付(P)...', btn_open_detail: '詳細設定(D)...',
+      grp_util: '便利機能・サポート', btn_rename_slot: '現在のプロファイル名変更', btn_manage_prof: 'プロファイル選択・管理 (6枠)',
+      btn_sound_guide: 'Windows・ボイチャ設定案内', btn_open_flash: 'Pico書込ツール (組立・更新)',
+      btn_open_diag: 'レベルメーター・通信診断', btn_open_help: '使い方・ヘルプ',
+      btn_reset_slot: '初期値に戻す', btn_revert: '変更を破棄', btn_save: '本体に保存(S)', btn_disconnect: '切断',
+      dlg_eq_title: 'イコライザー詳細設定 (11バンド・パラメトリックEQ)',
+      tone_off: 'テスト音: OFF', tone_on: 'テスト音: ON'
     },
     en: {
-      tab_tuning: 'Mixer & EQ',
-      tab_system: 'System & Firmware',
-      unsaved: 'UNSAVED',
-      btn_discard: 'Discard',
-      btn_save: 'Save to Device (Ctrl+S)',
-      disconnected: 'Disconnected',
-      connected: 'Connected',
-      btn_connect: 'Connect Device',
-      btn_disconnect: 'Disconnect',
-      prof_name_lbl: 'Profile Name:',
-      btn_reset_slot: 'Reset Slot',
-      btn_export_json: 'Export JSON',
-      btn_import_json: 'Import JSON',
-      hdr_mixer: 'Channel Mixer',
-      btn_test_tone_off: 'L/R Tone: OFF',
-      btn_test_tone_on: 'L/R Tone: ON',
-      ch_master: 'Master Output',
-      ch_master_sub: 'PHONES / LINE OUT',
-      cap_lbl: 'Max Volume Safety Cap',
-      ch_game: 'Switch 2 Game Audio',
-      ch_game_sub: 'Pre-EQ OBS unaffected',
-      ch_pc: 'PC Audio Trim',
-      ch_mic: 'Mic Send to Switch 2',
-      hdr_eq: '11-Band Parametric EQ',
-      btn_load_peace: 'Load Peace (.txt/.peace)',
-      btn_export_peace: 'Export Peace',
-      btn_ai_eq: 'AI Prompt / Paste Text',
-      btn_flat_eq: 'Flatten',
-      eq_enable: 'Enable EQ',
-      eq_target_lbl: 'Target:',
-      eq_target_all: 'Switch 2 + PC Mix',
-      eq_target_game: 'Switch 2 Only',
-      btn_auto_preamp: 'Auto Preamp',
-      eq_graph_hint: 'Drag nodes to adjust Freq & Gain / Mouse wheel for Q / Double-click node for 0 dB',
-      hdr_fw: 'Firmware Update (Pico 2 H / RP2350)',
-      btn_flash_rx_auto: '1-Click WebUSB Update (Pico 2 RX)',
-      btn_rx_bootsel: 'Enter BOOTSEL Drive',
-      btn_dl_rx: 'Download RX .uf2',
-      tx_update_note: '* To update Pico 1 (TX), temporarily plug Pico 1 into a PC USB port and click below.',
-      btn_flash_tx_auto: '1-Click WebUSB Update (Pico 1 TX)',
-      btn_tx_bootsel: 'Put Connected Pico 1 into BOOTSEL',
-      btn_dl_tx: 'Download TX .uf2',
-      custom_uf2_lbl: 'Flash Local .uf2 Binary via WebUSB',
-      btn_continue_usb: 'Ready: Select RP2350 Boot & Flash',
-      btn_pick_uf2: 'Select .uf2 & Flash',
-      fw_idle_msg: 'Ready. All 6 onboard profiles are preserved across firmware updates.',
-      hdr_diag: 'Hardware Telemetry & Reset',
-      btn_factory_reset: 'Factory Reset All 6 Profiles',
-      modal_ai_title: 'AI EQ Generator & Equalizer APO Text Import',
-      modal_ai_desc: 'Copy the prompt to ChatGPT / Claude / Gemini, then paste the generated Equalizer APO block below.',
-      btn_copy_prompt: 'Copy AI Prompt',
-      btn_apply_paste: 'Parse & Apply',
-      st_rx_ok: 'Switch 2 RX (GP1): Locked',
-      st_rx_wait: 'Switch 2 RX (GP1): Waiting',
-      st_rx_off: 'Switch 2 RX (GP1): --',
-      st_tx_ok: 'Switch 2 Mic TX (GP0): OK',
-      st_tx_wait: 'Switch 2 Mic TX (GP0): Unverified',
-      st_tx_off: 'Switch 2 Mic TX (GP0): --',
-      st_obs_on: 'OBS Capture: ON',
-      st_obs_wait: 'OBS Capture: Idle',
-      st_obs_off: 'OBS Capture: --',
-      st_mic_on: 'Switch 2 Voice Chat: Active',
-      st_mic_wait: 'Switch 2 Voice Chat: Idle',
-      st_mic_off: 'Switch 2 Voice Chat: --',
-      ver_cur: 'Current',
-      ver_latest: 'Latest',
-      ver_unavail: 'N/A'
+      m_file: 'File', mi_load_peace: 'Load EQ (.peace/.txt)...', mi_export_peace: 'Export EQ (.txt)...',
+      mi_export_json: 'Export Profile JSON...', mi_import_json: 'Import Profile JSON...', mi_save: 'Save to Device (Ctrl+S)', mi_disconnect: 'Disconnect',
+      m_prof: 'Profiles', m_tools: 'Tools', mi_tone: 'Toggle L/R Test Tone', mi_diag: 'Level Meters & Diagnostics...',
+      mi_reset_slot: 'Reset Current Slot', mi_factory: 'Factory Reset All 6 Slots...',
+      m_update: 'Firmware', mi_flash: 'Pico Flasher & 1-Click Update...',
+      mi_rx_boot: 'Reboot PC Mixer (RX) to BOOTSEL', mi_tx_boot: 'Reboot Console Bridge (TX) to BOOTSEL',
+      m_help: 'Help', mi_guide: 'User Guide (F1)...', mi_snd_guide: 'Windows & Voice Chat Setup...', mi_about: 'About...',
+      grp_conn: 'Connection Status', lbl_slot: 'Slot:', btn_connect: 'Connect', btn_reload: 'Reload',
+      grp_vol: 'Volume Balance', lbl_master: 'Master Volume:', lbl_mute: 'Mute', lbl_cap: 'Max Volume Safety Cap:',
+      lbl_game: 'Switch 2 Trim:', lbl_pc: 'PC Audio Trim:', lbl_mic: 'Mic Send Trim:',
+      grp_eq: 'Equalizer', lbl_eq_en: 'Enable EQ', lbl_eq_target: 'Target:',
+      opt_target_all: 'Switch 2 + PC Mix', opt_target_game: 'Switch 2 Only',
+      btn_load_peace: 'Load File...', btn_open_ai: 'AI / Paste Text...', btn_open_detail: 'Detailed EQ...',
+      grp_util: 'Utilities & Support', btn_rename_slot: 'Rename Current Slot', btn_manage_prof: 'Manage 6 Profiles',
+      btn_sound_guide: 'Windows & Mic Setup Guide', btn_open_flash: 'Pico Firmware Flasher',
+      btn_open_diag: 'Level Meters & Telemetry', btn_open_help: 'Help & Guide',
+      btn_reset_slot: 'Reset Defaults', btn_revert: 'Discard Changes', btn_save: 'Save to Device', btn_disconnect: 'Disconnect',
+      dlg_eq_title: 'Parametric Equalizer Details (11 Bands)',
+      tone_off: 'Test Tone: OFF', tone_on: 'Test Tone: ON'
     }
   };
 
@@ -1247,12 +1215,16 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     pollTimer: null,
     diagTick: 0,
     activeSlot: 0,
-    slotNames: ['Profile 1', 'Profile 2', 'Profile 3', 'Profile 4', 'Profile 5', 'Profile 6'],
+    selectedModalSlot: 0,
+    slotMeta: Array.from({ length: 6 }, (_, i) => ({
+      name: `Profile ${i + 1}`, masterDb: -45.0, eqEnabled: false, eqTarget: 0
+    })),
     liveName: 'Profile 1',
+    eqSourceLabel: '標準11バンド',
     dirty: false,
     testTone: false,
     eqEnabled: false,
-    eqTarget: 0, // 0=All, 1=GameOnly
+    eqTarget: 0,
     capEnabled: false,
     masterDb: -45.0,
     masterCapDb: -15.0,
@@ -1260,7 +1232,7 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     pcDb: 0.0,
     micDb: 0.0,
     preampDb: 0.0,
-    userMute: 0, // bit0=master, 1=game, 2=pc, 3=mic
+    userMute: 0,
     winSpkDb: 0.0,
     winChatDb: 0.0,
     winMuteFlags: 0,
@@ -1269,27 +1241,18 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     links: { rxOk: false, txOk: false, swMic: false, obs: false, spk: false, chat: false },
     clips: 0,
     saves: 0,
+    lastSelftestLine: 0,
     selectedBand: 0,
     bands: makeDefaultBands(),
-    holds: { outL: 0, outR: 0, swL: 0, swR: 0, pcL: 0, pcR: 0, chat: 0 },
+    meters: { swL: 0, swR: 0, pcL: 0, pcR: 0, chat: 0, outL: 0, outR: 0 },
     editingControl: false,
     paramDebounce: null,
     bandDebounce: null,
-    pendingBands: new Set(),
-    lastSelftestLine: 0,
-    fwTouched: false
+    pendingBands: new Set()
   };
 
   const $ = (id) => document.getElementById(id);
-
-  // Check WebHID availability & Secure Context
-  if (!('hid' in navigator)) {
-    const bw = $('browserWarn');
-    bw.classList.add('show');
-    bw.textContent = window.isSecureContext
-      ? 'お使いのブラウザは WebHID に非対応です。Google Chrome / Microsoft Edge / Vivaldi 等の Chromium 系ブラウザで開いてください。'
-      : 'ローカルファイルの直接起動 (file://) ではブラウザのセキュリティ制限により WebHID が無効化されます。GitHub Pages (HTTPS) または localhost 経由で開いてください。';
-  }
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
   function formatBcd(bcd) {
     if (!bcd) return '--';
@@ -1298,184 +1261,301 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     return `v${maj}.${mn}.${pt}`;
   }
 
-  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
-
-  function applyLang(lang) {
-    state.lang = lang;
-    document.documentElement.lang = lang;
-    $('langJa').classList.toggle('active', lang === 'ja');
-    $('langEn').classList.toggle('active', lang === 'en');
-    const dict = I18N[lang];
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-      const key = el.getAttribute('data-i18n');
-      if (el.id === 'fwLog' && state.fwTouched) return;
-      if (dict[key]) el.textContent = dict[key];
-    });
-    updateConnectionUi();
-    updateStatusHeader(0, state.lastSelftestLine);
+  // WebHID availability check
+  if (!('hid' in navigator)) {
+    const bw = $('browserWarn');
+    bw.classList.add('show');
+    bw.textContent = window.isSecureContext
+      ? 'お使いのブラウザは WebHID に非対応です。Google Chrome / Microsoft Edge / Vivaldi 等のブラウザで開いてください。'
+      : 'ローカルファイルの直接起動 (file://) ではブラウザ仕様により WebHID が無効化されます。GitHub Pages (HTTPS) または localhost 経由で開いてください。';
   }
 
-  $('langJa').addEventListener('click', () => applyLang('ja'));
-  $('langEn').addEventListener('click', () => applyLang('en'));
-
-  // Tabs
-  document.querySelectorAll('.nav-tab').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
-      btn.classList.add('active');
-      $('tab-' + btn.dataset.tab).classList.add('active');
-      if (btn.dataset.tab === 'tuning') drawEqGraph();
+  // Menu bar dropdown handling
+  document.querySelectorAll('.menu-item').forEach(item => {
+    const trig = item.querySelector('.menu-trigger');
+    trig.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const wasOpen = item.classList.contains('open');
+      document.querySelectorAll('.menu-item.open').forEach(x => x.classList.remove('open'));
+      if (!wasOpen) item.classList.add('open');
     });
   });
+  window.addEventListener('click', () => {
+    document.querySelectorAll('.menu-item.open').forEach(x => x.classList.remove('open'));
+  });
 
-  // Build Profile Buttons & 11-Band Table
-  function renderProfileStrip() {
-    const wrap = $('profileSlots');
-    wrap.textContent = '';
-    for (let i = 0; i < 6; i++) {
+  // Modal helpers
+  function openModal(id) {
+    $(id).classList.add('open');
+    if (id === 'modalEqDetail') {
+      syncEqTableFromState();
+      drawEqGraph();
+    } else if (id === 'modalProfiles') {
+      state.selectedModalSlot = state.activeSlot;
+      renderProfileModalList();
+    }
+  }
+  function closeModal(id) { $(id).classList.remove('open'); }
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close')));
+  });
+  document.querySelectorAll('.modal-backdrop').forEach(bd => {
+    bd.addEventListener('click', (e) => { if (e.target === bd) bd.classList.remove('open'); });
+  });
+
+  // Help Topics
+  function selectHelpTopic(idx) {
+    const list = $('helpTopicList');
+    list.textContent = '';
+    HELP_TOPICS.forEach((t, i) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'slot-btn' + (state.activeSlot === i ? ' active' : '');
-      b.disabled = !state.dev;
-      const num = document.createElement('span');
-      num.className = 'slot-num';
-      num.textContent = `P${i + 1}`;
-      const nm = document.createElement('span');
-      nm.textContent = (state.activeSlot === i ? state.liveName : state.slotNames[i]) || `Profile ${i + 1}`;
-      b.append(num, nm);
-      b.addEventListener('click', () => switchSlot(i));
-      wrap.appendChild(b);
-    }
+      b.className = 'help-topic-btn' + (i === idx ? ' active' : '');
+      b.textContent = t.title;
+      b.addEventListener('click', () => selectHelpTopic(i));
+      list.appendChild(b);
+    });
+    $('helpTopicBody').textContent = HELP_TOPICS[idx].body;
   }
+  selectHelpTopic(0);
 
-  function buildEqTable() {
-    const tb = $('eqTableBody');
-    tb.textContent = '';
-    for (let i = 0; i < 11; i++) {
-      const tr = document.createElement('tr');
-      tr.id = `eqRow${i}`;
-      if (i === state.selectedBand) tr.classList.add('selected');
-      tr.addEventListener('click', () => {
-        state.selectedBand = i;
-        syncEqRowHighlight();
-        drawEqGraph();
+  // ===========================================================================
+  // Custom WinForms AudioSliderControl Replica (HTML5 Canvas)
+  // ===========================================================================
+  class WinFormsSlider {
+    constructor(canvasId, opts) {
+      this.cvs = $(canvasId);
+      this.ctx = this.cvs.getContext('2d');
+      this.minDb = opts.minDb;
+      this.maxDb = opts.maxDb;
+      this.defaultDb = opts.defaultDb;
+      this.bipolar = !!opts.bipolar;
+      this.ticks = opts.ticks;
+      this.hasDangerZone = !!opts.hasDangerZone;
+      this.dangerThreshold = 0.0;
+      this.capLimitDb = null;
+      this.value = opts.defaultDb;
+      this.meterPct = 0;
+      this.enabled = false;
+      this.hovering = false;
+      this.dragging = false;
+      this.onChange = opts.onChange;
+
+      this.cvs.addEventListener('pointerenter', () => { this.hovering = true; this.draw(); });
+      this.cvs.addEventListener('pointerleave', () => { this.hovering = false; this.draw(); });
+      this.cvs.addEventListener('dblclick', () => {
+        if (!this.enabled) return;
+        this.setValueFromUser(this.defaultDb);
       });
-
-      const tdIdx = document.createElement('td');
-      tdIdx.className = 'mono';
-      tdIdx.textContent = String(i + 1);
-
-      const tdOn = document.createElement('td');
-      const chk = document.createElement('input');
-      chk.type = 'checkbox';
-      chk.id = `eqOn${i}`;
-      chk.checked = state.bands[i].enabled;
-      chk.disabled = !state.dev;
-      chk.addEventListener('change', () => {
-        state.bands[i].enabled = chk.checked;
-        onSingleBandEdited(i);
+      this.cvs.addEventListener('pointerdown', (e) => {
+        if (!this.enabled || e.button !== 0) return;
+        this.dragging = true;
+        this.cvs.setPointerCapture(e.pointerId);
+        this.updateFromPointer(e);
       });
-      tdOn.appendChild(chk);
-
-      const tdType = document.createElement('td');
-      const sel = document.createElement('select');
-      sel.className = 'eq-sel';
-      sel.id = `eqType${i}`;
-      sel.disabled = !state.dev;
-      FILT_NAMES.forEach((n, code) => {
-        const opt = document.createElement('option');
-        opt.value = String(code);
-        opt.textContent = n;
-        sel.appendChild(opt);
+      this.cvs.addEventListener('pointermove', (e) => {
+        if (!this.dragging || !this.enabled) return;
+        this.updateFromPointer(e);
       });
-      sel.value = String(state.bands[i].type);
-      sel.addEventListener('change', () => {
-        const nt = parseInt(sel.value, 10);
-        state.bands[i].type = nt;
-        if (nt !== 0 && state.bands[i].q === 1.41) state.bands[i].q = 0.71;
-        if (nt === 0 && state.bands[i].q === 0.71) state.bands[i].q = 1.41;
-        syncEqTableFromState();
-        onSingleBandEdited(i);
+      this.cvs.addEventListener('pointerup', () => {
+        if (this.dragging) { this.dragging = false; this.draw(); }
       });
-      tdType.appendChild(sel);
-
-      const tdFc = document.createElement('td');
-      const inpFc = document.createElement('input');
-      inpFc.type = 'number';
-      inpFc.className = 'eq-num';
-      inpFc.id = `eqFc${i}`;
-      inpFc.min = '10'; inpFc.max = '23500'; inpFc.step = '1';
-      inpFc.value = String(state.bands[i].fc);
-      inpFc.disabled = !state.dev;
-      inpFc.addEventListener('change', () => {
-        state.bands[i].fc = clamp(parseFloat(inpFc.value) || 1000, 10, 23500);
-        inpFc.value = String(Math.round(state.bands[i].fc * 10) / 10);
-        onSingleBandEdited(i);
-      });
-      tdFc.appendChild(inpFc);
-
-      const tdGain = document.createElement('td');
-      const inpGain = document.createElement('input');
-      inpGain.type = 'number';
-      inpGain.className = 'eq-num';
-      inpGain.id = `eqGain${i}`;
-      inpGain.min = '-30'; inpGain.max = '24'; inpGain.step = '0.1';
-      inpGain.value = state.bands[i].gain.toFixed(1);
-      inpGain.disabled = !state.dev;
-      inpGain.addEventListener('change', () => {
-        state.bands[i].gain = clamp(parseFloat(inpGain.value) || 0, -30, 24);
-        inpGain.value = state.bands[i].gain.toFixed(2).replace(/\.?0+$/, (m) => m === '.00' ? '.0' : m);
-        onSingleBandEdited(i);
-      });
-      tdGain.appendChild(inpGain);
-
-      const tdQ = document.createElement('td');
-      const inpQ = document.createElement('input');
-      inpQ.type = 'number';
-      inpQ.className = 'eq-num';
-      inpQ.id = `eqQ${i}`;
-      inpQ.min = '0.1'; inpQ.max = '20'; inpQ.step = '0.05';
-      inpQ.value = state.bands[i].q.toFixed(2);
-      inpQ.disabled = !state.dev;
-      inpQ.addEventListener('change', () => {
-        state.bands[i].q = clamp(parseFloat(inpQ.value) || 1.41, 0.1, 20);
-        inpQ.value = state.bands[i].q.toFixed(2);
-        onSingleBandEdited(i);
-      });
-      tdQ.appendChild(inpQ);
-
-      tr.append(tdIdx, tdOn, tdType, tdFc, tdGain, tdQ);
-      tb.appendChild(tr);
     }
-  }
 
-  function syncEqRowHighlight() {
-    for (let i = 0; i < 11; i++) {
-      const r = $(`eqRow${i}`);
-      if (r) r.classList.toggle('selected', i === state.selectedBand);
+    updateFromPointer(e) {
+      const rect = this.cvs.getBoundingClientRect();
+      const padX = 12;
+      const t = clamp((e.clientX - rect.left - padX) / Math.max(1, rect.width - padX * 2), 0, 1);
+      let db = this.minDb + t * (this.maxDb - this.minDb);
+      db = Math.round(db * 2.0) / 2.0; // 0.5 dB step
+      this.setValueFromUser(db);
     }
-  }
 
-  function syncEqTableFromState() {
-    for (let i = 0; i < 11; i++) {
-      const b = state.bands[i];
-      if ($(`eqOn${i}`)) {
-        $(`eqOn${i}`).checked = b.enabled;
-        $(`eqOn${i}`).disabled = !state.dev;
-        $(`eqType${i}`).value = String(b.type);
-        $(`eqType${i}`).disabled = !state.dev;
-        $(`eqFc${i}`).value = String(Math.round(b.fc * 10) / 10);
-        $(`eqFc${i}`).disabled = !state.dev;
-        $(`eqGain${i}`).value = b.gain.toFixed(1);
-        $(`eqGain${i}`).disabled = !state.dev;
-        $(`eqQ${i}`).value = b.q.toFixed(2);
-        $(`eqQ${i}`).disabled = !state.dev;
+    setValueFromUser(db) {
+      let v = clamp(db, this.minDb, this.maxDb);
+      if (this.capLimitDb !== null && v > this.capLimitDb) v = this.capLimitDb;
+      this.value = v;
+      this.draw();
+      if (this.onChange) this.onChange(v);
+    }
+
+    dbToX(db, left, width) {
+      const t = (clamp(db, this.minDb, this.maxDb) - this.minDb) / (this.maxDb - this.minDb);
+      return left + t * width;
+    }
+
+    draw() {
+      const rect = this.cvs.getBoundingClientRect();
+      if (rect.width < 10) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = rect.width, h = rect.height;
+      if (this.cvs.width !== Math.round(w * dpr) || this.cvs.height !== Math.round(h * dpr)) {
+        this.cvs.width = Math.round(w * dpr);
+        this.cvs.height = Math.round(h * dpr);
       }
+      const g = this.ctx;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+
+      const left = 12, right = w - 12, tw = Math.max(10, right - left);
+      const trackTop = 9, trackH = 5;
+
+      const inDanger = this.hasDangerZone && this.enabled && (this.value > this.dangerThreshold + 0.04);
+
+      // Yellow caution highlight band (identical to setting-tool.png!)
+      if (this.hasDangerZone && this.dangerThreshold < this.maxDb) {
+        const cx = this.dbToX(Math.max(this.minDb, this.dangerThreshold), left, tw);
+        const cw = right - cx;
+        if (cw > 1) {
+          g.fillStyle = this.enabled ? 'rgba(255, 224, 118, 0.6)' : 'rgba(225, 218, 195, 0.35)';
+          g.fillRect(cx, trackTop - 5, cw, trackH + 10);
+        }
+      }
+
+      // Base Groove
+      g.fillStyle = '#e7e9ec';
+      g.strokeStyle = '#b8bcc4';
+      g.lineWidth = 1;
+      g.fillRect(left, trackTop, tw, trackH);
+      g.strokeRect(left + 0.5, trackTop + 0.5, tw - 1, trackH - 1);
+
+      if (this.hasDangerZone && this.dangerThreshold < this.maxDb && this.enabled) {
+        const cx = this.dbToX(Math.max(this.minDb, this.dangerThreshold), left, tw);
+        const cw = right - cx;
+        if (cw > 1) {
+          g.fillStyle = '#fff3b8';
+          g.strokeStyle = '#d4a62a';
+          g.fillRect(cx, trackTop, cw, trackH);
+          g.strokeRect(cx + 0.5, trackTop + 0.5, cw - 1, trackH - 1);
+        }
+      }
+
+      // Cap limit stopper line on Master slider
+      if (this.capLimitDb !== null && this.enabled) {
+        const capX = Math.round(this.dbToX(this.capLimitDb, left, tw)) + 0.5;
+        g.fillStyle = 'rgba(180, 22, 27, 0.12)';
+        g.fillRect(capX, trackTop, right - capX, trackH);
+        g.strokeStyle = '#b4161b';
+        g.beginPath(); g.moveTo(capX, trackTop - 4); g.lineTo(capX, trackTop + trackH + 4); g.stroke();
+      }
+
+      // Active Fill Bar
+      const valX = this.dbToX(this.value, left, tw);
+      const origX = this.bipolar ? this.dbToX(0, left, tw) : left;
+      const fLeft = Math.min(origX, valX);
+      const fW = Math.abs(valX - origX);
+      if (fW > 0.5 && this.enabled) {
+        g.fillStyle = inDanger ? '#dc9e0c' : '#0078d7';
+        g.fillRect(fLeft, trackTop + 1, fW, trackH - 2);
+      }
+
+      // Subtle live audio level bar at very top of track if signal present
+      if (this.enabled && this.meterPct > 0.5) {
+        const mw = (tw * clamp(this.meterPct, 0, 100)) / 100.0;
+        g.fillStyle = this.meterPct >= 99 ? '#d1242f' : '#26a653';
+        g.fillRect(left, trackTop - 3, mw, 2);
+      }
+
+      // Ticks & Scale Labels
+      g.font = '10.5px "Yu Gothic UI", "Segoe UI", sans-serif';
+      g.textAlign = 'center';
+      for (const td of this.ticks) {
+        const tx = Math.round(this.dbToX(td, left, tw)) + 0.5;
+        const isZero = Math.abs(td) < 0.05;
+        g.strokeStyle = isZero ? '#5a606c' : '#9ca0a8';
+        g.beginPath();
+        g.moveTo(tx, trackTop + trackH + 2);
+        g.lineTo(tx, trackTop + trackH + (isZero ? 7 : 5));
+        g.stroke();
+
+        const lbl = td > 0.05 ? `+${td}` : String(td);
+        const tickDanger = this.hasDangerZone && this.enabled && td > this.dangerThreshold + 0.04;
+        g.fillStyle = !this.enabled ? '#9aa0a8' : (tickDanger ? '#945c00' : '#60646c');
+        g.fillText(lbl, clamp(tx, 10, w - 10), trackTop + trackH + 16);
+      }
+
+      // WinForms Rectangular Thumb (10 x 17 px)
+      const thW = 10, thH = 17;
+      const thX = Math.round(valX - thW / 2);
+      const thY = Math.round(trackTop + trackH / 2 - thH / 2);
+      if (!this.enabled) {
+        g.fillStyle = '#eaeaea'; g.strokeStyle = '#bababa';
+      } else if (inDanger) {
+        g.fillStyle = (this.dragging || this.hovering) ? '#ecb21a' : '#dc9e0c';
+        g.strokeStyle = '#926206';
+      } else {
+        g.fillStyle = this.dragging ? '#0062b8' : (this.hovering ? '#1886e2' : '#0078d7');
+        g.strokeStyle = '#005499';
+      }
+      g.fillRect(thX, thY, thW, thH);
+      g.strokeRect(thX + 0.5, thY + 0.5, thW - 1, thH - 1);
     }
   }
 
-  // Digital RBJ Biquad Math (48 kHz) for accurate Nyquist graph & Auto-Preamp
+  const sldMaster = new WinFormsSlider('cvsMaster', {
+    minDb: -80, maxDb: 6, defaultDb: -45, bipolar: false,
+    ticks: [-80, -60, -40, -20, 0, 6], hasDangerZone: true,
+    onChange: (v) => {
+      state.masterDb = v;
+      $('numMaster').value = v.toFixed(1);
+      refreshDangerThreshold();
+      scheduleParamsSend();
+    }
+  });
+  const sldGame = new WinFormsSlider('cvsGame', {
+    minDb: -24, maxDb: 24, defaultDb: 0, bipolar: true,
+    ticks: [-24, -12, 0, 12, 24], hasDangerZone: false,
+    onChange: (v) => {
+      state.gameDb = v;
+      $('numGame').value = v.toFixed(1);
+      refreshDangerThreshold();
+      scheduleParamsSend();
+    }
+  });
+  const sldPc = new WinFormsSlider('cvsPc', {
+    minDb: -24, maxDb: 24, defaultDb: 0, bipolar: true,
+    ticks: [-24, -12, 0, 12, 24], hasDangerZone: false,
+    onChange: (v) => {
+      state.pcDb = v;
+      $('numPc').value = v.toFixed(1);
+      refreshDangerThreshold();
+      scheduleParamsSend();
+    }
+  });
+  const sldMic = new WinFormsSlider('cvsMic', {
+    minDb: -24, maxDb: 24, defaultDb: 0, bipolar: true,
+    ticks: [-24, -12, 0, 12, 24], hasDangerZone: false,
+    onChange: (v) => {
+      state.micDb = v;
+      $('numMic').value = v.toFixed(1);
+      scheduleParamsSend();
+    }
+  });
+
+  function refreshDangerThreshold() {
+    const maxTrim = Math.max(
+      (state.userMute & 2) ? -80 : state.gameDb,
+      (state.userMute & 4) ? -80 : state.pcDb
+    );
+    sldMaster.dangerThreshold = clamp(-Math.max(0, maxTrim), -80, 0);
+    sldMaster.capLimitDb = state.capEnabled ? state.masterCapDb : null;
+    sldMaster.draw();
+  }
+
+  function redrawAllSliders() {
+    refreshDangerThreshold();
+    sldGame.draw();
+    sldPc.draw();
+    sldMic.draw();
+  }
+  window.addEventListener('resize', () => {
+    redrawAllSliders();
+    if ($('modalEqDetail').classList.contains('open')) drawEqGraph();
+  });
+
+  // ===========================================================================
+  // Digital RBJ Biquad Math & Interactive EQ Detail Graph
+  // ===========================================================================
   function computeBiquad(b) {
     if (!b.enabled || Math.abs(b.gain) < 0.0005) return [1, 0, 0, 0, 0];
     const fs = 48000.0;
@@ -1525,30 +1605,56 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     return 20.0 * Math.log10(Math.max(totalMag, 1e-6));
   }
 
-  // Interactive EQ Canvas (Adrenalin Tuning Curve Style)
+  function computeEqPeaks() {
+    const coeffs = state.bands.map(computeBiquad);
+    let rawPeak = -120.0;
+    for (let i = 0; i <= 240; i++) {
+      const hz = 20.0 * Math.pow(1000.0, i / 240.0);
+      const db = magDbForCoeffs(coeffs, hz);
+      if (db > rawPeak) rawPeak = db;
+    }
+    return { rawPeak, netPeak: rawPeak + state.preampDb };
+  }
+
+  function updateEqSummaryLabel() {
+    const { rawPeak, netPeak } = computeEqPeaks();
+    const activeCnt = state.bands.filter(b => b.enabled).length;
+    const tgtTxt = state.eqTarget === 1
+      ? (state.lang === 'ja' ? 'Switch2 のみ' : 'Switch 2 Only')
+      : (state.lang === 'ja' ? 'Switch2 + PC 全体' : 'Switch 2 + PC Mix');
+    const netStr = (netPeak >= 0 ? '+' : '') + netPeak.toFixed(1);
+    $('lblEqSummary').textContent = `設定: ${state.eqSourceLabel} (${activeCnt}バンド / Preamp ${state.preampDb.toFixed(1)} dB / ピーク ${netStr} dB / 対象: ${tgtTxt})`;
+
+    const idealPre = rawPeak > 0.02 ? (-Math.ceil(rawPeak * 10) / 10) : 0.0;
+    $('btnAutoPreamp').textContent = `自動調整 (${idealPre.toFixed(1)})`;
+    $('lblModalPeak').textContent = `ピーク: ${netStr} dB`;
+    $('lblModalPeak').style.color = netPeak > 0.08 ? 'var(--red)' : 'var(--text-sec)';
+  }
+
   const eqCanvas = $('eqCanvas');
   const eqCtx = eqCanvas.getContext('2d');
   let dragBand = -1;
 
   function freqToX(hz, w) {
     const minL = Math.log10(20), maxL = Math.log10(20000);
-    return 40 + ((Math.log10(clamp(hz, 20, 20000)) - minL) / (maxL - minL)) * (w - 54);
+    return 38 + ((Math.log10(clamp(hz, 20, 20000)) - minL) / (maxL - minL)) * (w - 50);
   }
   function xToFreq(x, w) {
     const minL = Math.log10(20), maxL = Math.log10(20000);
-    const t = clamp((x - 40) / Math.max(1, w - 54), 0, 1);
+    const t = clamp((x - 38) / Math.max(1, w - 50), 0, 1);
     return Math.pow(10, minL + t * (maxL - minL));
   }
   function dbToY(db, h) {
     const t = (24.0 - clamp(db, -24, 24)) / 48.0;
-    return 12 + t * (h - 32);
+    return 10 + t * (h - 28);
   }
   function yToDb(y, h) {
-    const t = clamp((y - 12) / Math.max(1, h - 32), 0, 1);
+    const t = clamp((y - 10) / Math.max(1, h - 28), 0, 1);
     return 24.0 - t * 48.0;
   }
 
   function drawEqGraph() {
+    updateEqSummaryLabel();
     const rect = eqCanvas.parentElement.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
     const dpr = window.devicePixelRatio || 1;
@@ -1557,98 +1663,74 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     eqCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const w = rect.width, h = rect.height;
 
-    eqCtx.fillStyle = '#101318';
+    eqCtx.fillStyle = '#ffffff';
     eqCtx.fillRect(0, 0, w, h);
 
-    // Grid lines
     const gridFreqs = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
     eqCtx.lineWidth = 1;
     eqCtx.font = '10px Consolas, monospace';
     gridFreqs.forEach(f => {
       const x = Math.round(freqToX(f, w)) + 0.5;
-      eqCtx.strokeStyle = '#1f2530';
-      eqCtx.beginPath(); eqCtx.moveTo(x, 12); eqCtx.lineTo(x, h - 20); eqCtx.stroke();
-      eqCtx.fillStyle = '#646d7e';
+      eqCtx.strokeStyle = '#ebedf0';
+      eqCtx.beginPath(); eqCtx.moveTo(x, 10); eqCtx.lineTo(x, h - 18); eqCtx.stroke();
+      eqCtx.fillStyle = '#6c737d';
       const lbl = f >= 1000 ? `${f / 1000}k` : String(f);
-      eqCtx.fillText(lbl, x - 8, h - 6);
+      eqCtx.fillText(lbl, x - 8, h - 5);
     });
 
     [-24, -12, 0, 12, 24].forEach(db => {
       const y = Math.round(dbToY(db, h)) + 0.5;
-      eqCtx.strokeStyle = db === 0 ? '#363f50' : '#1f2530';
-      eqCtx.beginPath(); eqCtx.moveTo(40, y); eqCtx.lineTo(w - 14, y); eqCtx.stroke();
-      eqCtx.fillStyle = '#646d7e';
-      eqCtx.fillText((db > 0 ? `+${db}` : String(db)), 8, y + 3);
+      eqCtx.strokeStyle = db === 0 ? '#9aa2ae' : '#ebedf0';
+      eqCtx.beginPath(); eqCtx.moveTo(38, y); eqCtx.lineTo(w - 12, y); eqCtx.stroke();
+      eqCtx.fillStyle = '#6c737d';
+      eqCtx.fillText((db > 0 ? `+${db}` : String(db)), 6, y + 3);
     });
 
     const coeffs = state.bands.map(computeBiquad);
-    const plotW = Math.max(10, Math.floor(w - 54));
-    let maxPeakDb = -120;
+    const plotW = Math.max(10, Math.floor(w - 50));
     const pts = [];
+    let anyClip = false;
     for (let px = 0; px <= plotW; px += 2) {
-      const x = 40 + px;
-      const hz = xToFreq(x, w);
-      const rawDb = magDbForCoeffs(coeffs, hz) + state.preampDb;
-      if (rawDb > maxPeakDb) maxPeakDb = rawDb;
-      pts.push([x, dbToY(rawDb, h)]);
+      const x = 38 + px;
+      const netDb = magDbForCoeffs(coeffs, xToFreq(x, w)) + state.preampDb;
+      if (netDb > 0.08) anyClip = true;
+      pts.push([x, dbToY(netDb, h)]);
     }
 
-    const peakEl = $('eqPeakReadout');
-    peakEl.textContent = `Peak: ${maxPeakDb >= 0 ? '+' : ''}${maxPeakDb.toFixed(1)} dB`;
-    peakEl.style.color = maxPeakDb > 0.15 ? 'var(--danger)' : 'var(--text-sec)';
-
     const zeroY = dbToY(0, h);
-    // Fill under composite curve
     eqCtx.beginPath();
     eqCtx.moveTo(pts[0][0], zeroY);
     for (let i = 0; i < pts.length; i++) eqCtx.lineTo(pts[i][0], pts[i][1]);
     eqCtx.lineTo(pts[pts.length - 1][0], zeroY);
     eqCtx.closePath();
-    eqCtx.fillStyle = state.eqEnabled ? 'rgba(224, 37, 50, 0.15)' : 'rgba(154, 163, 180, 0.08)';
+    eqCtx.fillStyle = !state.eqEnabled
+      ? 'rgba(140, 148, 160, 0.12)'
+      : (anyClip ? 'rgba(209, 36, 47, 0.13)' : 'rgba(0, 120, 215, 0.14)');
     eqCtx.fill();
 
-    // Selected single band trace
-    if (state.selectedBand >= 0 && state.selectedBand < 11) {
-      const sc = [coeffs[state.selectedBand]];
-      eqCtx.beginPath();
-      for (let px = 0; px <= plotW; px += 3) {
-        const x = 40 + px;
-        const y = dbToY(magDbForCoeffs(sc, xToFreq(x, w)), h);
-        if (px === 0) eqCtx.moveTo(x, y); else eqCtx.lineTo(x, y);
-      }
-      eqCtx.strokeStyle = 'rgba(236, 239, 244, 0.28)';
-      eqCtx.lineWidth = 1;
-      eqCtx.stroke();
-    }
-
-    // Main composite curve
     eqCtx.beginPath();
     for (let i = 0; i < pts.length; i++) {
       if (i === 0) eqCtx.moveTo(pts[i][0], pts[i][1]);
       else eqCtx.lineTo(pts[i][0], pts[i][1]);
     }
-    eqCtx.strokeStyle = state.eqEnabled ? '#e02532' : '#6f788a';
+    eqCtx.strokeStyle = !state.eqEnabled ? '#88909c' : (anyClip ? '#d1242f' : '#0078d7');
     eqCtx.lineWidth = 2;
     eqCtx.stroke();
 
-    // Band Handles
     for (let i = 0; i < 11; i++) {
       const b = state.bands[i];
       const x = freqToX(b.fc, w);
       const y = dbToY(b.gain, h);
       const sel = (i === state.selectedBand);
-      eqCtx.fillStyle = !b.enabled ? '#2b313e' : (sel ? '#e02532' : '#eceff4');
-      eqCtx.strokeStyle = '#0d0f13';
-      eqCtx.lineWidth = 1.5;
-      const sz = sel ? 5.5 : 4.2;
       eqCtx.beginPath();
-      eqCtx.rect(x - sz, y - sz, sz * 2, sz * 2);
+      eqCtx.arc(x, y, sel ? 5.5 : 4.2, 0, Math.PI * 2);
+      eqCtx.fillStyle = !b.enabled ? '#d0d4da' : (sel ? '#0078d7' : '#ffffff');
+      eqCtx.strokeStyle = !b.enabled ? '#8c929c' : '#005499';
+      eqCtx.lineWidth = 1.6;
       eqCtx.fill();
       eqCtx.stroke();
     }
   }
-
-  window.addEventListener('resize', drawEqGraph);
 
   function hitTestNode(mx, my) {
     const rect = eqCanvas.getBoundingClientRect();
@@ -1674,19 +1756,16 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
       drawEqGraph();
     }
   });
-
   eqCanvas.addEventListener('pointermove', (e) => {
     if (dragBand < 0 || !state.dev) return;
     const rect = eqCanvas.getBoundingClientRect();
-    const fc = Math.round(xToFreq(e.clientX - rect.left, rect.width));
-    const gdb = Math.round(yToDb(e.clientY - rect.top, rect.height) * 10) / 10;
-    state.bands[dragBand].fc = clamp(fc, 20, 20000);
-    state.bands[dragBand].gain = clamp(gdb, -24, 24);
+    state.bands[dragBand].fc = clamp(Math.round(xToFreq(e.clientX - rect.left, rect.width)), 20, 20000);
+    state.bands[dragBand].gain = clamp(Math.round(yToDb(e.clientY - rect.top, rect.height) * 10) / 10, -24, 24);
+    state.eqSourceLabel = '手動編集';
     syncEqTableFromState();
     drawEqGraph();
     scheduleBandSend(dragBand);
   });
-
   eqCanvas.addEventListener('pointerup', () => { dragBand = -1; });
   eqCanvas.addEventListener('dblclick', (e) => {
     if (!state.dev) return;
@@ -1694,6 +1773,7 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     const hit = hitTestNode(e.clientX - rect.left, e.clientY - rect.top);
     if (hit >= 0) {
       state.bands[hit].gain = 0.0;
+      state.eqSourceLabel = '手動編集';
       syncEqTableFromState();
       onSingleBandEdited(hit);
     }
@@ -1707,12 +1787,148 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.08 : (1 / 1.08);
       state.bands[idx].q = Math.round(clamp(state.bands[idx].q * factor, 0.1, 20) * 100) / 100;
+      state.eqSourceLabel = '手動編集';
       syncEqTableFromState();
       onSingleBandEdited(idx);
     }
   }, { passive: false });
 
+  function buildEqTable() {
+    const tb = $('eqTableBody');
+    tb.textContent = '';
+    for (let i = 0; i < 11; i++) {
+      const tr = document.createElement('tr');
+      tr.id = `eqRow${i}`;
+      if (i === state.selectedBand) tr.classList.add('selected');
+      tr.addEventListener('click', () => {
+        state.selectedBand = i;
+        syncEqRowHighlight();
+        drawEqGraph();
+      });
+
+      const tdIdx = document.createElement('td');
+      tdIdx.textContent = String(i + 1);
+
+      const tdOn = document.createElement('td');
+      const chk = document.createElement('input');
+      chk.type = 'checkbox'; chk.id = `eqOn${i}`; chk.checked = state.bands[i].enabled;
+      chk.addEventListener('change', () => {
+        state.bands[i].enabled = chk.checked;
+        state.eqSourceLabel = '手動編集';
+        onSingleBandEdited(i);
+      });
+      tdOn.appendChild(chk);
+
+      const tdType = document.createElement('td');
+      const sel = document.createElement('select');
+      sel.className = 'wf-select'; sel.style.height = '22px'; sel.id = `eqType${i}`;
+      FILT_NAMES.forEach((n, code) => {
+        const opt = document.createElement('option');
+        opt.value = String(code); opt.textContent = n;
+        sel.appendChild(opt);
+      });
+      sel.value = String(state.bands[i].type);
+      sel.addEventListener('change', () => {
+        const nt = parseInt(sel.value, 10);
+        state.bands[i].type = nt;
+        if (nt !== 0 && state.bands[i].q === 1.41) state.bands[i].q = 0.71;
+        if (nt === 0 && state.bands[i].q === 0.71) state.bands[i].q = 1.41;
+        state.eqSourceLabel = '手動編集';
+        syncEqTableFromState();
+        onSingleBandEdited(i);
+      });
+      tdType.appendChild(sel);
+
+      const tdFc = document.createElement('td');
+      const inpFc = document.createElement('input');
+      inpFc.type = 'number'; inpFc.className = 'wf-num'; inpFc.style.width = '78px'; inpFc.style.height = '22px';
+      inpFc.id = `eqFc${i}`; inpFc.min = '10'; inpFc.max = '23500'; inpFc.step = '1';
+      inpFc.value = String(state.bands[i].fc);
+      inpFc.addEventListener('change', () => {
+        state.bands[i].fc = clamp(parseFloat(inpFc.value) || 1000, 10, 23500);
+        inpFc.value = String(Math.round(state.bands[i].fc * 10) / 10);
+        state.eqSourceLabel = '手動編集';
+        onSingleBandEdited(i);
+      });
+      tdFc.appendChild(inpFc);
+
+      const tdGain = document.createElement('td');
+      const gWrap = document.createElement('div');
+      gWrap.style.display = 'flex'; gWrap.style.alignItems = 'center'; gWrap.style.gap = '6px';
+      const rngGain = document.createElement('input');
+      rngGain.type = 'range'; rngGain.id = `eqRng${i}`; rngGain.min = '-15'; rngGain.max = '15'; rngGain.step = '0.5';
+      rngGain.style.flex = '1';
+      rngGain.value = String(clamp(state.bands[i].gain, -15, 15));
+      const inpGain = document.createElement('input');
+      inpGain.type = 'number'; inpGain.className = 'wf-num'; inpGain.style.width = '62px'; inpGain.style.height = '22px';
+      inpGain.id = `eqGain${i}`; inpGain.min = '-30'; inpGain.max = '24'; inpGain.step = '0.1';
+      inpGain.value = state.bands[i].gain.toFixed(1);
+      rngGain.addEventListener('input', () => {
+        const v = parseFloat(rngGain.value) || 0;
+        state.bands[i].gain = v;
+        inpGain.value = v.toFixed(1);
+        state.eqSourceLabel = '手動編集';
+        onSingleBandEdited(i);
+      });
+      rngGain.addEventListener('dblclick', () => {
+        state.bands[i].gain = 0;
+        rngGain.value = '0'; inpGain.value = '0.0';
+        onSingleBandEdited(i);
+      });
+      inpGain.addEventListener('change', () => {
+        const v = clamp(parseFloat(inpGain.value) || 0, -30, 24);
+        state.bands[i].gain = v;
+        inpGain.value = v.toFixed(1);
+        rngGain.value = String(clamp(v, -15, 15));
+        state.eqSourceLabel = '手動編集';
+        onSingleBandEdited(i);
+      });
+      gWrap.append(rngGain, inpGain);
+      tdGain.appendChild(gWrap);
+
+      const tdQ = document.createElement('td');
+      const inpQ = document.createElement('input');
+      inpQ.type = 'number'; inpQ.className = 'wf-num'; inpQ.style.width = '66px'; inpQ.style.height = '22px';
+      inpQ.id = `eqQ${i}`; inpQ.min = '0.1'; inpQ.max = '20'; inpQ.step = '0.05';
+      inpQ.value = state.bands[i].q.toFixed(2);
+      inpQ.addEventListener('change', () => {
+        state.bands[i].q = clamp(parseFloat(inpQ.value) || 1.41, 0.1, 20);
+        inpQ.value = state.bands[i].q.toFixed(2);
+        state.eqSourceLabel = '手動編集';
+        onSingleBandEdited(i);
+      });
+      tdQ.appendChild(inpQ);
+
+      tr.append(tdIdx, tdOn, tdType, tdFc, tdGain, tdQ);
+      tb.appendChild(tr);
+    }
+  }
+
+  function syncEqRowHighlight() {
+    for (let i = 0; i < 11; i++) {
+      const r = $(`eqRow${i}`);
+      if (r) r.classList.toggle('selected', i === state.selectedBand);
+    }
+  }
+
+  function syncEqTableFromState() {
+    const dis = !state.dev;
+    for (let i = 0; i < 11; i++) {
+      const b = state.bands[i];
+      if ($(`eqOn${i}`)) {
+        $(`eqOn${i}`).checked = b.enabled; $(`eqOn${i}`).disabled = dis;
+        $(`eqType${i}`).value = String(b.type); $(`eqType${i}`).disabled = dis;
+        $(`eqFc${i}`).value = String(Math.round(b.fc * 10) / 10); $(`eqFc${i}`).disabled = dis;
+        $(`eqRng${i}`).value = String(clamp(b.gain, -15, 15)); $(`eqRng${i}`).disabled = dis;
+        $(`eqGain${i}`).value = b.gain.toFixed(1); $(`eqGain${i}`).disabled = dis;
+        $(`eqQ${i}`).value = b.q.toFixed(2); $(`eqQ${i}`).disabled = dis;
+      }
+    }
+  }
+
+  // ===========================================================================
   // WebHID Protocol Helpers (UAP2)
+  // ===========================================================================
   async function withHidLock(fn) {
     while (state.ioBusy) await new Promise(r => setTimeout(r, 4));
     state.ioBusy = true;
@@ -1728,7 +1944,6 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
   }
 
   function normalizeReportView(dv) {
-    // Handle both 64-byte (leading reportId 0x00) and 63-byte DataViews across OSes
     if (dv.byteLength >= 64 && dv.getUint8(0) === 0 && dv.getUint8(1) === 0x55 && dv.getUint8(2) === 0x41) {
       return new DataView(dv.buffer, dv.byteOffset + 1, 63);
     }
@@ -1789,7 +2004,13 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     state.liveName = decodeUtf8Null(p1, 8, 32) || `Profile ${state.activeSlot + 1}`;
     for (let s = 0; s < 6; s++) {
       const ps = await readHidPage(2 + s);
-      state.slotNames[s] = decodeUtf8Null(ps, 24, 32) || `Profile ${s + 1}`;
+      const pf = ps.getUint8(9);
+      state.slotMeta[s] = {
+        name: decodeUtf8Null(ps, 24, 32) || `Profile ${s + 1}`,
+        eqEnabled: (pf & 1) !== 0,
+        eqTarget: (pf >> 1) & 1,
+        masterDb: ps.getInt16(10, true) / 100.0
+      };
     }
     const p8 = await readHidPage(8);
     const p9 = await readHidPage(9);
@@ -1797,10 +2018,22 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     for (let k = 0; k < 4; k++) state.bands[k] = decodeBand12(p8, 8 + k * 12);
     for (let k = 0; k < 4; k++) state.bands[4 + k] = decodeBand12(p9, 8 + k * 12);
     for (let k = 0; k < 3; k++) state.bands[8 + k] = decodeBand12(p10, 8 + k * 12);
+    state.eqSourceLabel = state.liveName;
     syncControlsFromState();
     syncEqTableFromState();
-    renderProfileStrip();
-    drawEqGraph();
+    renderProfileSelectors();
+    updateEqSummaryLabel();
+    if ($('modalEqDetail').classList.contains('open')) drawEqGraph();
+  }
+
+  function peakToPct(pk) {
+    if (pk <= 1) return 0;
+    const db = 20.0 * Math.log10(pk / 32768.0);
+    return clamp(((db + 60.0) / 60.0) * 100.0, 0, 100);
+  }
+  function peakToDbStr(pk) {
+    if (pk <= 1) return '-∞ dB';
+    return `${(20.0 * Math.log10(pk / 32768.0)).toFixed(1)} dB`;
   }
 
   function parsePage0(dv, syncInputs) {
@@ -1830,6 +2063,7 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     state.winMuteFlags = dv.getUint8(24);
     state.clips       = dv.getUint32(44, true);
     state.saves       = dv.getUint32(48, true);
+    state.lastSelftestLine = dv.getUint32(56, true);
 
     if (syncInputs && !state.editingControl) {
       state.masterDb    = dv.getInt16(8, true) / 100.0;
@@ -1840,7 +2074,7 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
       state.preampDb    = dv.getInt16(18, true) / 100.0;
     }
 
-    updateMeters({
+    state.meters = {
       swL:  dv.getUint16(28, true),
       swR:  dv.getUint16(30, true),
       pcL:  dv.getUint16(32, true),
@@ -1848,86 +2082,103 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
       chat: dv.getUint16(36, true),
       outL: dv.getUint16(38, true),
       outR: dv.getUint16(40, true)
-    });
+    };
 
-    updateStatusHeader(dv.getUint32(52, true), dv.getUint32(56, true));
+    sldMaster.meterPct = Math.max(peakToPct(state.meters.outL), peakToPct(state.meters.outR));
+    sldGame.meterPct   = Math.max(peakToPct(state.meters.swL), peakToPct(state.meters.swR));
+    sldPc.meterPct     = Math.max(peakToPct(state.meters.pcL), peakToPct(state.meters.pcR));
+    sldMic.meterPct    = peakToPct(state.meters.chat);
+    redrawAllSliders();
+
+    if ($('modalDiag').classList.contains('open')) {
+      const setBar = (id, pk) => {
+        const p = peakToPct(pk);
+        const el = $(id);
+        el.style.width = `${p.toFixed(1)}%`;
+        el.classList.toggle('clip', p >= 99.2);
+        el.classList.toggle('hot', p >= 85 && p < 99.2);
+      };
+      setBar('mtrSwL', state.meters.swL); setBar('mtrSwR', state.meters.swR);
+      setBar('mtrPcL', state.meters.pcL); setBar('mtrPcR', state.meters.pcR);
+      setBar('mtrChat', state.meters.chat);
+      setBar('mtrOutL', state.meters.outL); setBar('mtrOutR', state.meters.outR);
+      $('dbSw').textContent   = peakToDbStr(Math.max(state.meters.swL, state.meters.swR));
+      $('dbPc').textContent   = peakToDbStr(Math.max(state.meters.pcL, state.meters.pcR));
+      $('dbChat').textContent = peakToDbStr(state.meters.chat);
+      $('dbOut').textContent  = peakToDbStr(Math.max(state.meters.outL, state.meters.outR));
+    }
+
+    updateStatusUi();
   }
 
-  function peakToPct(pk) {
-    if (pk <= 1) return 0;
-    const db = 20.0 * Math.log10(pk / 32768.0);
-    return clamp(((db + 60.0) / 60.0) * 100.0, 0, 100);
-  }
-
-  function renderOneMeter(fillId, holdId, holdKey, pk) {
-    const pct = peakToPct(pk);
-    state.holds[holdKey] = Math.max(pct, state.holds[holdKey] * 0.94 - 0.35);
-    const el = $(fillId);
-    el.style.width = `${pct.toFixed(1)}%`;
-    el.classList.toggle('clip', pct >= 99.2);
-    el.classList.toggle('hot', pct >= 85 && pct < 99.2);
-    $(holdId).style.left = `${clamp(state.holds[holdKey], 0, 99.5).toFixed(1)}%`;
-  }
-
-  function updateMeters(m) {
-    renderOneMeter('mtrSwL', 'hldSwL', 'swL', m.swL);
-    renderOneMeter('mtrSwR', 'hldSwR', 'swR', m.swR);
-    renderOneMeter('mtrPcL', 'hldPcL', 'pcL', m.pcL);
-    renderOneMeter('mtrPcR', 'hldPcR', 'pcR', m.pcR);
-    renderOneMeter('mtrChat', 'hldChat', 'chat', m.chat);
-    renderOneMeter('mtrOutL', 'hldOutL', 'outL', m.outL);
-    renderOneMeter('mtrOutR', 'hldOutR', 'outR', m.outR);
-  }
-
-  function updateStatusHeader(uartErrs, selftestLine) {
-    state.lastSelftestLine = selftestLine;
-    const dict = I18N[state.lang];
+  function updateStatusUi() {
     const connected = !!(state.dev && state.dev.opened);
-    $('dirtyBadge').classList.toggle('visible', state.dirty);
+    const ja = state.lang === 'ja';
+
+    $('btnConnect').style.display = connected ? 'none' : 'inline-flex';
+    $('btnReload').style.display = connected ? 'inline-flex' : 'none';
     $('btnRevert').disabled = !connected || !state.dirty;
     $('btnSave').disabled = !connected;
+    $('btnSave').classList.toggle('wf-btn-save-dirty', connected && state.dirty);
+
+    const toneDict = I18N[state.lang];
+    $('btnTestTone').textContent = state.testTone ? toneDict.tone_on : toneDict.tone_off;
 
     if (!connected) {
-      $('dotRxLink').className = 'dot';
-      $('txtRxLink').textContent = dict.st_rx_off;
-      $('dotTxLink').className = 'dot';
-      $('txtTxLink').textContent = dict.st_tx_off;
-      $('dotObs').className = 'dot';
-      $('txtObs').textContent = dict.st_obs_off;
-      $('dotSwMic').className = 'dot';
-      $('txtSwMic').textContent = dict.st_mic_off;
-      $('txtVersions').textContent = 'RX: -- / TX: --';
-      $('sysRxVer').textContent = `${dict.ver_cur}: -- / ${dict.ver_latest}: ${formatBcd(LATEST_FW_BCD)}`;
-      $('sysTxVer').textContent = `${dict.ver_cur}: -- / ${dict.ver_latest}: ${formatBcd(LATEST_FW_BCD)}`;
-      updateToneBtn();
+      $('lblConnState').className = 'conn-state';
+      $('lblConnState').textContent = ja ? '状態: 未接続（右の「接続する」を押してください）' : 'Status: Disconnected';
+      $('lblLinkSummary').textContent = ja
+        ? 'Switch2: --  |  ボイチャ逆送: --  |  OBS: --'
+        : 'Switch 2: --  |  Mic TX: --  |  OBS: --';
+      $('statusStrip').className = 'status-strip';
+      $('txtStatusLeft').textContent = ja
+        ? '未接続 — 右上の「接続する(C)」を押して Biwamasu Mixer を選択してください'
+        : 'Disconnected — Click Connect above and choose Biwamasu Mixer';
+      $('txtVerMini').textContent = '';
+      $('btnClearClips').style.display = 'none';
+      $('sysRxVer').textContent = `現在の版数: -- / 最新版: ${formatBcd(LATEST_FW_BCD)}`;
+      $('sysTxVer').textContent = `現在の版数: -- / 最新版: ${formatBcd(LATEST_FW_BCD)}`;
       return;
     }
 
-    $('dotRxLink').className = 'dot ' + (state.links.rxOk ? 'ok' : 'warn');
-    $('txtRxLink').textContent = state.links.rxOk ? dict.st_rx_ok : dict.st_rx_wait;
+    $('lblConnState').className = 'conn-state ok';
+    $('lblConnState').textContent = ja ? '状態: 接続済み' : 'Status: Connected';
 
-    $('dotTxLink').className = 'dot ' + (state.links.txOk ? 'ok' : (state.links.rxOk ? 'warn' : ''));
-    $('txtTxLink').textContent = state.links.txOk ? dict.st_tx_ok : dict.st_tx_wait;
-
-    $('dotObs').className = 'dot ' + (state.links.obs ? 'ok' : '');
-    $('txtObs').textContent = state.links.obs ? dict.st_obs_on : dict.st_obs_wait;
-
-    $('dotSwMic').className = 'dot ' + (state.links.swMic ? 'ok' : '');
-    $('txtSwMic').textContent = state.links.swMic ? dict.st_mic_on : dict.st_mic_wait;
+    const swTxt = state.links.rxOk ? (ja ? '受信中' : 'OK') : (ja ? '待機中' : 'Waiting');
+    const txTxt = state.links.swMic
+      ? (ja ? '送信中' : 'Streaming')
+      : (state.links.txOk ? (ja ? 'リンク正常(待機)' : 'Ready') : (ja ? '未接続(2本配線)' : '2-Wire'));
+    const obsTxt = state.links.obs ? (ja ? '動作中' : 'Active') : (ja ? '待機中' : 'Idle');
+    $('lblLinkSummary').textContent = ja
+      ? `Switch2: ${swTxt}  |  ボイチャ逆送: ${txTxt}  |  OBS: ${obsTxt}`
+      : `Switch 2: ${swTxt}  |  Mic Send: ${txTxt}  |  OBS: ${obsTxt}`;
 
     const rxV = formatBcd(state.rxBcd);
-    const txV = state.links.rxOk && state.txBcd ? formatBcd(state.txBcd) : dict.ver_unavail;
-    $('txtVersions').textContent = `RX: ${rxV} / TX: ${txV}`;
-    $('sysRxVer').textContent = `${dict.ver_cur}: ${rxV} / ${dict.ver_latest}: ${formatBcd(LATEST_FW_BCD)}`;
-    $('sysTxVer').textContent = `${dict.ver_cur}: ${txV} / ${dict.ver_latest}: ${formatBcd(LATEST_FW_BCD)}`;
+    const txV = state.links.rxOk && state.txBcd ? formatBcd(state.txBcd) : (ja ? '未受信' : 'N/A');
+    $('txtVerMini').textContent = `RX ${rxV} / TX ${txV}`;
+    $('sysRxVer').textContent = `現在の版数: ${rxV} / 最新版: ${formatBcd(LATEST_FW_BCD)}`;
+    $('sysTxVer').textContent = `現在の版数: ${txV} / 最新版: ${formatBcd(LATEST_FW_BCD)}`;
 
-    $('txtClips').textContent = `Clip: ${state.clips}`;
-    $('txtClips').style.color = state.clips > 0 ? 'var(--danger)' : 'var(--text-sec)';
-    $('txtWinVol').textContent = `Win: ${state.winSpkDb.toFixed(1)} dB${(state.winMuteFlags & 1) ? ' (MUTE)' : ''}`;
-    $('txtChatWinVol').textContent = `Win: ${state.winChatDb.toFixed(1)} dB${(state.winMuteFlags & 4) ? ' (MUTE)' : ''}`;
-    $('diagSelftest').textContent = selftestLine === 0 ? 'PASS (0)' : `FAIL (line ${selftestLine})`;
-    $('diagSaves').textContent = String(state.saves);
-    updateToneBtn();
+    const strip = $('statusStrip');
+    if (state.clips > 0) {
+      strip.className = 'status-strip clip';
+      $('txtStatusLeft').textContent = ja
+        ? `警告: デジタル音割れ（クリッピング）を ${state.clips} サンプル検知しました。マスター音量またはEQ Preampを下げてください。`
+        : `Warning: Digital clipping detected (${state.clips} samples). Lower Master Volume or Preamp.`;
+      $('btnClearClips').style.display = 'inline-flex';
+    } else if (state.dirty) {
+      strip.className = 'status-strip dirty';
+      $('txtStatusLeft').textContent = ja
+        ? `未保存の変更があります — 電源を切っても残す場合は [本体に保存(S)] を押してください`
+        : `Unsaved changes — Click [Save to Device] to store permanently`;
+      $('btnClearClips').style.display = 'none';
+    } else {
+      strip.className = 'status-strip';
+      $('txtStatusLeft').textContent = ja
+        ? `接続済み — プロファイル ${state.activeSlot + 1}: ${state.liveName}`
+        : `Connected — Slot ${state.activeSlot + 1}: ${state.liveName}`;
+      $('btnClearClips').style.display = 'none';
+    }
   }
 
   async function pollLoop() {
@@ -1935,77 +2186,132 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     try {
       const p0 = await readHidPage(0);
       parsePage0(p0, false);
-      state.diagTick = (state.diagTick + 1) % 20;
-      if (state.diagTick === 0 && $('tab-system').classList.contains('active')) {
+      state.diagTick = (state.diagTick + 1) % 15;
+      if (state.diagTick === 0 && $('modalDiag').classList.contains('open')) {
         const p1 = await readHidPage(1);
         const p11 = await readHidPage(11);
-        $('diagUartAudio').textContent = String(p11.getUint32(8, true));
-        $('diagUartErr').textContent = `${p11.getUint32(12, true)} / ${p11.getUint32(16, true)}`;
-        $('diagS2Mic').textContent = `${p11.getUint32(20, true)} / ${p11.getUint32(24, true)}`;
-        $('diagUnderflows').textContent = `${p11.getUint32(36, true)} / ${p11.getUint32(40, true)} / ${p11.getUint32(44, true)} / ${p11.getUint32(32, true)}`;
-        $('diagIsrUs').textContent = `${p1.getUint32(52, true)} µs`;
-        $('diagLoopUs').textContent = `${p1.getUint32(56, true)} µs`;
+        $('diagSelftest').textContent = state.lastSelftestLine === 0 ? '正常 (PASS)' : `異常 (line ${state.lastSelftestLine})`;
+        $('diagWinVols').textContent = `Mix ${state.winSpkDb.toFixed(1)} dB / MicSend ${state.winChatDb.toFixed(1)} dB`;
+        $('diagUartRx').textContent = `${p11.getUint32(8, true)} pkts / CRC err ${p11.getUint32(16, true)}`;
+        $('diagUartTx').textContent = `Audio ${p11.getUint32(20, true)} / HB ${p11.getUint32(24, true)}`;
+        $('diagUnder').textContent = `${p11.getUint32(36, true)} / ${p11.getUint32(40, true)} / ${p11.getUint32(44, true)} / ${p11.getUint32(32, true)}`;
+        $('diagTiming').textContent = `${p1.getUint32(52, true)} µs / ${p1.getUint32(56, true)} µs`;
+        $('diagClipsSaves').textContent = `${state.clips} / ${state.saves} 回`;
       }
-    } catch (_) {
-      // Device disconnected or entered BOOTSEL
+    } catch (_) {}
+  }
+
+  function renderProfileSelectors() {
+    const sel = $('selSlotQuick');
+    sel.textContent = '';
+    const menuDrop = $('menuProfileDropdown');
+    menuDrop.textContent = '';
+
+    for (let i = 0; i < 6; i++) {
+      const nm = (i === state.activeSlot ? state.liveName : state.slotMeta[i].name) || `Profile ${i + 1}`;
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = `${i + 1}: ${nm}`;
+      sel.appendChild(opt);
+
+      const mBtn = document.createElement('button');
+      mBtn.type = 'button';
+      mBtn.className = 'menu-cmd';
+      mBtn.disabled = !state.dev;
+      if (i === state.activeSlot && state.dev) {
+        const ck = document.createElement('span');
+        ck.className = 'chk'; ck.textContent = '✓';
+        mBtn.appendChild(ck);
+      }
+      mBtn.appendChild(document.createTextNode(`枠 ${i + 1}: ${nm}`));
+      mBtn.addEventListener('click', () => switchSlot(i));
+      menuDrop.appendChild(mBtn);
+    }
+    sel.value = String(state.activeSlot);
+
+    const sep = document.createElement('div');
+    sep.className = 'menu-sep';
+    const mgrBtn = document.createElement('button');
+    mgrBtn.type = 'button';
+    mgrBtn.className = 'menu-cmd';
+    mgrBtn.disabled = !state.dev;
+    mgrBtn.textContent = 'プロファイル選択・管理 (6枠)...';
+    mgrBtn.addEventListener('click', () => openModal('modalProfiles'));
+    menuDrop.append(sep, mgrBtn);
+
+    if ($('modalProfiles').classList.contains('open')) renderProfileModalList();
+  }
+
+  function renderProfileModalList() {
+    const box = $('profListBox');
+    box.textContent = '';
+    for (let i = 0; i < 6; i++) {
+      const meta = state.slotMeta[i];
+      const nm = (i === state.activeSlot ? state.liveName : meta.name) || `Profile ${i + 1}`;
+      const row = document.createElement('div');
+      row.className = 'prof-item' + (i === state.selectedModalSlot ? ' selected' : '');
+      const left = document.createElement('span');
+      left.textContent = `${i + 1}: ${nm}${i === state.activeSlot ? ' [使用中]' : ''}`;
+      const right = document.createElement('span');
+      right.className = 'prof-meta';
+      right.textContent = `${meta.masterDb.toFixed(1)}dB / EQ:${meta.eqEnabled ? 'ON' : 'OFF'}`;
+      row.append(left, right);
+      row.addEventListener('click', () => {
+        state.selectedModalSlot = i;
+        renderProfileModalList();
+      });
+      row.addEventListener('dblclick', () => switchSlot(i));
+      box.appendChild(row);
     }
   }
 
   function setControlsEnabled(on) {
     const ids = [
-      'inpProfileName', 'btnResetSlot', 'btnExportJson', 'btnImportJson',
-      'btnClearClips', 'btnToneQuick', 'numMaster', 'sldMaster', 'muteMaster',
-      'chkCap', 'numCap', 'numGame', 'sldGame', 'muteGame', 'numPc', 'sldPc', 'mutePc',
-      'numMic', 'sldMic', 'muteMic', 'btnLoadPeace', 'btnExportPeace', 'btnAiModal',
-      'btnFlatEq', 'chkEq', 'segTargetAll', 'segTargetGame', 'numPreamp', 'btnAutoPreamp',
-      'btnRxBootsel', 'btnFactoryReset'
+      'miLoadPeace', 'miExportPeace', 'miExportJson', 'miImportJson', 'miSave', 'miDisconnect',
+      'miTestTone', 'miDiag', 'miResetSlot', 'miFactoryReset', 'miRxBootsel',
+      'selSlotQuick', 'numMaster', 'muteMaster', 'chkCap', 'numCap',
+      'numGame', 'muteGame', 'numPc', 'mutePc', 'numMic', 'muteMic',
+      'chkEq', 'selEqTarget', 'btnLoadPeace', 'btnOpenAi', 'btnOpenEqDetail',
+      'btnRenameQuick', 'btnOpenProfiles', 'btnOpenDiag',
+      'btnTestTone', 'btnResetSlot', 'btnSave', 'btnDisconnectBottom', 'btnRxBootsel'
     ];
     ids.forEach(id => { if ($(id)) $(id).disabled = !on; });
+    [sldMaster, sldGame, sldPc, sldMic].forEach(s => {
+      s.enabled = on;
+      s.cvs.classList.toggle('disabled', !on);
+    });
+    redrawAllSliders();
     syncEqTableFromState();
-    renderProfileStrip();
+    renderProfileSelectors();
   }
 
   function syncControlsFromState() {
-    $('inpProfileName').value = state.liveName;
-    const effMax = state.capEnabled ? state.masterCapDb : 6.0;
-    $('sldMaster').max = String(effMax);
     if (state.capEnabled && state.masterDb > state.masterCapDb) state.masterDb = state.masterCapDb;
-    $('sldMaster').value = String(state.masterDb);
+    sldMaster.value = state.masterDb;
     $('numMaster').value = state.masterDb.toFixed(1);
     $('chkCap').checked = state.capEnabled;
     $('numCap').value = state.masterCapDb.toFixed(1);
 
-    $('sldGame').value = String(state.gameDb);
+    sldGame.value = clamp(state.gameDb, -24, 24);
     $('numGame').value = state.gameDb.toFixed(1);
-    $('sldPc').value = String(state.pcDb);
+    sldPc.value = clamp(state.pcDb, -24, 24);
     $('numPc').value = state.pcDb.toFixed(1);
-    $('sldMic').value = String(state.micDb);
+    sldMic.value = clamp(state.micDb, -24, 24);
     $('numMic').value = state.micDb.toFixed(1);
-    $('numPreamp').value = state.preampDb.toFixed(1);
+
+    $('muteMaster').checked = (state.userMute & 1) !== 0;
+    $('muteGame').checked   = (state.userMute & 2) !== 0;
+    $('mutePc').checked     = (state.userMute & 4) !== 0;
+    $('muteMic').checked    = (state.userMute & 8) !== 0;
 
     $('chkEq').checked = state.eqEnabled;
-    $('segTargetAll').classList.toggle('active', state.eqTarget === 0);
-    $('segTargetGame').classList.toggle('active', state.eqTarget === 1);
+    $('chkEqModal').checked = state.eqEnabled;
+    $('selEqTarget').value = String(state.eqTarget);
+    $('numPreamp').value = state.preampDb.toFixed(1);
 
-    $('muteMaster').classList.toggle('muted', (state.userMute & 1) !== 0);
-    $('muteGame').classList.toggle('muted', (state.userMute & 2) !== 0);
-    $('mutePc').classList.toggle('muted', (state.userMute & 4) !== 0);
-    $('muteMic').classList.toggle('muted', (state.userMute & 8) !== 0);
-    updateToneBtn();
-  }
-
-  function updateToneBtn() {
-    const dict = I18N[state.lang];
-    $('btnToneQuick').textContent = state.testTone ? dict.btn_test_tone_on : dict.btn_test_tone_off;
-    $('btnToneQuick').classList.toggle('btn-primary', state.testTone);
-  }
-
-  function updateConnectionUi() {
-    const dict = I18N[state.lang];
-    const connected = !!(state.dev && state.dev.opened);
-    $('connDot').className = 'dot ' + (connected ? 'ok' : '');
-    $('connText').textContent = connected ? dict.connected : dict.disconnected;
-    $('btnConnect').textContent = connected ? dict.btn_disconnect : dict.btn_connect;
+    redrawAllSliders();
+    updateEqSummaryLabel();
+    updateStatusUi();
   }
 
   async function connectMixer(existingDev) {
@@ -2020,7 +2326,6 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     }
     if (!dev.opened) await dev.open();
 
-    // Check whether user picked RX Mixer ("UAP2") or TX Bridge ("S2B5")
     const probeBuf = new Uint8Array(63);
     probeBuf[0] = 0x10; probeBuf[1] = 0x00;
     await dev.sendFeatureReport(0, probeBuf);
@@ -2028,21 +2333,20 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     const sig = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
     if (sig.startsWith('S2B')) {
       await dev.close();
-      alert('Switch2側の Pico① (Biwamasu Mixer TX) が選択されました。通常の設定は PC側の Pico② (Biwamasu Mixer) を選択してください。（Pico① の更新は「システム & 更新」タブから行えます）');
+      alert('Switch2側の Pico① (Biwamasu Mixer TX) が選択されました。\n通常の設定は PC側の無印「Biwamasu Mixer」を選択してください。\n（Pico① のファームウェア更新は「Pico書込ツール」から行えます）');
       return;
     }
     if (sig !== 'UAP2') {
       await dev.close();
-      alert(`未対応のHIDプロトコル (${sig}) です。最新のファームウェアへ更新してください。`);
+      alert(`未対応のHIDプロトコル (${sig}) です。「Pico書込ツール」から最新ファームウェアへ更新してください。`);
       return;
     }
 
     state.dev = dev;
     setControlsEnabled(true);
-    updateConnectionUi();
     await syncFullDeviceState();
     if (state.pollTimer) clearInterval(state.pollTimer);
-    state.pollTimer = setInterval(pollLoop, 45);
+    state.pollTimer = setInterval(pollLoop, 55);
   }
 
   async function disconnectMixer() {
@@ -2053,20 +2357,18 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     state.dev = null;
     state.dirty = false;
     setControlsEnabled(false);
-    updateConnectionUi();
-    updateStatusHeader(0, state.lastSelftestLine);
+    updateStatusUi();
   }
 
-  $('btnConnect').addEventListener('click', async () => {
-    if (state.dev && state.dev.opened) await disconnectMixer();
-    else await connectMixer(null);
-  });
+  $('btnConnect').addEventListener('click', () => connectMixer(null));
+  $('btnReload').addEventListener('click', () => syncFullDeviceState());
+  $('btnDisconnectBottom').addEventListener('click', disconnectMixer);
+  $('miDisconnect').addEventListener('click', disconnectMixer);
 
   if ('hid' in navigator) {
     navigator.hid.addEventListener('disconnect', (e) => {
       if (state.dev && e.device === state.dev) disconnectMixer();
     });
-    // Auto-reconnect previously authorized RX Mixer on page load
     navigator.hid.getDevices().then(async (devs) => {
       for (const d of devs) {
         if ((d.productName || '') === 'Biwamasu Mixer') {
@@ -2076,7 +2378,9 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     });
   }
 
-  // Live Parameter Transmission (0x40)
+  // ===========================================================================
+  // Live Parameter & Band Transmission (0x40 / 0x41 / 0x42)
+  // ===========================================================================
   function buildParamsCmd() {
     const arr = new Uint8Array(15);
     const dv = new DataView(arr.buffer);
@@ -2098,8 +2402,7 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
 
   function scheduleParamsSend() {
     state.dirty = true;
-    $('dirtyBadge').classList.add('visible');
-    $('btnRevert').disabled = !state.dev;
+    updateStatusUi();
     if (state.paramDebounce) return;
     state.paramDebounce = setTimeout(async () => {
       state.paramDebounce = null;
@@ -2110,8 +2413,7 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
   function scheduleBandSend(idx) {
     state.dirty = true;
     state.pendingBands.add(idx);
-    $('dirtyBadge').classList.add('visible');
-    $('btnRevert').disabled = !state.dev;
+    updateStatusUi();
     if (state.bandDebounce) return;
     state.bandDebounce = setTimeout(async () => {
       state.bandDebounce = null;
@@ -2151,36 +2453,26 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
       }
     });
     state.dirty = true;
-    $('dirtyBadge').classList.add('visible');
-    $('btnRevert').disabled = false;
+    updateStatusUi();
   }
 
-  // Bind Mixer Controls
-  function bindSliderPair(sldId, numId, key, minV, maxV) {
-    const sld = $(sldId), num = $(numId);
-    sld.addEventListener('input', () => {
-      state.editingControl = true;
-      let v = clamp(parseFloat(sld.value) || 0, minV, maxV);
+  // Bind numeric spinboxes & checkboxes
+  function bindNumBox(numId, sliderObj, key, minV, maxV) {
+    const el = $(numId);
+    el.addEventListener('change', () => {
+      let v = clamp(parseFloat(el.value) || 0, minV, maxV);
       if (key === 'masterDb' && state.capEnabled && v > state.masterCapDb) v = state.masterCapDb;
       state[key] = v;
-      num.value = v.toFixed(1);
-      scheduleParamsSend();
-      state.editingControl = false;
-    });
-    num.addEventListener('change', () => {
-      let v = clamp(parseFloat(num.value) || 0, minV, maxV);
-      if (key === 'masterDb' && state.capEnabled && v > state.masterCapDb) v = state.masterCapDb;
-      state[key] = v;
-      sld.value = String(v);
-      num.value = v.toFixed(1);
+      el.value = v.toFixed(1);
+      sliderObj.value = clamp(v, sliderObj.minDb, sliderObj.maxDb);
+      redrawAllSliders();
       scheduleParamsSend();
     });
   }
-
-  bindSliderPair('sldMaster', 'numMaster', 'masterDb', -80, 6);
-  bindSliderPair('sldGame', 'numGame', 'gameDb', -60, 24);
-  bindSliderPair('sldPc', 'numPc', 'pcDb', -24, 24);
-  bindSliderPair('sldMic', 'numMic', 'micDb', -60, 24);
+  bindNumBox('numMaster', sldMaster, 'masterDb', -80, 6);
+  bindNumBox('numGame', sldGame, 'gameDb', -60, 24);
+  bindNumBox('numPc', sldPc, 'pcDb', -24, 24);
+  bindNumBox('numMic', sldMic, 'micDb', -60, 24);
 
   $('chkCap').addEventListener('change', () => {
     state.capEnabled = $('chkCap').checked;
@@ -2194,26 +2486,28 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
   });
 
   [['muteMaster', 1], ['muteGame', 2], ['mutePc', 4], ['muteMic', 8]].forEach(([id, bit]) => {
-    $(id).addEventListener('click', () => {
-      state.userMute ^= bit;
-      syncControlsFromState();
+    $(id).addEventListener('change', () => {
+      if ($(id).checked) state.userMute |= bit; else state.userMute &= ~bit;
+      refreshDangerThreshold();
       scheduleParamsSend();
     });
   });
 
   $('chkEq').addEventListener('change', () => {
     state.eqEnabled = $('chkEq').checked;
+    $('chkEqModal').checked = state.eqEnabled;
+    updateEqSummaryLabel();
+    scheduleParamsSend();
+  });
+  $('chkEqModal').addEventListener('change', () => {
+    state.eqEnabled = $('chkEqModal').checked;
+    $('chkEq').checked = state.eqEnabled;
     drawEqGraph();
     scheduleParamsSend();
   });
-  $('segTargetAll').addEventListener('click', () => {
-    state.eqTarget = 0;
-    syncControlsFromState();
-    scheduleParamsSend();
-  });
-  $('segTargetGame').addEventListener('click', () => {
-    state.eqTarget = 1;
-    syncControlsFromState();
+  $('selEqTarget').addEventListener('change', () => {
+    state.eqTarget = parseInt($('selEqTarget').value, 10) === 1 ? 1 : 0;
+    updateEqSummaryLabel();
     scheduleParamsSend();
   });
   $('numPreamp').addEventListener('change', () => {
@@ -2223,21 +2517,39 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     scheduleParamsSend();
   });
   $('btnAutoPreamp').addEventListener('click', () => {
-    const coeffs = state.bands.map(computeBiquad);
-    let maxBoost = 0.0;
-    for (let i = 0; i <= 300; i++) {
-      const hz = 20.0 * Math.pow(1000.0, i / 300.0);
-      const db = magDbForCoeffs(coeffs, hz);
-      if (db > maxBoost) maxBoost = db;
-    }
-    state.preampDb = maxBoost > 0.05 ? -Math.ceil(maxBoost * 10) / 10 : 0.0;
+    const { rawPeak } = computeEqPeaks();
+    state.preampDb = rawPeak > 0.02 ? clamp(-Math.ceil(rawPeak * 10) / 10, -36, 0) : 0.0;
     $('numPreamp').value = state.preampDb.toFixed(1);
     drawEqGraph();
     scheduleParamsSend();
   });
-  $('btnFlatEq').addEventListener('click', async () => {
-    state.bands = makeDefaultBands();
-    state.preampDb = 0.0;
+
+  // Built-in EQ Templates (same as .exe EqDetailForm)
+  $('btnApplyTemplate').addEventListener('click', async () => {
+    const kind = $('selEqPreset').value;
+    let bands = makeDefaultBands();
+    let pre = 0.0;
+    let label = '標準11バンド';
+    if (kind === 'gfx10') {
+      const gfxFc = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000, 20000];
+      bands = gfxFc.map((fc, i) => ({ type: 0, enabled: i < 10, fc, gain: 0, q: 1.41 }));
+      label = 'グラフィック10バンド';
+    } else if (kind === 'bass') {
+      bands[0] = { type: 1, enabled: true, fc: 95, gain: 4.5, q: 0.71 };
+      bands[2] = { type: 0, enabled: true, fc: 220, gain: -1.5, q: 1.41 };
+      pre = -4.5; label = '低音ブースト';
+    } else if (kind === 'fps') {
+      bands[0] = { type: 1, enabled: true, fc: 110, gain: -3.5, q: 0.71 };
+      bands[5] = { type: 0, enabled: true, fc: 1200, gain: 2.5, q: 1.41 };
+      bands[6] = { type: 0, enabled: true, fc: 2800, gain: 3.5, q: 1.41 };
+      pre = -3.8; label = 'ボイス・足音重視';
+    } else if (kind === 'flat') {
+      bands = state.bands.map(b => ({ ...b, gain: 0.0 }));
+      pre = 0.0; label = 'フラット';
+    }
+    state.bands = bands;
+    state.preampDb = pre;
+    state.eqSourceLabel = label;
     syncControlsFromState();
     syncEqTableFromState();
     drawEqGraph();
@@ -2245,58 +2557,31 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     await withHidLock(() => sendHidCmd(buildParamsCmd()));
   });
 
-  $('btnToneQuick').addEventListener('click', async () => {
+  // Test Tone, Clip Reset, Save, Revert, Reset
+  async function toggleTestTone() {
+    if (!state.dev) return;
     state.testTone = !state.testTone;
-    updateToneBtn();
+    updateStatusUi();
     await withHidLock(() => sendHidCmd([0x20, state.testTone ? 1 : 0]));
-  });
+  }
+  $('btnTestTone').addEventListener('click', toggleTestTone);
+  $('miTestTone').addEventListener('click', toggleTestTone);
 
   $('btnClearClips').addEventListener('click', async () => {
     await withHidLock(() => sendHidCmd([0x53, 0xa5]));
     state.clips = 0;
-    $('txtClips').textContent = 'Clip: 0';
+    updateStatusUi();
   });
 
-  // Profile Rename, Switch, Save, Discard, Reset
-  $('inpProfileName').addEventListener('change', async () => {
-    const raw = $('inpProfileName').value.trim() || `Profile ${state.activeSlot + 1}`;
-    const enc = new TextEncoder().encode(raw).slice(0, 31);
-    state.liveName = new TextDecoder().decode(enc);
-    $('inpProfileName').value = state.liveName;
-    const cmd = new Uint8Array(2 + enc.length);
-    cmd[0] = 0x31; cmd[1] = 0xff;
-    cmd.set(enc, 2);
-    await withHidLock(() => sendHidCmd(cmd));
-    renderProfileStrip();
-  });
-
-  async function switchSlot(slot) {
-    if (!state.dev || slot === state.activeSlot) return;
-    if (state.dirty) {
-      const ok = confirm('現在のプロファイルに未保存の変更があります。保存せずに別のプロファイルへ切り替えますか？');
-      if (!ok) return;
-    }
-    await withHidLock(() => sendHidCmd([0x30, slot]));
-    await new Promise(r => setTimeout(r, 25));
-    await syncFullDeviceState();
-  }
-
-  async function saveCurrentProfile() {
+  async function saveToDevice(slotIdx) {
     if (!state.dev) return;
-    await withHidLock(() => sendHidCmd([0x50, 0xa5, state.activeSlot]));
+    const target = (typeof slotIdx === 'number') ? slotIdx : state.activeSlot;
+    await withHidLock(() => sendHidCmd([0x50, 0xa5, target]));
     await new Promise(r => setTimeout(r, 90));
     await syncFullDeviceState();
   }
-
-  $('btnSave').addEventListener('click', saveCurrentProfile);
-  window.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-      if (state.dev) { e.preventDefault(); saveCurrentProfile(); }
-    }
-  });
-  window.addEventListener('beforeunload', (e) => {
-    if (state.dirty && state.dev) { e.preventDefault(); e.returnValue = ''; }
-  });
+  $('btnSave').addEventListener('click', () => saveToDevice(state.activeSlot));
+  $('miSave').addEventListener('click', () => saveToDevice(state.activeSlot));
 
   $('btnRevert').addEventListener('click', async () => {
     if (!state.dev) return;
@@ -2305,23 +2590,119 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     await syncFullDeviceState();
   });
 
-  $('btnResetSlot').addEventListener('click', async () => {
+  async function resetCurrentSlot() {
     if (!state.dev) return;
-    if (!confirm('現在のプロファイルを初期値（EQ OFF / -45.0 dB）に戻しますか？（本体に保存を押すまで確定しません）')) return;
+    if (!confirm('現在のプロファイルを初期値（EQ OFF / マスター -45.0 dB）に戻しますか？\n（[本体に保存(S)] を押すまでフラッシュメモリは上書きされません）')) return;
     await withHidLock(() => sendHidCmd([0x52, 0xa5, 0x00]));
     await new Promise(r => setTimeout(r, 30));
     await syncFullDeviceState();
-  });
+  }
+  $('btnResetSlot').addEventListener('click', resetCurrentSlot);
+  $('miResetSlot').addEventListener('click', resetCurrentSlot);
 
-  $('btnFactoryReset').addEventListener('click', async () => {
+  async function factoryResetAll() {
     if (!state.dev) return;
-    if (!confirm('全 6 プロファイルをすべて工場出荷状態へ初期化し、本体Flashへ上書き保存します。よろしいですか？')) return;
+    if (!confirm('全 6 枠のプロファイルをすべて工場出荷状態へ初期化し、本体メモリへ保存します。よろしいですか？')) return;
     await withHidLock(() => sendHidCmd([0x52, 0xa5, 0x01]));
     await new Promise(r => setTimeout(r, 180));
     await syncFullDeviceState();
+  }
+  $('miFactoryReset').addEventListener('click', factoryResetAll);
+  $('btnProfFactory').addEventListener('click', factoryResetAll);
+
+  // Slot Switching & Renaming
+  async function switchSlot(slot) {
+    if (!state.dev || slot === state.activeSlot) return;
+    if (state.dirty) {
+      if (!confirm('現在のプロファイルに未保存の変更があります。保存せずに別のプロファイルへ切り替えますか？')) {
+        $('selSlotQuick').value = String(state.activeSlot);
+        return;
+      }
+    }
+    await withHidLock(() => sendHidCmd([0x30, slot]));
+    await new Promise(r => setTimeout(r, 25));
+    await syncFullDeviceState();
+  }
+  $('selSlotQuick').addEventListener('change', () => switchSlot(parseInt($('selSlotQuick').value, 10)));
+  $('btnProfSwitch').addEventListener('click', () => switchSlot(state.selectedModalSlot));
+  $('btnProfSaveHere').addEventListener('click', async () => {
+    if (!state.dev) return;
+    const s = state.selectedModalSlot;
+    if (s !== state.activeSlot) {
+      if (!confirm(`現在の音量・EQ設定で「枠 ${s + 1}: ${state.slotMeta[s].name}」を上書き保存しますか？`)) return;
+    }
+    await saveToDevice(s);
   });
 
-  // Peace / Equalizer APO Parser & Exporter
+  async function promptRenameSlot(slotIdx) {
+    if (!state.dev) return;
+    const cur = slotIdx === state.activeSlot ? state.liveName : state.slotMeta[slotIdx].name;
+    const entered = prompt(`プロファイル枠 ${slotIdx + 1} の新しい名前を入力してください（最大31バイト）:`, cur);
+    if (entered === null) return;
+    const clean = entered.trim() || `Profile ${slotIdx + 1}`;
+    const enc = new TextEncoder().encode(clean).slice(0, 31);
+    const decoded = new TextDecoder().decode(enc);
+    const cmd = new Uint8Array(2 + enc.length);
+    cmd[0] = 0x31;
+    cmd[1] = slotIdx === state.activeSlot ? 0xff : slotIdx;
+    cmd.set(enc, 2);
+    await withHidLock(() => sendHidCmd(cmd));
+    if (slotIdx === state.activeSlot) {
+      state.liveName = decoded;
+      state.dirty = true;
+    } else {
+      state.slotMeta[slotIdx].name = decoded;
+    }
+    renderProfileSelectors();
+    updateStatusUi();
+  }
+  $('btnRenameQuick').addEventListener('click', () => promptRenameSlot(state.activeSlot));
+  $('btnProfRename').addEventListener('click', () => promptRenameSlot(state.selectedModalSlot));
+
+  // Open Modals & Shortcuts
+  $('btnOpenEqDetail').addEventListener('click', () => openModal('modalEqDetail'));
+  $('btnOpenAi').addEventListener('click', () => { $('lblAiMsg').textContent = ''; openModal('modalAi'); });
+  $('btnModalAi').addEventListener('click', () => { $('lblAiMsg').textContent = ''; openModal('modalAi'); });
+  $('btnOpenProfiles').addEventListener('click', () => openModal('modalProfiles'));
+  $('btnOpenFlash').addEventListener('click', () => openModal('modalFlash'));
+  $('miOpenFlash').addEventListener('click', () => openModal('modalFlash'));
+  $('btnOpenDiag').addEventListener('click', () => openModal('modalDiag'));
+  $('miDiag').addEventListener('click', () => openModal('modalDiag'));
+  $('btnOpenHelp').addEventListener('click', () => { selectHelpTopic(0); openModal('modalHelp'); });
+  $('miHelpGuide').addEventListener('click', () => { selectHelpTopic(0); openModal('modalHelp'); });
+  $('btnOpenSoundGuide').addEventListener('click', () => { selectHelpTopic(1); openModal('modalHelp'); });
+  $('miSoundGuide').addEventListener('click', () => { selectHelpTopic(1); openModal('modalHelp'); });
+  $('miAbout').addEventListener('click', () => {
+    const rxV = state.dev ? formatBcd(state.rxBcd) : '未接続';
+    const txV = (state.dev && state.links.rxOk && state.txBcd) ? formatBcd(state.txBcd) : '未受信';
+    alert(`Biwamasu-Mixer Setting tool (WebHID) ${formatBcd(LATEST_FW_BCD)}\nPC側 (RX): ${rxV}\nSwitch2側 (TX): ${txV}\n\n外部通信ゼロ・単一HTML自己完結版\nCopyright (c) 2026 mugicha_xtx (MIT License)`);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'F1') { e.preventDefault(); selectHelpTopic(0); openModal('modalHelp'); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if (state.dev) { e.preventDefault(); saveToDevice(state.activeSlot); }
+    }
+    // Direct Ctrl+V EQ paste on main window when not typing in an input
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && state.dev) {
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        navigator.clipboard.readText().then(async (txt) => {
+          if (txt && /Filter\s*\d*\s*:/i.test(txt)) {
+            try { await applyParsedEq(parseEqText(txt, false), 'クリップボード貼付'); }
+            catch (err) { alert(err.message); }
+          }
+        }).catch(() => {});
+      }
+    }
+  });
+  window.addEventListener('beforeunload', (e) => {
+    if (state.dirty && state.dev) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  // ===========================================================================
+  // Peace / Equalizer APO / JSON Import & Export + Drag & Drop
+  // ===========================================================================
   function normalizeToken(s) {
     return s.replace(/[\uFF01-\uFF5E]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
             .replace(/[\u2212\u2013\u2014\u2010\u2011\uFE63]/g, '-')
@@ -2411,8 +2792,7 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
             q = Math.sqrt(p2) / (p2 - 1.0);
           }
           specs.push({
-            type,
-            enabled: true,
+            type, enabled: true,
             fc: clamp(parseFloat(fm[3]), 10, 23500),
             gain: clamp(parseFloat(fm[4]), -30, 24),
             q: clamp(q, 0.1, 20)
@@ -2436,10 +2816,11 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     return { presetName, preampDb: clamp(Math.round(preampDb * 10) / 10, -36, 12), bands: specs };
   }
 
-  async function applyParsedEq(parsed) {
+  async function applyParsedEq(parsed, fallbackLabel) {
     state.bands = parsed.bands;
     state.preampDb = parsed.preampDb;
     state.eqEnabled = true;
+    state.eqSourceLabel = parsed.presetName || fallbackLabel || 'ファイル読込';
     if (parsed.presetName) {
       const enc = new TextEncoder().encode(parsed.presetName).slice(0, 31);
       state.liveName = new TextDecoder().decode(enc);
@@ -2449,23 +2830,25 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     }
     syncControlsFromState();
     syncEqTableFromState();
-    renderProfileStrip();
-    drawEqGraph();
+    renderProfileSelectors();
+    if ($('modalEqDetail').classList.contains('open')) drawEqGraph();
     await sendAllBandsBatch();
     await withHidLock(() => sendHidCmd(buildParamsCmd()));
   }
 
-  $('btnLoadPeace').addEventListener('click', () => $('filePeaceIn').click());
+  const triggerPeaceOpen = () => $('filePeaceIn').click();
+  $('btnLoadPeace').addEventListener('click', triggerPeaceOpen);
+  $('miLoadPeace').addEventListener('click', triggerPeaceOpen);
+  $('btnModalLoadPeace').addEventListener('click', triggerPeaceOpen);
+
   $('filePeaceIn').addEventListener('change', async (e) => {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
     try {
       const txt = await f.text();
-      await applyParsedEq(parseEqText(txt, f.name.toLowerCase().endsWith('.peace')));
-    } catch (err) {
-      alert(err.message);
-    }
+      await applyParsedEq(parseEqText(txt, f.name.toLowerCase().endsWith('.peace')), f.name);
+    } catch (err) { alert(err.message); }
   });
 
   function downloadBlob(name, content, mime) {
@@ -2476,19 +2859,17 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
-  $('btnExportPeace').addEventListener('click', () => {
-    const lines = [
-      `# Preset: ${state.liveName}`,
-      `Preamp: ${state.preampDb.toFixed(1)} dB`
-    ];
+  function exportPeaceFile() {
+    const lines = [`# Preset: ${state.liveName}`, `Preamp: ${state.preampDb.toFixed(1)} dB`];
     state.bands.forEach((b, i) => {
       lines.push(`Filter ${i + 1}: ${b.enabled ? 'ON' : 'OFF'} ${FILT_NAMES[b.type]} Fc ${b.fc} Hz Gain ${b.gain.toFixed(1)} dB Q ${b.q.toFixed(2)}`);
     });
     downloadBlob(`${state.liveName || 'biwamasu-eq'}.txt`, lines.join('\r\n') + '\r\n', 'text/plain;charset=utf-8');
-  });
+  }
+  $('miExportPeace').addEventListener('click', exportPeaceFile);
+  $('btnModalExportPeace').addEventListener('click', exportPeaceFile);
 
-  // JSON Export / Import
-  $('btnExportJson').addEventListener('click', () => {
+  function exportProfileJson() {
     const data = {
       format: 'biwamasu-profile-v1',
       name: state.liveName,
@@ -2504,9 +2885,12 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
       bands: state.bands
     };
     downloadBlob(`${state.liveName || 'profile'}.json`, JSON.stringify(data, null, 2), 'application/json');
-  });
+  }
+  $('miExportJson').addEventListener('click', exportProfileJson);
+  $('btnProfExport').addEventListener('click', exportProfileJson);
 
-  $('btnImportJson').addEventListener('click', () => $('fileJsonIn').click());
+  $('miImportJson').addEventListener('click', () => $('fileJsonIn').click());
+  $('btnProfImport').addEventListener('click', () => $('fileJsonIn').click());
   $('fileJsonIn').addEventListener('change', async (e) => {
     const f = e.target.files[0];
     e.target.value = '';
@@ -2534,54 +2918,80 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
           gain: clamp(Number(b.gain) || 0, -30, 24),
           q: clamp(Number(b.q) || 1.41, 0.1, 20)
         }))
-      });
-    } catch (err) {
-      alert(err.message);
-    }
+      }, f.name);
+    } catch (err) { alert(err.message); }
   });
 
-  // AI Modal
-  const AI_PROMPT = `Biwamasu Mixer（48kHz / 最大11バンド・パラメトリックEQ搭載ミキサー）に設定するための Equalizer APO 互換イコライザーデータを作成してください。
-
-【私の環境・やりたいこと】
-・使用しているイヤホン／ヘッドホン：（ここに機種名を書く）
-・音の好み・目的：（例：足音や声を聞きやすくしたい 等）
-
-【厳守してほしい出力フォーマット規則】
-1. バンド数は最大 11 バンド以内（Filter 1 〜 Filter 11）。
-2. 使用可能なフィルター種類は PK / LSC / HSC の3種類のみ（10 <= Fc <= 23500 Hz, -30 <= Gain <= +24 dB, 0.10 <= Q <= 20.00）。
-3. 合成周波数特性の最大ピークが 0.0 dB 以下になるようマイナスの Preamp: -X.X dB を必ず記載すること。
-4. 1行目に # Preset: （設定名）を付け、コードブロックで出力すること。`;
-
-  $('btnAiModal').addEventListener('click', () => {
-    $('modalErr').textContent = '';
-    $('aiModal').classList.add('open');
+  // Drag & Drop .peace / .txt / .json onto main window
+  const mainWin = $('mainWinForm');
+  mainWin.addEventListener('dragover', (e) => {
+    if (!state.dev) return;
+    e.preventDefault();
+    mainWin.classList.add('drag-over');
   });
-  $('btnCloseModal').addEventListener('click', () => $('aiModal').classList.remove('open'));
+  mainWin.addEventListener('dragleave', () => mainWin.classList.remove('drag-over'));
+  mainWin.addEventListener('drop', async (e) => {
+    mainWin.classList.remove('drag-over');
+    if (!state.dev) return;
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) return;
+    try {
+      const txt = await f.text();
+      if (f.name.toLowerCase().endsWith('.json')) {
+        const d = JSON.parse(txt);
+        await applyParsedEq({ presetName: d.name || f.name, preampDb: d.preampDb || 0, bands: d.bands }, f.name);
+      } else {
+        await applyParsedEq(parseEqText(txt, f.name.toLowerCase().endsWith('.peace')), f.name);
+      }
+    } catch (err) { alert(err.message); }
+  });
+
+  // AI Prompt & Paste Dialog
   $('btnCopyPrompt').addEventListener('click', async () => {
-    await navigator.clipboard.writeText(AI_PROMPT);
-    $('modalErr').style.color = 'var(--ok)';
-    $('modalErr').textContent = 'AI依頼文をクリップボードにコピーしました。';
+    const model = $('inpAiModel').value.trim() || '（ここに機種名を書く）';
+    const goal = $('inpAiGoal').value.trim() || '（例：低音のボワつきを抑えて足音や声を聞きやすくしたい 等）';
+    const promptTxt = `Biwamasu Mixer（48kHz / 最大11バンド・パラメトリックEQ搭載ミキサー）に設定するための Equalizer APO 互換イコライザーデータを作成してください。\n\n【私の環境・やりたいこと】\n・使用しているイヤホン／ヘッドホン：${model}\n・音の好み・目的：${goal}\n\n【厳守してほしい出力フォーマット規則】\n1. バンド数は最大 11 バンド以内（Filter 1 〜 Filter 11）。\n2. 使用可能なフィルター種類は PK / LSC / HSC の3種類のみ（10 <= Fc <= 23500 Hz, -30 <= Gain <= +24 dB, 0.10 <= Q <= 20.00）。\n3. 合成周波数特性の最大ピークが 0.0 dB 以下になるようマイナスの Preamp: -X.X dB を必ず記載すること。\n4. 1行目に # Preset: （設定名）を付け、コードブロックで出力すること。`;
+    await navigator.clipboard.writeText(promptTxt);
+    $('lblAiMsg').style.color = 'var(--green)';
+    $('lblAiMsg').textContent = 'AIへの依頼文をクリップボードにコピーしました。';
   });
   $('btnApplyPaste').addEventListener('click', async () => {
     try {
       const parsed = parseEqText($('txtEqPaste').value, false);
-      await applyParsedEq(parsed);
-      $('aiModal').classList.remove('open');
+      await applyParsedEq(parsed, 'AI・テキスト貼付');
+      closeModal('modalAi');
     } catch (err) {
-      $('modalErr').style.color = 'var(--danger)';
-      $('modalErr').textContent = err.message;
+      $('lblAiMsg').style.color = 'var(--red)';
+      $('lblAiMsg').textContent = err.message;
     }
   });
+
+  // Language Toggle
+  function applyLang(lang) {
+    state.lang = lang;
+    document.documentElement.lang = lang;
+    $('langJa').classList.toggle('active', lang === 'ja');
+    $('langEn').classList.toggle('active', lang === 'en');
+    const dict = I18N[lang];
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (dict[key]) el.textContent = dict[key];
+    });
+    updateEqSummaryLabel();
+    updateStatusUi();
+  }
+  $('langJa').addEventListener('click', () => applyLang('ja'));
+  $('langEn').addEventListener('click', () => applyLang('en'));
 
   // ===========================================================================
   // Zadig-Free RP2350 WebUSB PICOBOOT Flasher + UF2 Parser
   // ===========================================================================
   let pendingUsbFlash = null;
-
-  function logFw(msg) {
-    state.fwTouched = true;
-    $('fwLog').textContent = msg;
+  function logFw(msg, isErr) {
+    const el = $('fwLog');
+    el.style.color = isErr ? 'var(--red)' : 'var(--text-sec)';
+    el.textContent = msg;
   }
 
   function parseUf2ToSectors(arrayBuf) {
@@ -2602,7 +3012,6 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
       const size  = dv.getUint32(off + 16, true);
       const fam   = dv.getUint32(off + 28, true);
       if (fam === 0xe48bff56) sawRp2040 = true;
-      // Skip RP2350-E10 0x10FFFF00 errata workaround block and any block outside main code area (< 0x103FD000)
       if (fam !== 0xe48bff59 || (flags & 0x8000) !== 0) continue;
       if (addr >= 0x10000000 && addr < 0x103fd000 && size === 256) {
         pages.set(addr, bytes.slice(off + 32, off + 32 + 256));
@@ -2628,7 +3037,7 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
   function makePicobootCmd(cmdId, cmdSize, transferLen, argsBuilder) {
     const buf = new ArrayBuffer(32);
     const dv = new DataView(buf);
-    dv.setUint32(0, 0x431fd10b, true); // PICOBOOT_MAGIC
+    dv.setUint32(0, 0x431fd10b, true);
     dv.setUint32(4, picobootToken++, true);
     dv.setUint8(8, cmdId);
     dv.setUint8(9, cmdSize);
@@ -2643,11 +3052,8 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     const cmdId = new DataView(cmdBuf).getUint8(8);
     const xferLen = new DataView(cmdBuf).getUint32(12, true);
     if (xferLen > 0) {
-      if (cmdId & 0x80) {
-        await usb.transferIn(epIn, xferLen);
-      } else {
-        await usb.transferOut(epOut, outPayload);
-      }
+      if (cmdId & 0x80) await usb.transferIn(epIn, xferLen);
+      else await usb.transferOut(epOut, outPayload);
     }
     if (cmdId & 0x80) await usb.transferOut(epOut, new Uint8Array(0));
     else await usb.transferIn(epIn, 0);
@@ -2690,14 +3096,12 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
 
       await usb.claimInterface(pbItf);
       await usb.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x41, value: 0, index: pbItf });
-
-      // PC_EXCLUSIVE_ACCESS (EXCLUSIVE_AND_EJECT = 2) + PC_EXIT_XIP
       await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x01, 1, 0, dv => dv.setUint8(16, 2)));
       await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x06, 0, 0));
 
       for (let i = 0; i < sectors.length; i++) {
         const [secAddr, secBytes] = sectors[i];
-        logFw(`書き込み中... (${i + 1} / ${sectors.length} セクタ, 0x${secAddr.toString(16)})`);
+        logFw(`ファームウェア書き込み中... (${i + 1} / ${sectors.length} セクタ)`, false);
         await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x03, 8, 0, dv => {
           dv.setUint32(16, secAddr, true);
           dv.setUint32(20, 4096, true);
@@ -2709,20 +3113,19 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
         $('fwProgress').style.width = `${(((i + 1) / sectors.length) * 100).toFixed(1)}%`;
       }
 
-      // PC_ENTER_CMD_XIP + PC_REBOOT2 (REBOOT_TYPE_FLASH_UPDATE | REBOOT_TO_ARM = 0x14, p0 = 0x10000000)
       await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x07, 0, 0));
-      logFw('書き込み完了！Pico 2 H を自動再起動しています...');
+      logFw('書き込み完了！Pico 2 H を再起動しています...', false);
       await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x0a, 16, 0, dv => {
-        dv.setUint32(16, 0x14, true);       // REBOOT2_FLAG_REBOOT_TYPE_FLASH_UPDATE | REBOOT2_FLAG_REBOOT_TO_ARM
-        dv.setUint32(20, 150, true);        // 150 ms delay
-        dv.setUint32(24, 0x10000000, true); // Flash update base
+        dv.setUint32(16, 0x14, true);
+        dv.setUint32(20, 150, true);
+        dv.setUint32(24, 0x10000000, true);
         dv.setUint32(28, 0, true);
       }));
     } finally {
       try { await usb.close(); } catch (_) {}
     }
 
-    logFw('アップデートが正常に完了しました！保存済みプロファイル（全6枠）はそのまま維持されています。');
+    logFw('アップデートが正常に完了しました！保存済みプロファイル（全6枠）はそのまま維持されています。', false);
     if (roleLabel === 'RX' && ('hid' in navigator)) {
       setTimeout(async () => {
         const devs = await navigator.hid.getDevices();
@@ -2737,7 +3140,7 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
 
   async function flashViaWebUsb(uf2ArrayBuffer, roleLabel) {
     if (!('usb' in navigator)) {
-      throw new Error('このブラウザは WebUSB に非対応です。上の「BOOTSEL ドライブを開く」＋「公式 .uf2 保存」から手動ドラッグ＆ドロップで更新してください。');
+      throw new Error('このブラウザは WebUSB に非対応です。「BOOTSELドライブを開く」＋「公式 .uf2 保存」から手動で更新してください。');
     }
     const sectors = parseUf2ToSectors(uf2ArrayBuffer);
     $('fwProgress').style.width = '0%';
@@ -2745,17 +3148,16 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
 
     let usb = await findPairedRp2350Boot();
     if (!usb) {
-      // Automatically switch target Pico into BOOTSEL via WebHID if running normal firmware
       if (roleLabel === 'RX' && state.dev && state.dev.opened) {
-        logFw('Pico② を自動で更新モード (BOOTSEL) に切り替えています...');
+        logFw('PC側 (Pico② RX) を自動でBOOTSELモードへ切り替えています...', false);
         await withHidLock(() => sendHidCmd([0x7f, 0x00]));
         await disconnectMixer();
         await new Promise(r => setTimeout(r, 1500));
       } else if (roleLabel === 'TX' && ('hid' in navigator)) {
         const hidDevs = await navigator.hid.getDevices();
-        let txHid = hidDevs.find(d => (d.productName || '') === 'Biwamasu Mixer TX');
+        const txHid = hidDevs.find(d => (d.productName || '') === 'Biwamasu Mixer TX');
         if (txHid) {
-          logFw('接続中の Pico① (TX) を自動で更新モード (BOOTSEL) に切り替えています...');
+          logFw('接続中の Switch2側 (Pico① TX) を自動でBOOTSELモードへ切り替えています...', false);
           if (!txHid.opened) await txHid.open();
           const cmd = new Uint8Array(63); cmd[0] = 0x7f;
           await txHid.sendFeatureReport(0, cmd);
@@ -2768,18 +3170,15 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
 
     if (!usb) {
       try {
-        logFw('ブラウザのポップアップから「RP2350 Boot」を選択してください...');
+        logFw('ブラウザの選択画面から「RP2350 Boot」を選んでください...', false);
         usb = await navigator.usb.requestDevice({
-          filters: [
-            { vendorId: 0x2e8a, productId: 0x000f }, // RP2350 BOOTSEL
-            { vendorId: 0x2e8a, productId: 0x0003 }  // RP2040 check
-          ]
+          filters: [{ vendorId: 0x2e8a, productId: 0x000f }, { vendorId: 0x2e8a, productId: 0x0003 }]
         });
       } catch (err) {
         if (err && (err.name === 'SecurityError' || err.name === 'InvalidAccessError')) {
           pendingUsbFlash = { sectors, roleLabel };
           $('btnContinueWebUsb').style.display = 'inline-flex';
-          logFw('BOOTSEL への切り替えが完了しました。右上の赤い「準備完了: RP2350 Boot を選択して書き込み開始」ボタンを押してください。');
+          logFw('BOOTSEL切替完了: 上の黄色い「準備完了: RP2350 Boot を選択して書込開始」ボタンを押してください。', false);
           return;
         }
         throw err;
@@ -2793,35 +3192,32 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     if (!pendingUsbFlash) return;
     try {
       const usb = await navigator.usb.requestDevice({
-        filters: [
-          { vendorId: 0x2e8a, productId: 0x000f },
-          { vendorId: 0x2e8a, productId: 0x0003 }
-        ]
+        filters: [{ vendorId: 0x2e8a, productId: 0x000f }, { vendorId: 0x2e8a, productId: 0x0003 }]
       });
       await executePicobootSectors(usb, pendingUsbFlash.sectors, pendingUsbFlash.roleLabel);
-    } catch (err) { logFw('エラー: ' + err.message); }
+    } catch (err) { logFw('エラー: ' + err.message, true); }
   });
 
   async function fetchSameOriginUf2(filename) {
     const res = await fetch(`./${filename}`, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`公式ファームウェア (${filename}) の取得に失敗しました (HTTP ${res.status})。ローカル環境の場合は「.uf2 を選択して書き込む」を使用してください。`);
+    if (!res.ok) throw new Error(`公式ファームウェア (${filename}) の取得に失敗しました (HTTP ${res.status})。手元の .uf2 参照をお使いください。`);
     return await res.arrayBuffer();
   }
 
   $('btnFlashRxAuto').addEventListener('click', async () => {
     try {
-      logFw('公式 biwamasu-mixer-rx.uf2 を読み込んでいます...');
+      logFw('公式 biwamasu-mixer-rx.uf2 を取得中...', false);
       const buf = await fetchSameOriginUf2('biwamasu-mixer-rx.uf2');
       await flashViaWebUsb(buf, 'RX');
-    } catch (err) { logFw('エラー: ' + err.message); }
+    } catch (err) { logFw('エラー: ' + err.message, true); }
   });
 
   $('btnFlashTxAuto').addEventListener('click', async () => {
     try {
-      logFw('公式 biwamasu-mixer-tx.uf2 を読み込んでいます...');
+      logFw('公式 biwamasu-mixer-tx.uf2 を取得中...', false);
       const buf = await fetchSameOriginUf2('biwamasu-mixer-tx.uf2');
       await flashViaWebUsb(buf, 'TX');
-    } catch (err) { logFw('エラー: ' + err.message); }
+    } catch (err) { logFw('エラー: ' + err.message, true); }
   });
 
   $('btnPickLocalUf2').addEventListener('click', () => $('fileUf2In').click());
@@ -2832,17 +3228,21 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
     try {
       const buf = await f.arrayBuffer();
       await flashViaWebUsb(buf, state.dev ? 'RX' : 'CUSTOM');
-    } catch (err) { logFw('エラー: ' + err.message); }
+    } catch (err) { logFw('エラー: ' + err.message, true); }
   });
 
-  $('btnRxBootsel').addEventListener('click', async () => {
+  async function enterRxBootselManual() {
     if (!state.dev) return;
     await withHidLock(() => sendHidCmd([0x7f, 0x00]));
     await disconnectMixer();
-    logFw('Pico② を BOOTSEL モードに切り替えました。開いた「RP2350」ドライブへ biwamasu-mixer-rx.uf2 をドラッグ＆ドロップしてください。');
-  });
+    openModal('modalFlash');
+    logFw('PC側 (Pico②) を BOOTSEL モードに切り替えました。開いた「RP2350」ドライブへ biwamasu-mixer-rx.uf2 を入れてください。', false);
+  }
+  $('btnRxBootsel').addEventListener('click', enterRxBootselManual);
+  $('miRxBootsel').addEventListener('click', enterRxBootselManual);
 
-  $('btnTxBootsel').addEventListener('click', async () => {
+  async function enterTxBootselManual() {
+    openModal('modalFlash');
     try {
       const picked = await navigator.hid.requestDevice({ filters: [{ usagePage: 0xff00, usage: 0x01 }] });
       if (!picked || !picked.length) return;
@@ -2851,15 +3251,17 @@ input[type="checkbox"].sr-only:checked + .toggle-sw::after {
       const cmd = new Uint8Array(63); cmd[0] = 0x7f;
       await d.sendFeatureReport(0, cmd);
       await d.close();
-      logFw('Pico① を BOOTSEL モードに切り替えました。開いた「RP2350」ドライブへ biwamasu-mixer-tx.uf2 をドラッグ＆ドロップしてください。');
-    } catch (err) { logFw('エラー: ' + err.message); }
-  });
+      logFw('Switch2側 (Pico①) を BOOTSEL モードに切り替えました。開いた「RP2350」ドライブへ biwamasu-mixer-tx.uf2 を入れてください。', false);
+    } catch (err) { logFw('エラー: ' + err.message, true); }
+  }
+  $('btnTxBootsel').addEventListener('click', enterTxBootselManual);
+  $('miTxBootsel').addEventListener('click', enterTxBootselManual);
 
   // Initial render
   buildEqTable();
-  renderProfileStrip();
+  renderProfileSelectors();
   syncControlsFromState();
-  drawEqGraph();
+  redrawAllSliders();
 })();
 </script>
 </body>
