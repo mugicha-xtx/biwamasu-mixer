@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 mugicha_xtx
-"""Verify Peace float32 biquad math, compile rx-mixer DSP C tests, and run ARM emulation if Unicorn is installed."""
+"""Verify Peace float32 biquad math, compile rx-mixer DSP C tests, and run ARM emulation."""
+import ctypes
 import json
 import math
 import os
@@ -10,6 +11,15 @@ import struct
 import subprocess
 import sys
 import tempfile
+
+
+def ascii_path(p: pathlib.Path) -> pathlib.Path:
+    s = str(p.resolve())
+    if os.name == 'nt' and not s.isascii():
+        buf = ctypes.create_unicode_buffer(1024)
+        if ctypes.windll.kernel32.GetShortPathNameW(s, buf, 1024):
+            return pathlib.Path(buf.value)
+    return pathlib.Path(s)
 
 
 def f32(x: float) -> float:
@@ -45,8 +55,11 @@ def rbj_biquad_f64(kind: str, fc: float, gdb: float, q: float, fs: float = 48000
     return (b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0)
 
 
-root = pathlib.Path(os.environ.get('BRIDGE_TEST_ROOT', str(pathlib.Path(__file__).resolve().parents[1])))
+root = ascii_path(pathlib.Path(os.environ.get('BRIDGE_TEST_ROOT', str(pathlib.Path(__file__).resolve().parents[1]))))
 deps = pathlib.Path(os.environ.get('BRIDGE_DEPS_DIR', str(root / '.deps')))
+if not (deps / 'bin/arm-none-eabi-gcc.exe').exists():
+    deps = root.parent / '.deps'
+deps = ascii_path(deps)
 
 peace_path = root / 'presets/sample-peace.txt'
 peace_text = peace_path.read_text(encoding='utf-8')
@@ -61,6 +74,7 @@ for m in re.finditer(r'Filter\s+\d+:\s+ON\s+(LSC|PK|HSC)\s+Fc\s+([0-9.]+)\s+Hz\s
     assert gain_db == 0.0, f'Expected 0 dB sample Gain, got {gain_db}'
     bands_f64.append(rbj_biquad_f64(m.group(1), float(m.group(2)), gain_db, float(m.group(4))))
 assert len(bands_f64) == 11, f'Expected 11 Peace filters, found {len(bands_f64)}'
+
 
 def check_eq_response_err(pre_db: float, coeffs_f64, freqs) -> float:
     coeffs_f32 = [tuple(f32(v) for v in row) for row in coeffs_f64]
@@ -81,6 +95,7 @@ def check_eq_response_err(pre_db: float, coeffs_f64, freqs) -> float:
         if err > worst_err:
             worst_err = err
     return worst_err
+
 
 sample_freqs = (20.0, 60.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 3000.0, 4000.0, 6000.0, 8000.0, 12000.0, 20000.0)
 max_err_db = check_eq_response_err(preamp_db, bands_f64, sample_freqs)

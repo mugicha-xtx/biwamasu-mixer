@@ -5,8 +5,39 @@
 #include <stdint.h>
 #include "dsp_core.h"
 
-typedef void (*flash_audio_pause_fn)(void);
-typedef void (*flash_audio_resume_fn)(void);
+typedef struct {
+    char name[DSP_PROFILE_NAME_LEN];
+    int16_t master_db_x100;
+    int16_t master_cap_db_x100;
+    int16_t game_db_x100;
+    int16_t pc_trim_db_x100;
+    int16_t mic_send_db_x100;
+    int16_t preamp_db_x100;
+    uint8_t eq_enabled;
+    uint8_t eq_target;
+    uint8_t cap_enabled;
+    uint8_t reserved_u8;
+    dsp_eq_band_def_t bands[DSP_EQ_BANDS];
+    uint8_t reserved[28];
+    uint32_t crc32;
+} pack_profile_t;
 
-bool flash_cfg_load(dsp_mixer_t *mixer);
-bool flash_cfg_save(const dsp_mixer_t *mixer, flash_audio_pause_fn pause_audio, flash_audio_resume_fn resume_audio);
+_Static_assert(sizeof(pack_profile_t) == 256, "pack_profile_t must fit one 256-byte flash page");
+
+typedef struct {
+    uint8_t active_slot;
+    bool flash_loaded;
+    uint8_t next_sector_idx; // 0 = 0x3FD000, 1 = 0x3FE000
+    uint32_t seq;
+    char live_name[DSP_PROFILE_NAME_LEN];
+    pack_profile_t slots[DSP_PROFILE_SLOTS];
+} pack_profile_store_t;
+
+void flash_cfg_init_defaults(pack_profile_store_t *store);
+void flash_cfg_default_profile(pack_profile_t *out_prof, unsigned slot_idx);
+bool flash_cfg_load_store(pack_profile_store_t *store, dsp_mixer_t *mixer);
+void flash_cfg_apply_slot_to_mixer(pack_profile_store_t *store, uint8_t slot, dsp_mixer_t *mixer, bool instant_gains);
+void flash_cfg_capture_from_mixer(const pack_profile_store_t *store, const dsp_mixer_t *mixer, pack_profile_t *out_prof);
+bool flash_cfg_is_dirty(const pack_profile_store_t *store, const dsp_mixer_t *mixer);
+bool flash_cfg_save_slot(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer);
+bool flash_cfg_save_store(pack_profile_store_t *store);

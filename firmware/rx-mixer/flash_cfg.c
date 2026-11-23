@@ -7,114 +7,279 @@
 #include "hardware/sync.h"
 #include "hardware/regs/addressmap.h"
 
-#define CFG_MAGIC 0x50413253u // "S2AP"
-#define CFG_VERSION 1u
-// Pico SDK's RP2350-E10 UF2 workaround writes 0x10FFFF00, which wraps modulo 4 MB
-// onto the final 4 KB sector (0x3FF000). Use the penultimate sector (0x3FE000) so
-// UF2 firmware updates never erase saved mixer/EQ settings.
-#define CFG_FLASH_OFFSET ((uint32_t)(PICO_FLASH_SIZE_BYTES - (2u * FLASH_SECTOR_SIZE)))
-#define LEGACY_CFG_FLASH_OFFSET ((uint32_t)(PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE))
+#define JOURNAL_MAGIC   0x32503253u // "S2P2"
+#define JOURNAL_VERSION 2u
+
+// Pico SDK's RP2350-E10 UF2 block writes 0x10FFFF00, wrapping modulo 4 MB onto 0x3FF000.
+// Use sectors -3 (0x3FD000) and -2 (0x3FE000) for power-loss-safe A/B journaling so UF2
+// firmware updates never touch onboard profiles.
+#define SECTOR_A_OFFSET ((uint32_t)(PICO_FLASH_SIZE_BYTES - (3u * FLASH_SECTOR_SIZE)))
+#define SECTOR_B_OFFSET ((uint32_t)(PICO_FLASH_SIZE_BYTES - (2u * FLASH_SECTOR_SIZE)))
+#define JOURNAL_PAGES   (1u + DSP_PROFILE_SLOTS) // 1 header page + 6 profile pages = 1,792 bytes
 
 typedef struct {
     uint32_t magic;
     uint32_t version;
-    uint8_t eq_enabled;
-    uint8_t rx_pin_mode;
-    uint16_t reserved;
-    int32_t game_db_x100;
-    int32_t master_db_x100;
-    int32_t pc_trim_db_x100;
-    float preamp_linear;
-    dsp_biquad_coeff_t coeffs[DSP_EQ_BANDS];
-    uint32_t pad;
+    uint32_t seq;
+    uint8_t active_slot;
+    uint8_t slot_valid_mask;
+    uint16_t reserved16;
+    uint32_t slot_crcs[DSP_PROFILE_SLOTS];
+    uint8_t pad[212];
     uint32_t crc32;
-} pack_flash_blob_t;
+} pack_journal_hdr_t;
 
-_Static_assert(sizeof(pack_flash_blob_t) == FLASH_PAGE_SIZE, "flash config blob must fit one 256-byte page");
+_Static_assert(sizeof(pack_journal_hdr_t) == FLASH_PAGE_SIZE, "pack_journal_hdr_t must be 256 bytes");
 
-static bool blob_valid(const pack_flash_blob_t *b) {
-    if (b->magic != CFG_MAGIC || b->version != CFG_VERSION) return false;
-    if (b->crc32 != dsp_crc32((const uint8_t *)b, sizeof(*b) - sizeof(uint32_t))) return false;
-    if (b->eq_enabled > 1u) return false;
-    if (!dsp_rx_pin_mode_valid(b->rx_pin_mode)) return false;
-    if (b->game_db_x100 < DSP_GAME_DB_MIN_X100 || b->game_db_x100 > DSP_GAME_DB_MAX_X100) return false;
-    if (b->master_db_x100 < DSP_MASTER_DB_MIN_X100 || b->master_db_x100 > DSP_MASTER_DB_MAX_X100) return false;
-    if (b->pc_trim_db_x100 < DSP_PC_TRIM_DB_MIN_X100 || b->pc_trim_db_x100 > DSP_PC_TRIM_DB_MAX_X100) return false;
-    if (!dsp_float_sane(b->preamp_linear) ||
-        !(b->preamp_linear >= DSP_EQ_PREAMP_MIN_LINEAR && b->preamp_linear <= DSP_EQ_PREAMP_MAX_LINEAR)) return false;
-    for (unsigned i = 0; i < DSP_EQ_BANDS; i++) {
-        if (!dsp_biquad_stable(&b->coeffs[i])) return false;
+static void sanitize_name(char dst[DSP_PROFILE_NAME_LEN], const char *src, unsigned fallback_idx) {
+    memset(dst, 0, DSP_PROFILE_NAME_LEN);
+    if (src && src[0] != '\0') {
+        for (unsigned i = 0; i < DSP_PROFILE_NAME_LEN - 1u && src[i] != '\0'; i++) {
+            dst[i] = src[i];
+        }
+        // Trim any broken trailing UTF-8 continuation bytes if truncated at byte 31
+        unsigned len = (unsigned)strlen(dst);
+        while (len > 0u && ((uint8_t)dst[len - 1u] & 0xc0u) == 0x80u) {
+            unsigned lead = len - 1u;
+            while (lead > 0u && ((uint8_t)dst[lead] & 0xc0u) == 0x80u) lead--;
+            uint8_t c = (uint8_t)dst[lead];
+            unsigned need = (c >= 0xf0u) ? 4u : (c >= 0xe0u) ? 3u : (c >= 0xc0u) ? 2u : 1u;
+            if (len - lead < need) {
+                memset(dst + lead, 0, DSP_PROFILE_NAME_LEN - lead);
+            }
+            break;
+        }
+        if (dst[0] != '\0') return;
+    }
+    const char prefix[] = "Profile ";
+    memcpy(dst, prefix, sizeof(prefix) - 1u);
+    dst[sizeof(prefix) - 1u] = (char)('1' + (fallback_idx % DSP_PROFILE_SLOTS));
+}
+
+void flash_cfg_default_profile(pack_profile_t *p, unsigned slot_idx) {
+    memset(p, 0, sizeof(*p));
+    sanitize_name(p->name, NULL, slot_idx);
+    p->master_db_x100 = DSP_MASTER_DB_DEFAULT_X100;
+    p->master_cap_db_x100 = DSP_MASTER_CAP_DB_DEFAULT_X100;
+    p->game_db_x100 = DSP_GAME_DB_DEFAULT_X100;
+    p->pc_trim_db_x100 = DSP_PC_TRIM_DB_DEFAULT_X100;
+    p->mic_send_db_x100 = DSP_MIC_SEND_DB_DEFAULT_X100;
+    p->preamp_db_x100 = DSP_PREAMP_DB_DEFAULT_X100;
+    p->eq_enabled = 0u;
+    p->eq_target = DSP_EQ_TARGET_ALL;
+    p->cap_enabled = 0u;
+    dsp_eq_default_defs(p->bands);
+    p->crc32 = dsp_crc32((const uint8_t *)p, sizeof(*p) - sizeof(uint32_t));
+}
+
+static bool profile_valid_and_clean(pack_profile_t *p, unsigned slot_idx) {
+    if (p->crc32 != dsp_crc32((const uint8_t *)p, sizeof(*p) - sizeof(uint32_t))) return false;
+    if (p->eq_enabled > 1u || p->eq_target > DSP_EQ_TARGET_GAME_ONLY || p->cap_enabled > 1u) return false;
+    if (p->master_db_x100 < DSP_MASTER_DB_MIN_X100 || p->master_db_x100 > DSP_MASTER_DB_MAX_X100) return false;
+    if (p->master_cap_db_x100 < DSP_MASTER_CAP_DB_MIN_X100 || p->master_cap_db_x100 > DSP_MASTER_CAP_DB_MAX_X100) return false;
+    if (p->game_db_x100 < DSP_GAME_DB_MIN_X100 || p->game_db_x100 > DSP_GAME_DB_MAX_X100) return false;
+    if (p->pc_trim_db_x100 < DSP_PC_TRIM_DB_MIN_X100 || p->pc_trim_db_x100 > DSP_PC_TRIM_DB_MAX_X100) return false;
+    if (p->mic_send_db_x100 < DSP_MIC_SEND_DB_MIN_X100 || p->mic_send_db_x100 > DSP_MIC_SEND_DB_MAX_X100) return false;
+    if (p->preamp_db_x100 < DSP_PREAMP_DB_MIN_X100 || p->preamp_db_x100 > DSP_PREAMP_DB_MAX_X100) return false;
+    for (unsigned b = 0; b < DSP_EQ_BANDS; b++) {
+        dsp_eq_band_def_t d = p->bands[b];
+        dsp_biquad_coeff_t c;
+        if (!dsp_eq_band_def_sanitize(&d) || !dsp_compute_rbj_biquad(&d, &c)) return false;
+    }
+    p->name[DSP_PROFILE_NAME_LEN - 1u] = '\0';
+    if (p->name[0] == '\0') sanitize_name(p->name, NULL, slot_idx);
+    return true;
+}
+
+static bool read_sector_snapshot(uint32_t sector_off, pack_journal_hdr_t *out_hdr, pack_profile_t out_slots[DSP_PROFILE_SLOTS]) {
+    const uint8_t *base = (const uint8_t *)(XIP_BASE + sector_off);
+    memcpy(out_hdr, base, sizeof(*out_hdr));
+    if (out_hdr->magic != JOURNAL_MAGIC || out_hdr->version != JOURNAL_VERSION) return false;
+    if (out_hdr->active_slot >= DSP_PROFILE_SLOTS) return false;
+    if (out_hdr->slot_valid_mask != ((1u << DSP_PROFILE_SLOTS) - 1u)) return false;
+    if (out_hdr->crc32 != dsp_crc32((const uint8_t *)out_hdr, sizeof(*out_hdr) - sizeof(uint32_t))) return false;
+
+    for (unsigned s = 0; s < DSP_PROFILE_SLOTS; s++) {
+        memcpy(&out_slots[s], base + (1u + s) * FLASH_PAGE_SIZE, sizeof(pack_profile_t));
+        if (out_slots[s].crc32 != out_hdr->slot_crcs[s]) return false;
+        if (!profile_valid_and_clean(&out_slots[s], s)) return false;
     }
     return true;
 }
 
-bool flash_cfg_load(dsp_mixer_t *mixer) {
-    const pack_flash_blob_t *stored = (const pack_flash_blob_t *)(XIP_BASE + CFG_FLASH_OFFSET);
-    pack_flash_blob_t copy;
-    memcpy(&copy, stored, sizeof(copy));
-    if (!blob_valid(&copy)) {
-        const pack_flash_blob_t *legacy = (const pack_flash_blob_t *)(XIP_BASE + LEGACY_CFG_FLASH_OFFSET);
-        memcpy(&copy, legacy, sizeof(copy));
-        if (!blob_valid(&copy)) return false;
+void flash_cfg_init_defaults(pack_profile_store_t *store) {
+    memset(store, 0, sizeof(*store));
+    store->active_slot = 0u;
+    store->flash_loaded = false;
+    store->next_sector_idx = 0u;
+    store->seq = 0u;
+    for (unsigned s = 0; s < DSP_PROFILE_SLOTS; s++) {
+        flash_cfg_default_profile(&store->slots[s], s);
     }
+    memcpy(store->live_name, store->slots[0].name, DSP_PROFILE_NAME_LEN);
+}
+
+void flash_cfg_apply_slot_to_mixer(pack_profile_store_t *store, uint8_t slot, dsp_mixer_t *mixer, bool instant_gains) {
+    if (slot >= DSP_PROFILE_SLOTS) slot = 0u;
+    store->active_slot = slot;
+    const pack_profile_t *prof = &store->slots[slot];
+    memcpy(store->live_name, prof->name, DSP_PROFILE_NAME_LEN);
+
+    dsp_eq_commit_defs(&mixer->eq, prof->preamp_db_x100, prof->bands);
 
     uint32_t irq = 0;
     dsp_lock_irq(&irq);
-    mixer->params.eq_enabled = (copy.eq_enabled != 0u);
-    mixer->params.rx_pin_mode = copy.rx_pin_mode;
-    mixer->params.game_db_x100 = copy.game_db_x100;
-    mixer->params.master_db_x100 = copy.master_db_x100;
-    mixer->params.pc_trim_db_x100 = copy.pc_trim_db_x100;
-    mixer->eq.enabled = mixer->params.eq_enabled;
-    mixer->eq.preamp_linear = copy.preamp_linear;
-    mixer->eq.cur_preamp = copy.preamp_linear;
-    mixer->eq.cur_mix = mixer->eq.enabled ? 1.0f : 0.0f;
-    memcpy(mixer->eq.coeffs, copy.coeffs, sizeof(copy.coeffs));
+    dsp_params_t np = mixer->params;
+    np.master_db_x100 = prof->master_db_x100;
+    np.master_cap_db_x100 = prof->master_cap_db_x100;
+    np.game_db_x100 = prof->game_db_x100;
+    np.pc_trim_db_x100 = prof->pc_trim_db_x100;
+    np.mic_send_db_x100 = prof->mic_send_db_x100;
+    np.eq_enabled = (prof->eq_enabled != 0u);
+    np.eq_target = prof->eq_target;
+    np.cap_enabled = (prof->cap_enabled != 0u);
+    np.user_mute_mask = 0u;
+    mixer->params = np;
+    mixer->eq.enabled = np.eq_enabled;
     mixer->eq.reset_pending = true;
-    mixer->eq.band_reset_mask = 0;
+    if (instant_gains) {
+        mixer->eq.cur_preamp = mixer->eq.preamp_linear;
+        mixer->eq.cur_mix = np.eq_enabled ? 1.0f : 0.0f;
+        mixer->cur_pc_eq_split = (np.eq_target == DSP_EQ_TARGET_GAME_ONLY) ? 0.0f : 1.0f;
+    }
     dsp_unlock_irq(irq);
 
     dsp_mixer_recompute_gains(mixer);
-    mixer->cur_game_gain = mixer->target_game_gain;
-    mixer->cur_pc_gain_l = mixer->target_pc_gain_l;
-    mixer->cur_pc_gain_r = mixer->target_pc_gain_r;
-    mixer->cur_master_gain = mixer->target_master_gain;
+    if (instant_gains) {
+        dsp_lock_irq(&irq);
+        mixer->cur_game_gain = mixer->target_game_gain;
+        mixer->cur_pc_gain_l = mixer->target_pc_gain_l;
+        mixer->cur_pc_gain_r = mixer->target_pc_gain_r;
+        mixer->cur_master_gain = mixer->target_master_gain;
+        dsp_unlock_irq(irq);
+    }
+}
+
+bool flash_cfg_load_store(pack_profile_store_t *store, dsp_mixer_t *mixer) {
+    flash_cfg_init_defaults(store);
+
+    pack_journal_hdr_t hdr_a, hdr_b;
+    static pack_profile_t slots_a[DSP_PROFILE_SLOTS];
+    static pack_profile_t slots_b[DSP_PROFILE_SLOTS];
+    bool ok_a = read_sector_snapshot(SECTOR_A_OFFSET, &hdr_a, slots_a);
+    bool ok_b = read_sector_snapshot(SECTOR_B_OFFSET, &hdr_b, slots_b);
+
+    if (!ok_a && !ok_b) {
+        flash_cfg_apply_slot_to_mixer(store, 0u, mixer, true);
+        return false;
+    }
+
+    bool pick_b = false;
+    if (ok_a && ok_b) {
+        pick_b = ((int32_t)(hdr_b.seq - hdr_a.seq) > 0);
+    } else {
+        pick_b = ok_b;
+    }
+
+    if (pick_b) {
+        store->active_slot = hdr_b.active_slot;
+        store->seq = hdr_b.seq;
+        store->next_sector_idx = 0u; // Next write goes to Sector A
+        memcpy(store->slots, slots_b, sizeof(store->slots));
+    } else {
+        store->active_slot = hdr_a.active_slot;
+        store->seq = hdr_a.seq;
+        store->next_sector_idx = 1u; // Next write goes to Sector B
+        memcpy(store->slots, slots_a, sizeof(store->slots));
+    }
+
+    store->flash_loaded = true;
+    flash_cfg_apply_slot_to_mixer(store, store->active_slot, mixer, true);
     return true;
 }
 
-static void __no_inline_not_in_flash_func(commit_flash_page)(const uint8_t *page_buf) {
-    uint32_t irq = save_and_disable_interrupts();
-    flash_range_erase(CFG_FLASH_OFFSET, FLASH_SECTOR_SIZE);
-    flash_range_program(CFG_FLASH_OFFSET, page_buf, FLASH_PAGE_SIZE);
-    restore_interrupts(irq);
-}
-
-bool flash_cfg_save(const dsp_mixer_t *mixer, flash_audio_pause_fn pause_audio, flash_audio_resume_fn resume_audio) {
-    pack_flash_blob_t blob;
-    memset(&blob, 0, sizeof(blob));
+void flash_cfg_capture_from_mixer(const pack_profile_store_t *store, const dsp_mixer_t *mixer, pack_profile_t *out_prof) {
+    pack_profile_t p;
+    memset(&p, 0, sizeof(p));
+    sanitize_name(p.name, store->live_name, store->active_slot);
 
     uint32_t irq = 0;
     dsp_lock_irq(&irq);
-    blob.magic = CFG_MAGIC;
-    blob.version = CFG_VERSION;
-    blob.eq_enabled = mixer->params.eq_enabled ? 1u : 0u;
-    blob.rx_pin_mode = mixer->params.rx_pin_mode;
-    blob.game_db_x100 = mixer->params.game_db_x100;
-    blob.master_db_x100 = mixer->params.master_db_x100;
-    blob.pc_trim_db_x100 = mixer->params.pc_trim_db_x100;
-    blob.preamp_linear = mixer->eq.preamp_linear;
-    memcpy(blob.coeffs, mixer->eq.coeffs, sizeof(blob.coeffs));
+    p.master_db_x100 = (int16_t)mixer->params.master_db_x100;
+    p.master_cap_db_x100 = (int16_t)mixer->params.master_cap_db_x100;
+    p.game_db_x100 = (int16_t)mixer->params.game_db_x100;
+    p.pc_trim_db_x100 = (int16_t)mixer->params.pc_trim_db_x100;
+    p.mic_send_db_x100 = (int16_t)mixer->params.mic_send_db_x100;
+    p.preamp_db_x100 = mixer->eq.preamp_db_x100;
+    p.eq_enabled = mixer->params.eq_enabled ? 1u : 0u;
+    p.eq_target = mixer->params.eq_target;
+    p.cap_enabled = mixer->params.cap_enabled ? 1u : 0u;
+    memcpy(p.bands, mixer->eq.defs, sizeof(p.bands));
     dsp_unlock_irq(irq);
 
-    blob.crc32 = dsp_crc32((const uint8_t *)&blob, sizeof(blob) - sizeof(uint32_t));
-    if (!blob_valid(&blob)) return false;
+    for (unsigned b = 0; b < DSP_EQ_BANDS; b++) {
+        p.bands[b].reserved = 0u;
+    }
+    p.crc32 = dsp_crc32((const uint8_t *)&p, sizeof(p) - sizeof(uint32_t));
+    *out_prof = p;
+}
 
-    if (pause_audio) pause_audio();
-    commit_flash_page((const uint8_t *)&blob);
-    const pack_flash_blob_t *stored = (const pack_flash_blob_t *)(XIP_BASE + CFG_FLASH_OFFSET);
-    pack_flash_blob_t readback;
-    memcpy(&readback, stored, sizeof(readback));
-    bool verified = (memcmp(&readback, &blob, sizeof(blob)) == 0) && blob_valid(&readback);
-    if (resume_audio) resume_audio();
-    return verified;
+bool flash_cfg_is_dirty(const pack_profile_store_t *store, const dsp_mixer_t *mixer) {
+    if (store->active_slot >= DSP_PROFILE_SLOTS) return false;
+    pack_profile_t cur;
+    flash_cfg_capture_from_mixer(store, mixer, &cur);
+    return memcmp(&cur, &store->slots[store->active_slot], sizeof(pack_profile_t)) != 0;
+}
+
+// Program Pages 1..6 (profiles) first, then Page 0 (journal header) LAST so power loss mid-write
+// leaves the header invalid (0xFF) and preserves the alternate sector intact.
+// Core 1 runs 100% from SRAM with a RAM vector table, so audio continues uninterrupted!
+static void __no_inline_not_in_flash_func(commit_journal_sector)(uint32_t sector_off, const uint8_t *buf) {
+    uint32_t irq = save_and_disable_interrupts();
+    flash_range_erase(sector_off, FLASH_SECTOR_SIZE);
+    flash_range_program(sector_off + FLASH_PAGE_SIZE, buf + FLASH_PAGE_SIZE, DSP_PROFILE_SLOTS * FLASH_PAGE_SIZE);
+    flash_range_program(sector_off, buf, FLASH_PAGE_SIZE);
+    restore_interrupts(irq);
+}
+
+bool flash_cfg_save_store(pack_profile_store_t *store) {
+    static uint8_t sector_buf[JOURNAL_PAGES * FLASH_PAGE_SIZE];
+    pack_journal_hdr_t hdr;
+    memset(&hdr, 0, sizeof(hdr));
+    hdr.magic = JOURNAL_MAGIC;
+    hdr.version = JOURNAL_VERSION;
+    hdr.seq = store->seq + 1u;
+    hdr.active_slot = store->active_slot;
+    hdr.slot_valid_mask = (uint8_t)((1u << DSP_PROFILE_SLOTS) - 1u);
+
+    for (unsigned s = 0; s < DSP_PROFILE_SLOTS; s++) {
+        store->slots[s].crc32 = dsp_crc32((const uint8_t *)&store->slots[s], sizeof(pack_profile_t) - sizeof(uint32_t));
+        hdr.slot_crcs[s] = store->slots[s].crc32;
+        memcpy(sector_buf + (1u + s) * FLASH_PAGE_SIZE, &store->slots[s], sizeof(pack_profile_t));
+    }
+    hdr.crc32 = dsp_crc32((const uint8_t *)&hdr, sizeof(hdr) - sizeof(uint32_t));
+    memcpy(sector_buf, &hdr, sizeof(hdr));
+
+    uint32_t target_off = (store->next_sector_idx == 0u) ? SECTOR_A_OFFSET : SECTOR_B_OFFSET;
+    commit_journal_sector(target_off, sector_buf);
+
+    // Verify readback from XIP
+    if (memcmp((const void *)(XIP_BASE + target_off), sector_buf, sizeof(sector_buf)) != 0) {
+        return false;
+    }
+
+    store->seq = hdr.seq;
+    store->next_sector_idx ^= 1u;
+    store->flash_loaded = true;
+    return true;
+}
+
+bool flash_cfg_save_slot(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer) {
+    if (slot >= DSP_PROFILE_SLOTS) slot = store->active_slot;
+    pack_profile_t captured;
+    flash_cfg_capture_from_mixer(store, mixer, &captured);
+    store->active_slot = slot;
+    store->slots[slot] = captured;
+    memcpy(store->live_name, captured.name, DSP_PROFILE_NAME_LEN);
+    return flash_cfg_save_store(store);
 }

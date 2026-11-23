@@ -19,7 +19,7 @@ target_include_directories(pico_audio_pack PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}
   ${CMAKE_CURRENT_LIST_DIR}/../../include
 )
-target_compile_definitions(pico_audio_pack PRIVATE PICO_STACK_SIZE=0x1000)
+target_compile_definitions(pico_audio_pack PRIVATE PICO_STACK_SIZE=0x1000 PICO_CORE1_STACK_SIZE=0x1000)
 foreach(def USB_VID BRIDGE_USB_PID MIXER_USB_PID ALLOW_DEV_USB_IDS)
   if(DEFINED ${def} AND NOT "${${def}}" STREQUAL "")
     target_compile_definitions(pico_audio_pack PRIVATE ${def}=${${def}})
@@ -28,6 +28,7 @@ endforeach()
 target_compile_options(pico_audio_pack PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(pico_audio_pack
   pico_stdlib
+  pico_multicore
   pico_unique_id
   hardware_pio
   hardware_dma
@@ -36,6 +37,7 @@ target_link_libraries(pico_audio_pack
   hardware_irq
   hardware_clocks
   hardware_sync
+  hardware_sync_spin_lock
   tinyusb_device
 )
 pico_enable_stdio_usb(pico_audio_pack 0)

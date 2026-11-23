@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 mugicha_xtx
-"""Verify linked ELF descriptors, RP2350 UF2 blocks, and zero PII leaks for rx-mixer."""
+"""Verify linked ELF descriptors, Core 1 SRAM placement, RP2350 UF2 blocks, and zero PII leaks for rx-mixer."""
 import pathlib
 import re
 import struct
@@ -16,6 +16,7 @@ off = struct.unpack_from('<I', elf, 32)[0]
 width, count = struct.unpack_from('<HH', elf, 46)
 sections = [struct.unpack_from('<10I', elf, off + i * width) for i in range(count)]
 symbols = {}
+symbol_addrs = {}
 for s in sections:
     if s[1] != 2:
         continue
@@ -26,6 +27,7 @@ for s in sections:
         if ndx >= len(sections):
             continue
         label = names[name:names.find(b'\0', name)].decode(errors='replace')
+        symbol_addrs[label] = addr & ~1
         sec = sections[ndx]
         start = sec[4] + addr - sec[3]
         symbols[label] = elf[start:start + n]
@@ -34,7 +36,7 @@ dev = symbols['pack_device_descriptor']
 cfg = symbols['pack_configuration_descriptor']
 assert struct.unpack_from('<HH', dev, 8) == (exp_vid, exp_pid), 'Unexpected VID:PID in rx-mixer ELF'
 assert dev[4:7] == bytes((0xef, 2, 1)), 'Device must advertise IAD misc class'
-assert len(cfg) == struct.unpack_from('<H', cfg, 2)[0] == 280 and cfg[4] == 4
+assert len(cfg) == struct.unpack_from('<H', cfg, 2)[0] == 416 and cfg[4] == 6
 
 desc = []
 i = 0
@@ -46,24 +48,42 @@ while i < len(cfg):
 
 interfaces = [x for x in desc if x[1] == 4]
 assert [tuple(x[2:5]) for x in interfaces] == [
-    (0, 0, 0), (1, 0, 0), (1, 1, 1), (2, 0, 0), (2, 1, 1), (3, 0, 1)
-]
+    (0, 0, 0),
+    (1, 0, 0),
+    (1, 1, 1),
+    (2, 0, 0),
+    (2, 1, 1),
+    (3, 0, 0),
+    (4, 0, 0),
+    (4, 1, 1),
+    (5, 0, 1),
+], f'Unexpected RX interface layout: {[tuple(x[2:5]) for x in interfaces]}'
 
 cs = [x for x in desc if x[1] == 0x24]
 clk_ids = [x[3] for x in cs if x[2] == 10]
 fu_ids = [x[3] for x in cs if x[2] == 6]
-assert clk_ids == [0x04, 0x14]
-assert fu_ids == [0x02, 0x13]
+assert clk_ids == [0x04, 0x14, 0x24]
+assert fu_ids == [0x02, 0x13, 0x22]
 
 eps = [x for x in desc if x[1] == 5]
-assert len(eps) == 3
+assert len(eps) == 4
 assert eps[0][:7] == bytes((7, 5, 0x01, 0x09, 196, 0, 1))
 assert eps[1][:7] == bytes((7, 5, 0x81, 0x05, 196, 0, 1))
-assert eps[2][2] == 0x82 and eps[2][3] == 0x03
+assert eps[2][:7] == bytes((7, 5, 0x02, 0x09, 196, 0, 1))
+assert eps[3][2] == 0x82 and eps[3][3] == 0x03
 
 assert 'cyw43_arch_init' not in symbols, 'Must target non-wireless Pico 2 H'
 assert 'uart_init' in symbols and 'pio_sm_init' in symbols and 'flash_range_program' in symbols
 assert len(symbols['uart_ring']) == 8192 and 'pack_selftest_run' in symbols
+
+# Verify Core 1 DSP engine and spinlocks live in SRAM (0x20000000..0x20082000), never XIP Flash
+for sram_fn in ('core1_entry', 'i2s_dma_irq0_handler', 'dsp_render_i2s_block', 'dsp_lock_irq', 'dsp_unlock_irq'):
+    assert sram_fn in symbol_addrs, f'Missing symbol {sram_fn}'
+    addr = symbol_addrs[sram_fn]
+    assert 0x20000000 <= addr < 0x20082000, f'{sram_fn} must reside in SRAM, found at 0x{addr:08x}'
+
+# Verify binary stays well below the 0x3FD000 profile journal sectors
+assert symbol_addrs['__flash_binary_end'] <= 0x103c0000
 
 assert len(uf2) % 512 == 0
 memory = {}
@@ -76,7 +96,7 @@ for p in range(0, len(uf2), 512):
         assert family == 0xe48bff57 and addr == 0x10ffff00
         continue
     assert flags == 0x2000 and family == 0xe48bff59 and n == 256
-    assert 0x10000000 <= addr < 0x10400000 and addr % 256 == 0 and addr not in memory
+    assert 0x10000000 <= addr < 0x103fd000 and addr % 256 == 0 and addr not in memory
     memory[addr] = b[32:288]
     blocks.append((idx, total))
 
@@ -90,4 +110,4 @@ for s in re.findall(rb'[ -~]{4,}', payload):
     for bad in ('users\\', 'users/', ':\\users', ':/users', '/home/', 'desktop-', 'laptop-', 'c:/', 'c:\\', 's:/', 'r:/', 't:/'):
         assert bad not in low, f'Unexpected string leak in UF2 payload: {s!r}'
 
-print(f'PASS: rx-mixer VID=0x{exp_vid:04x} PID=0x{exp_pid:04x}, UAC2+HID 280B, {len(blocks)} RP2350 UF2 blocks, 0 leaks')
+print(f'PASS: rx-mixer VID=0x{exp_vid:04x} PID=0x{exp_pid:04x}, Dual-UAC2+HID 416B, Core1 SRAM verified, {len(blocks)} RP2350 UF2 blocks, 0 leaks')

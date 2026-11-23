@@ -16,7 +16,7 @@ const tusb_desc_device_t pack_device_descriptor = {
     .bMaxPacketSize0 = CFG_TUD_ENDPOINT0_SIZE,
     .idVendor = PACK_VID,
     .idProduct = PACK_PID,
-    .bcdDevice = 0x0090,
+    .bcdDevice = 0x0100,
     .iManufacturer = 1,
     .iProduct = 2,
     .iSerialNumber = 3,
@@ -40,7 +40,7 @@ static const uint8_t hid_report_desc[] = {
     0xc0              // End Collection
 };
 
-#define CS_AC_INNER_LEN ( \
+#define CS_AC_FUNC0_INNER_LEN ( \
     TUD_AUDIO20_DESC_CLK_SRC_LEN + \
     TUD_AUDIO20_DESC_INPUT_TERM_LEN + \
     TUD_AUDIO20_DESC_FEATURE_UNIT_LEN(2) + \
@@ -50,7 +50,14 @@ static const uint8_t hid_report_desc[] = {
     TUD_AUDIO20_DESC_FEATURE_UNIT_LEN(2) + \
     TUD_AUDIO20_DESC_OUTPUT_TERM_LEN)
 
-_Static_assert(CS_AC_INNER_LEN == 110, "CS_AC entity byte count");
+#define CS_AC_FUNC1_INNER_LEN ( \
+    TUD_AUDIO20_DESC_CLK_SRC_LEN + \
+    TUD_AUDIO20_DESC_INPUT_TERM_LEN + \
+    TUD_AUDIO20_DESC_FEATURE_UNIT_LEN(2) + \
+    TUD_AUDIO20_DESC_OUTPUT_TERM_LEN)
+
+_Static_assert(CS_AC_FUNC0_INNER_LEN == 110, "Func0 CS_AC entity byte count");
+_Static_assert(CS_AC_FUNC1_INNER_LEN == 55, "Func1 CS_AC entity byte count");
 
 #define FU_CTRL_MUTE_VOL ( \
     (AUDIO20_CTRL_RW << AUDIO20_FEATURE_UNIT_CTRL_MUTE_POS) | \
@@ -58,11 +65,15 @@ _Static_assert(CS_AC_INNER_LEN == 110, "CS_AC entity byte count");
 
 const uint8_t pack_configuration_descriptor[] = {
     TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, CONFIG_TOTAL_LEN, 0, 250),
+
+    // =========================================================================
+    // Audio Function 0: Biwamasu Mixer (Headphones Out + OBS Raw Capture In)
+    // =========================================================================
     TUD_AUDIO20_DESC_IAD(ITF_NUM_AUDIO_CONTROL, 3, 2),
 
     // Interface 0: Audio Control
     TUD_AUDIO20_DESC_STD_AC(ITF_NUM_AUDIO_CONTROL, 0, 2),
-    TUD_AUDIO20_DESC_CS_AC(0x0200, AUDIO20_FUNC_IO_BOX, CS_AC_INNER_LEN, 0),
+    TUD_AUDIO20_DESC_CS_AC(0x0200, AUDIO20_FUNC_IO_BOX, CS_AC_FUNC0_INNER_LEN, 0),
 
     // Speaker path (PC Mix -> Pico I2S -> Pimoroni Pico Audio Pack)
     TUD_AUDIO20_DESC_CLK_SRC(UAC2_ENTITY_SPK_CLOCK, AUDIO20_CLOCK_SOURCE_ATT_INT_FIX_CLK, 5, 0, 0),
@@ -100,11 +111,41 @@ const uint8_t pack_configuration_descriptor[] = {
     TUD_AUDIO20_DESC_STD_AS_ISO_EP(0x81, TUSB_XFER_ISOCHRONOUS | TUSB_ISO_EP_ATT_ASYNCHRONOUS | TUSB_ISO_EP_ATT_DATA, 196, 1),
     TUD_AUDIO20_DESC_CS_AS_ISO_EP(0, 0, 0, 0),
 
-    // Interface 3: Vendor HID Control & Telemetry
-    TUD_HID_DESCRIPTOR(ITF_NUM_HID, 6, HID_ITF_PROTOCOL_NONE, sizeof(hid_report_desc), 0x82, 64, 10)
+    // =========================================================================
+    // Audio Function 1: Biwamasu Mic to Switch2 (Line Connector Out -> TX Mic)
+    // Uses EXTERNAL_LINE_CONNECTOR so Discord/Windows will not hijack it as a
+    // default communications headset.
+    // =========================================================================
+    TUD_AUDIO20_DESC_IAD(ITF_NUM_CHAT_CONTROL, 2, 7),
+
+    // Interface 3: Chat Send Audio Control
+    TUD_AUDIO20_DESC_STD_AC(ITF_NUM_CHAT_CONTROL, 0, 7),
+    TUD_AUDIO20_DESC_CS_AC(0x0200, AUDIO20_FUNC_IO_BOX, CS_AC_FUNC1_INNER_LEN, 0),
+
+    TUD_AUDIO20_DESC_CLK_SRC(UAC2_ENTITY_CHAT_CLOCK, AUDIO20_CLOCK_SOURCE_ATT_INT_FIX_CLK, 5, 0, 0),
+    TUD_AUDIO20_DESC_INPUT_TERM(UAC2_ENTITY_CHAT_INPUT_TERMINAL, AUDIO_TERM_TYPE_USB_STREAMING, 0,
+        UAC2_ENTITY_CHAT_CLOCK, 2, 0x03, 0, 0, 7),
+    TUD_AUDIO20_DESC_FEATURE_UNIT(UAC2_ENTITY_CHAT_FEATURE_UNIT, UAC2_ENTITY_CHAT_INPUT_TERMINAL, 0,
+        FU_CTRL_MUTE_VOL, FU_CTRL_MUTE_VOL, FU_CTRL_MUTE_VOL),
+    TUD_AUDIO20_DESC_OUTPUT_TERM(UAC2_ENTITY_CHAT_OUTPUT_TERMINAL, AUDIO_TERM_TYPE_EXTERNAL_LINE_CONNECTOR, 0,
+        UAC2_ENTITY_CHAT_FEATURE_UNIT, UAC2_ENTITY_CHAT_CLOCK, 0, 7),
+
+    // Interface 4: Chat Send Audio Streaming (EP 0x02 OUT Adaptive 196B Stereo -> Mono downmix)
+    TUD_AUDIO20_DESC_STD_AS_INT(ITF_NUM_CHAT_STREAMING_OUT, 0, 0, 7),
+    TUD_AUDIO20_DESC_STD_AS_INT(ITF_NUM_CHAT_STREAMING_OUT, 1, 1, 7),
+    TUD_AUDIO20_DESC_CS_AS_INT(UAC2_ENTITY_CHAT_INPUT_TERMINAL, 0, AUDIO20_FORMAT_TYPE_I,
+        AUDIO20_DATA_FORMAT_TYPE_I_PCM, 2, 0x03, 0),
+    TUD_AUDIO20_DESC_TYPE_I_FORMAT(2, 16),
+    TUD_AUDIO20_DESC_STD_AS_ISO_EP(0x02, TUSB_XFER_ISOCHRONOUS | TUSB_ISO_EP_ATT_ADAPTIVE | TUSB_ISO_EP_ATT_DATA, 196, 1),
+    TUD_AUDIO20_DESC_CS_AS_ISO_EP(0, 0, 0, 0),
+
+    // =========================================================================
+    // Interface 5: Vendor HID Control & Real-Time Telemetry (5ms poll)
+    // =========================================================================
+    TUD_HID_DESCRIPTOR(ITF_NUM_HID, 6, HID_ITF_PROTOCOL_NONE, sizeof(hid_report_desc), 0x82, 64, 5)
 };
 
-_Static_assert(sizeof(pack_configuration_descriptor) == CONFIG_TOTAL_LEN, "configuration length must be 280");
+_Static_assert(sizeof(pack_configuration_descriptor) == CONFIG_TOTAL_LEN, "configuration length must match CONFIG_TOTAL_LEN");
 
 const uint8_t *tud_descriptor_device_cb(void) {
     return (const uint8_t *)&pack_device_descriptor;
@@ -130,7 +171,8 @@ const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {
         serial,
         "Biwamasu Mix Out",
         "Biwamasu Capture",
-        "Biwamasu Mixer HID"
+        "Biwamasu Mixer HID",
+        "Biwamasu Mic to Switch2"
     };
     if (!index) {
         out[0] = 0x0304;

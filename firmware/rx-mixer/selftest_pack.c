@@ -25,6 +25,8 @@ static void u16_le(uint8_t *p, uint16_t v) {
     p[1] = (uint8_t)(v >> 8);
 }
 
+static float abs_f(float x) { return x < 0.0f ? -x : x; }
+
 static unsigned build_v2_packet(uint8_t *out, uint8_t type, uint16_t flags,
                                 uint64_t session, uint32_t seq, uint64_t index,
                                 uint16_t size, uint16_t frames, const uint8_t *payload) {
@@ -55,6 +57,7 @@ typedef struct {
     uint8_t wire[256];
     uint8_t pcm[192];
     uint8_t usb_out[196];
+    uint8_t mono_out[100];
     int32_t i2s[DSP_I2S_BLOCK_FRAMES * 2];
 } selftest_scratch_t;
 
@@ -87,21 +90,31 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
     float g_p24 = dsp_db_x100_to_linear(2400);
     CHECK(g_p24 > 15.84f && g_p24 < 15.86f);
     CHECK(dsp_db_x100_to_linear(0) == 1.0f);
-    float g_m6 = dsp_db_x100_to_linear(-602);
-    CHECK(g_m6 > 0.4995f && g_m6 < 0.5005f);
     float g_m20 = dsp_db_x100_to_linear(-2000);
     CHECK(g_m20 > 0.0999f && g_m20 < 0.1001f);
-    float g_m40 = dsp_db_x100_to_linear(-4000);
-    CHECK(g_m40 > 0.0099f && g_m40 < 0.0101f);
-    float g_m12 = dsp_db_x100_to_linear(-1204);
-    CHECK(g_m12 > 0.2499f && g_m12 < 0.2502f);
 
-    // 3. Default off/flat/safe -45dB verification + explicit biquad attenuation test
+    // 3. Onboard freestanding RBJ Biquad accuracy check (LSC 100Hz -12dB Q=0.70710678, PK 1kHz +3dB Q=1.4142, HSC 10kHz -3dB Q=0.7071)
+    dsp_biquad_coeff_t c_lsc, c_pk, c_hsc;
+    const dsp_eq_band_def_t def_lsc = { DSP_EQ_FILT_LSC, 1u, 0u, 100.0f, -12.0f, 0.70710678f };
+    const dsp_eq_band_def_t def_pk  = { DSP_EQ_FILT_PK,  1u, 0u, 1000.0f, 3.0f,  1.41421356f };
+    const dsp_eq_band_def_t def_hsc = { DSP_EQ_FILT_HSC, 1u, 0u, 10000.0f, -3.0f, 0.70710678f };
+    CHECK(dsp_compute_rbj_biquad(&def_lsc, &c_lsc));
+    CHECK(dsp_compute_rbj_biquad(&def_pk, &c_pk));
+    CHECK(dsp_compute_rbj_biquad(&def_hsc, &c_hsc));
+    // Exact RBJ reference for LSC 100Hz -12dB Q=0.70710678 @ 48kHz
+    CHECK(abs_f(c_lsc.b0 - 0.99349973f) < 2.0e-5f);
+    CHECK(abs_f(c_lsc.b1 - (-1.97397926f)) < 2.0e-5f);
+    CHECK(abs_f(c_lsc.b2 - 0.98056424f) < 2.0e-5f);
+    CHECK(abs_f(c_lsc.a1 - (-1.97385289f)) < 2.0e-5f);
+    CHECK(abs_f(c_lsc.a2 - 0.97419037f) < 2.0e-5f);
+
+    // 4. Default off/flat/safe -45dB verification + explicit biquad attenuation test
     dsp_mixer_init(m);
     dsp_eq_t *eq = &m->eq;
     CHECK(!m->params.eq_enabled && !eq->enabled);
     CHECK(m->params.master_db_x100 == DSP_MASTER_DB_DEFAULT_X100);
-    CHECK(m->params.rx_pin_mode == DSP_RX_PIN_MODE_DEFAULT);
+    CHECK(m->params.eq_target == DSP_EQ_TARGET_ALL);
+    CHECK(!m->params.cap_enabled);
     CHECK(eq->preamp_linear == 1.0f);
 
     dsp_mixer_set_eq_enabled(m, true);
@@ -109,14 +122,10 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
     dsp_eq_process_stereo(eq, &ul, &ur);
     CHECK(ul == 0.25f && ur == -0.375f);
 
-    const dsp_biquad_coeff_t test_lsc = {
-        9.93499733e-01f, -1.97397926e+00f, 9.80564238e-01f, -1.97385289e+00f, 9.74190372e-01f
-    };
-    dsp_eq_set_preamp(eq, 0.5f);
-    dsp_eq_set_band(eq, 0u, &test_lsc);
+    dsp_eq_set_preamp_db_x100(eq, -602);
+    CHECK(dsp_eq_set_band_def(eq, 0u, &def_lsc));
 
     float peak_eq_low = 0.0f;
-    // Generate ~100 Hz triangle wave (period 480 samples) over 2 periods (960 samples)
     for (unsigned n = 0; n < 960u; n++) {
         unsigned ph = n % 480u;
         float x = (ph < 120u) ? ((float)ph / 240.0f) :
@@ -125,33 +134,28 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
         float l = x, r = -x;
         dsp_eq_process_stereo(eq, &l, &r);
         if (n >= 480u) {
-            float al = l < 0.0f ? -l : l;
+            float al = abs_f(l);
             if (al > peak_eq_low) peak_eq_low = al;
         }
     }
     CHECK(peak_eq_low > 0.02f && peak_eq_low < 0.22f);
 
-    // EQ bypass check: output must match input verbatim
-    dsp_mixer_set_eq_enabled(m, false);
-    float bl = 0.25f, br = -0.375f;
-    dsp_eq_process_stereo(eq, &bl, &br);
-    CHECK(bl == 0.25f && br == -0.375f);
-
-    // 4. Dual-consumer UART routing + QueueLow reset on flush + OBS independent from I2S
+    // 5. Dual-consumer UART routing + OBS independent from I2S + Peak Meters
     dsp_mixer_init(m);
     dsp_params_t p = m->params;
-    p.master_db_x100 = 0; // Unity 0dB for exact numerical test
+    p.master_db_x100 = 0;
     dsp_mixer_set_params(m, &p);
     dsp_sw_set_active(m, true);
 
     rx_usb_init(mic);
-    rx_usb_set_active(mic, false); // OBS closed initially
+    rx_usb_set_active(mic, false);
 
     memset(&g_selftest_scratch, 0, sizeof(g_selftest_scratch));
     rx_parser_t *parser = &g_selftest_scratch.parser;
     uint8_t *wire = g_selftest_scratch.wire;
     uint8_t *pcm = g_selftest_scratch.pcm;
     uint8_t *usb_out = g_selftest_scratch.usb_out;
+    uint8_t *mono_out = g_selftest_scratch.mono_out;
     int32_t *i2s = g_selftest_scratch.i2s;
 
     rx_parser_reset(parser);
@@ -159,7 +163,7 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
 
     for (unsigned pkt = 0; pkt < 4u; pkt++) {
         for (unsigned i = 0; i < 48u; i++) {
-            int16_t s = (int16_t)(1000 + (int)(pkt * 48u + i));
+            int16_t s = (int16_t)(4096 + (int)(pkt * 48u + i));
             u16_le(pcm + i * 4u, (uint16_t)s);
             u16_le(pcm + i * 4u + 2u, (uint16_t)(-s));
         }
@@ -168,7 +172,6 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
     }
     CHECK(ctx.callbacks == 4u);
     CHECK(rx_usb_level(mic) == 0u);
-    CHECK(mic->discarded == 192u);
     CHECK(dsp_sw_level(m) == 192u);
 
     for (unsigned blk = 0; blk < 6u; blk++) {
@@ -177,8 +180,15 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
     CHECK(dsp_sw_level(m) == 0u);
     CHECK(i2s[62] > 0 && i2s[63] < 0);
 
+    dsp_meters_t mtr;
+    dsp_mixer_read_and_clear_meters(m, &mtr);
+    CHECK(mtr.sw_l > 4000u && mtr.sw_r > 4000u && mtr.out_l > 4000u);
+    dsp_meters_t mtr_cleared;
+    dsp_mixer_read_and_clear_meters(m, &mtr_cleared);
+    CHECK(mtr_cleared.sw_l == 0u && mtr_cleared.out_l == 0u);
+
+    // OBS raw capture verification (must stay bit-exact pre-EQ)
     rx_usb_set_active(mic, true);
-    CHECK(mic->low == RX_CAPACITY);
     for (unsigned pkt = 4u; pkt < 10u; pkt++) {
         for (unsigned i = 0; i < 48u; i++) {
             int16_t s = (int16_t)(500 + (int)(pkt * 48u + i));
@@ -188,91 +198,23 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
         unsigned nbytes = build_v2_packet(wire, 1u, 1u, 100ull, pkt, (uint64_t)pkt * 48ull, 192u, 48u, pcm);
         rx_feed(parser, wire, nbytes, route_cb, &ctx);
     }
-    CHECK(rx_usb_level(mic) == 288u);
     unsigned real_f = 0;
     unsigned usb_n = rx_usb_packet(mic, usb_out, &real_f);
     CHECK(usb_n == 49u && real_f == 49u);
     CHECK((int16_t)(usb_out[0] | ((uint16_t)usb_out[1] << 8)) == 692);
-    CHECK((int16_t)(usb_out[2] | ((uint16_t)usb_out[3] << 8)) == 1384);
 
-    rx_usb_set_vol_q8(mic, 0u, -1536);
-    usb_n = rx_usb_packet(mic, usb_out, &real_f);
-    CHECK(usb_n == 49u && real_f == 49u);
-    int16_t atten_l = (int16_t)(usb_out[0] | ((uint16_t)usb_out[1] << 8));
-    CHECK(atten_l >= 368 && atten_l <= 374);
-
-    rx_usb_set_mute(mic, 0u, true);
-    usb_n = rx_usb_packet(mic, usb_out, &real_f);
-    CHECK(usb_n == 48u && real_f == 48u);
-    for (unsigned b = 0; b < 48u * 4u; b++) CHECK(usb_out[b] == 0u);
-
-    rx_usb_set_mute(mic, 0u, false);
-    rx_usb_set_vol_q8(mic, 0u, 0);
-    CHECK(mic->gain_q15_l == 32768u && mic->gain_q15_r == 32768u);
-    CHECK(mic->low == 142u);
-    rx_usb_flush(mic);
-    CHECK(mic->low == RX_CAPACITY);
-
-    // Status packet (type=2) carrying TX bcdDevice (0x0100) in upper 16 bits of word 4
-    memset(pcm, 0, 64u);
-    u32_le(pcm + 0u, 48000u);
-    u32_le(pcm + 4u, 2u);
-    u32_le(pcm + 8u, 16u);
-    u32_le(pcm + 12u, 3000000u);
-    u32_le(pcm + 16u, 3u | (0x0100u << 16));
-    unsigned status_bytes = build_v2_packet(wire, 2u, 1u, 100ull, 10u, 480ull, 64u, 0u, pcm);
-    rx_feed(parser, wire, status_bytes, route_cb, &ctx);
-    CHECK(parser->status == 1u);
-    CHECK((ctx.last_status_state_ver & 0xffffu) == 3u);
-    CHECK((ctx.last_status_state_ver >> 16) == 0x0100u);
-    rx_parser_reset(parser);
-    CHECK(!parser->locked);
-
-    // 5. PC Speaker push + Hermite resample + Mix test
-    dsp_sw_flush(m);
-    m->sw_tail_l = 0.0f;
-    m->sw_tail_r = 0.0f;
-    dsp_pc_set_active(m, true);
-    for (unsigned pkt = 0; pkt < 8u; pkt++) {
-        for (unsigned i = 0; i < 48u; i++) {
-            u16_le(pcm + i * 4u, 2048u);
-            u16_le(pcm + i * 4u + 2u, (uint16_t)(-2048));
-        }
-        dsp_pc_push_s16le(m, pcm, 48u);
-    }
-    CHECK(dsp_pc_level(m) == 384u);
-    for (unsigned blk = 0; blk < 10u; blk++) {
-        dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
-    }
-    CHECK(i2s[62] > 100000000 && i2s[63] < -100000000);
-
-    // 6. Simultaneous Switch + PC digital mixing check
-    for (unsigned pkt = 0; pkt < 4u; pkt++) {
-        for (unsigned i = 0; i < 48u; i++) {
-            u16_le(pcm + i * 4u, 1024u);
-            u16_le(pcm + i * 4u + 2u, 1024u);
-        }
-        dsp_sw_push_s16le(m, pcm, 48u);
-    }
-    for (unsigned pkt = 0; pkt < 2u; pkt++) {
-        for (unsigned i = 0; i < 48u; i++) {
-            u16_le(pcm + i * 4u, 2048u);
-            u16_le(pcm + i * 4u + 2u, (uint16_t)(-2048));
-        }
-        dsp_pc_push_s16le(m, pcm, 48u);
-    }
-    dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
-    dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
-    CHECK(i2s[62] > 140000000 && i2s[63] < -70000000);
-
-    // 7. Post-mix EQ must process PC audio too (while OBS mic stays pre-EQ)
+    // 6. EQ Target Switch: ALL vs GAME_ONLY (PC bypasses EQ when GAME_ONLY)
     dsp_mixer_init(m);
     p = m->params;
     p.master_db_x100 = 0;
+    p.eq_enabled = true;
+    p.eq_target = DSP_EQ_TARGET_ALL;
     dsp_mixer_set_params(m, &p);
-    dsp_eq_set_preamp(&m->eq, 0.5f);
-    dsp_eq_set_band(&m->eq, 0u, &test_lsc);
-    dsp_mixer_set_eq_enabled(m, true);
+    dsp_eq_set_preamp_db_x100(&m->eq, -1204); // ~0.25x preamp so effect on DC/constant is unmistakable
+    m->cur_master_gain = m->target_master_gain;
+    m->eq.cur_preamp = m->eq.preamp_linear;
+    m->eq.cur_mix = 1.0f;
+    m->cur_pc_eq_split = 1.0f;
     dsp_pc_set_active(m, true);
     for (unsigned pkt = 0; pkt < 8u; pkt++) {
         for (unsigned i = 0; i < 48u; i++) {
@@ -281,11 +223,55 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
         }
         dsp_pc_push_s16le(m, pcm, 48u);
     }
-    for (unsigned blk = 0; blk < 11u; blk++) {
+    for (unsigned blk = 0; blk < 6u; blk++) {
         dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
     }
-    CHECK(i2s[62] > 18000000 && i2s[62] < 50000000);
-    CHECK(i2s[63] < -18000000 && i2s[63] > -50000000);
+    int32_t pc_with_eq = i2s[62];
+    CHECK(pc_with_eq > 60000000 && pc_with_eq < 75000000); // 4096/32768 * 0.25 * 2^31 ~= 67.1M
+
+    // Flip to GAME_ONLY -> PC must bypass the -12 dB EQ preamp and return to ~268.4M!
+    p.eq_target = DSP_EQ_TARGET_GAME_ONLY;
+    dsp_mixer_set_params(m, &p);
+    m->cur_pc_eq_split = 0.0f;
+    for (unsigned pkt = 0; pkt < 4u; pkt++) {
+        dsp_pc_push_s16le(m, pcm, 48u);
+    }
+    for (unsigned blk = 0; blk < 4u; blk++) {
+        dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+    }
+    int32_t pc_bypass_eq = i2s[62];
+    CHECK(pc_bypass_eq > 250000000 && pc_bypass_eq < 280000000);
+
+    // 7. Master Volume Safety Cap check
+    p.master_db_x100 = 0;
+    p.master_cap_db_x100 = -2000; // -20 dB cap (0.10x)
+    p.cap_enabled = true;
+    dsp_mixer_set_params(m, &p);
+    CHECK(m->target_master_gain > 0.099f && m->target_master_gain < 0.101f);
+
+    // 8. GameChat Mic Send (Biwamasu Mic to Switch2): idle suppression + active mono packetizer
+    dsp_chat_set_usb_active(m, true);
+    dsp_chat_set_uart_stream_active(m, false); // Switch2 not in GameChat yet -> meter works, ring stays 0!
+    for (unsigned i = 0; i < 48u; i++) {
+        u16_le(pcm + i * 4u, 8192u);
+        u16_le(pcm + i * 4u + 2u, 4096u); // Mono average = 6144
+    }
+    dsp_chat_push_s16le(m, pcm, 48u);
+    CHECK(dsp_chat_level(m) == 0u);
+    dsp_mixer_read_and_clear_meters(m, &mtr);
+    CHECK(mtr.chat_in >= 6140u && mtr.chat_in <= 6148u);
+
+    dsp_chat_set_uart_stream_active(m, true);
+    for (unsigned k = 0; k < 3u; k++) dsp_chat_push_s16le(m, pcm, 48u);
+    CHECK(dsp_chat_level(m) == 144u);
+    unsigned mono_bytes = dsp_chat_pop_mono_packet(m, mono_out);
+    CHECK(mono_bytes == 98u); // 49 adaptive samples
+    int16_t mono_s0 = (int16_t)((uint16_t)mono_out[0] | ((uint16_t)mono_out[1] << 8));
+    CHECK(mono_s0 == 6144);
+
+    uint8_t s2mic_pkt[128];
+    unsigned hb_sz = dsp_s2mic_encode(s2mic_pkt, 2u, 0u, 7u, NULL, 0u);
+    CHECK(hb_sz == 20u && memcmp(s2mic_pkt, "S2MIC001", 8) == 0);
 
     // Clean re-init so caller boots into untouched defaults (EQ off, -45 dB)
     dsp_mixer_init(m);

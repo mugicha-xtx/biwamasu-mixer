@@ -5,8 +5,19 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#if defined(PICO_ON_DEVICE) && PICO_ON_DEVICE && !defined(SELFTEST_STANDALONE)
+#define DSP_TIME_CRITICAL(fn) __attribute__((noinline, section(".time_critical." #fn))) fn
+#define DSP_INLINE_CRITICAL   static inline __attribute__((always_inline))
+#else
+#define DSP_TIME_CRITICAL(fn) fn
+#define DSP_INLINE_CRITICAL   static inline
+#endif
+
 enum {
     DSP_EQ_BANDS = 11,
+    DSP_PROFILE_SLOTS = 6,
+    DSP_PROFILE_NAME_LEN = 32,
+
     DSP_RING_CAPACITY = 1024,
     DSP_RING_MASK = DSP_RING_CAPACITY - 1,
     DSP_SW_PRIME = 96,
@@ -15,41 +26,79 @@ enum {
     DSP_PC_PRIME = 144,
     DSP_PC_TARGET = 144,
     DSP_PC_HARD_HIGH = 576,
+    DSP_CHAT_PRIME = 96,
+    DSP_CHAT_TARGET = 96,
+    DSP_CHAT_HARD_HIGH = 512,
     DSP_I2S_BLOCK_FRAMES = 32,
 
     DSP_GAME_DB_MIN_X100 = -6000,
     DSP_GAME_DB_MAX_X100 = 2400,
     DSP_GAME_DB_DEFAULT_X100 = 0,
+
     DSP_MASTER_DB_MIN_X100 = -8000,
     DSP_MASTER_DB_MAX_X100 = 600,
     DSP_MASTER_DB_DEFAULT_X100 = -4500,
+
+    DSP_MASTER_CAP_DB_MIN_X100 = -6000,
+    DSP_MASTER_CAP_DB_MAX_X100 = 600,
+    DSP_MASTER_CAP_DB_DEFAULT_X100 = -1500,
+
     DSP_PC_TRIM_DB_MIN_X100 = -2400,
     DSP_PC_TRIM_DB_MAX_X100 = 2400,
     DSP_PC_TRIM_DB_DEFAULT_X100 = 0,
+
+    DSP_MIC_SEND_DB_MIN_X100 = -6000,
+    DSP_MIC_SEND_DB_MAX_X100 = 2400,
+    DSP_MIC_SEND_DB_DEFAULT_X100 = 0,
+
+    DSP_PREAMP_DB_MIN_X100 = -3600,
+    DSP_PREAMP_DB_MAX_X100 = 1200,
+    DSP_PREAMP_DB_DEFAULT_X100 = 0,
+
+    DSP_EQ_GAIN_DB_MIN_X100 = -3000,
+    DSP_EQ_GAIN_DB_MAX_X100 = 2400,
+
     DSP_WIN_VOL_Q8_MIN = -15360,
     DSP_WIN_VOL_Q8_MAX = 0,
-    DSP_MUTE_MASTER = 1,
-    DSP_MUTE_GAME = 2,
-    DSP_MUTE_PC = 4,
-    DSP_MUTE_ALL_MASK = 7,
-    DSP_RX_PIN_MODE_AUTO = 0,
-    DSP_RX_PIN_MODE_GP1 = 1,
-    DSP_RX_PIN_MODE_GP13 = 13,
-    DSP_RX_PIN_MODE_DEFAULT = DSP_RX_PIN_MODE_GP1
+
+    DSP_MUTE_MASTER   = 1,
+    DSP_MUTE_GAME     = 2,
+    DSP_MUTE_PC       = 4,
+    DSP_MUTE_MIC_SEND = 8,
+    DSP_MUTE_ALL_MASK = 15,
+
+    DSP_EQ_FILT_PK  = 0,
+    DSP_EQ_FILT_LSC = 1,
+    DSP_EQ_FILT_HSC = 2,
+
+    DSP_EQ_TARGET_ALL       = 0,
+    DSP_EQ_TARGET_GAME_ONLY = 1,
+
+    DSP_S2MIC_HEADER  = 16,
+    DSP_S2MIC_MAX_PCM = 100
 };
 
 #define DSP_EQ_PREAMP_MIN_LINEAR 0.01f
 #define DSP_EQ_PREAMP_MAX_LINEAR 4.0f
-
-static inline bool dsp_rx_pin_mode_valid(uint8_t mode) {
-    return mode == DSP_RX_PIN_MODE_AUTO ||
-           mode == DSP_RX_PIN_MODE_GP1 ||
-           mode == DSP_RX_PIN_MODE_GP13;
-}
+#define DSP_EQ_FC_MIN_HZ 10.0f
+#define DSP_EQ_FC_MAX_HZ 23500.0f
+#define DSP_EQ_Q_MIN 0.10f
+#define DSP_EQ_Q_MAX 20.0f
 
 typedef struct {
     float b0, b1, b2, a1, a2;
 } dsp_biquad_coeff_t;
+
+typedef struct {
+    uint8_t type;    // DSP_EQ_FILT_PK / LSC / HSC
+    uint8_t enabled; // 0 or 1
+    uint16_t reserved;
+    float fc_hz;
+    float gain_db;
+    float q;
+} dsp_eq_band_def_t;
+
+_Static_assert(sizeof(dsp_eq_band_def_t) == 16, "dsp_eq_band_def_t must be 16 bytes");
 
 typedef struct {
     float z1_l, z2_l, z1_r, z2_r;
@@ -59,9 +108,11 @@ typedef struct {
     bool enabled;
     bool reset_pending;
     uint16_t band_reset_mask;
+    int16_t preamp_db_x100;
     float preamp_linear;
     float cur_preamp;
     float cur_mix;
+    dsp_eq_band_def_t defs[DSP_EQ_BANDS];
     dsp_biquad_coeff_t coeffs[DSP_EQ_BANDS];
     dsp_biquad_state_t states[DSP_EQ_BANDS];
 } dsp_eq_t;
@@ -69,13 +120,37 @@ typedef struct {
 typedef struct {
     int32_t game_db_x100;
     int32_t master_db_x100;
+    int32_t master_cap_db_x100;
     int32_t pc_trim_db_x100;
-    int32_t win_vol_db_x100[3]; // [0]=master, [1]=L, [2]=R in centi-dB
-    uint8_t win_mute_mask;      // bit0=master, bit1=L, bit2=R
-    uint8_t user_mute_mask;     // temporary (not persisted to Flash): bit0=master, bit1=Switch2, bit2=PC
+    int32_t mic_send_db_x100;
+    int32_t win_vol_db_x100[3];      // [0]=master, [1]=L, [2]=R in centi-dB
+    int32_t chat_win_vol_db_x100[3]; // [0]=master, [1]=L, [2]=R in centi-dB
+    uint8_t win_mute_mask;           // bit0=master, bit1=L, bit2=R
+    uint8_t chat_win_mute_mask;      // bit0=master, bit1=L, bit2=R
+    uint8_t user_mute_mask;          // temporary (not saved): bit0=master, bit1=game, bit2=pc, bit3=mic_send
     bool eq_enabled;
-    uint8_t rx_pin_mode;        // 0=auto, 1=GP1, 13=GP13
+    uint8_t eq_target;               // 0=Switch2+PC, 1=Switch2 Only
+    bool cap_enabled;                // 1=clamp master_db_x100 <= master_cap_db_x100
 } dsp_params_t;
+
+typedef struct {
+    uint16_t sw_l, sw_r;
+    uint16_t pc_l, pc_r;
+    uint16_t chat_in;
+    uint16_t out_l, out_r;
+} dsp_meters_t;
+
+typedef struct {
+    int16_t ring[DSP_RING_CAPACITY];
+    uint32_t write, read;
+    uint32_t received, consumed, underflows, overflows, high;
+    bool usb_active;
+    bool uart_stream_active;
+    bool primed;
+    uint16_t prime_ticks;
+    float gain_l, gain_r;
+    uint16_t peak_hold;
+} dsp_chat_tx_t;
 
 typedef struct {
     // Switch UART audio path -> I2S
@@ -106,9 +181,12 @@ typedef struct {
     float cur_pc_gain_l;
     float cur_pc_gain_r;
     float cur_master_gain;
+    float cur_pc_eq_split; // 1.0f = PC goes through EQ, 0.0f = PC bypasses EQ
 
-    // EQ and tone test state
+    // EQ, meters, and tone test state
     dsp_eq_t eq;
+    dsp_chat_tx_t chat;
+    dsp_meters_t meters;
     bool test_tone_enabled;
     uint32_t tone_phase_l;
     uint32_t tone_phase_r;
@@ -116,7 +194,7 @@ typedef struct {
     uint32_t i2s_blocks;
 } dsp_mixer_t;
 
-// Critical-section hooks implemented by firmware (no-op in offline unit tests).
+// Critical-section hooks implemented by firmware (hardware spinlock + IRQ mask across Core 0 & Core 1).
 void dsp_lock_irq(uint32_t *state_out);
 void dsp_unlock_irq(uint32_t state);
 
@@ -124,12 +202,15 @@ uint32_t dsp_crc32(const uint8_t *data, size_t len);
 float dsp_db_x100_to_linear(int32_t db_x100);
 bool dsp_float_sane(float x);
 bool dsp_biquad_stable(const dsp_biquad_coeff_t *c);
+bool dsp_eq_band_def_sanitize(dsp_eq_band_def_t *d);
+void dsp_eq_default_defs(dsp_eq_band_def_t defs[DSP_EQ_BANDS]);
+bool dsp_compute_rbj_biquad(const dsp_eq_band_def_t *def, dsp_biquad_coeff_t *out_coeff);
 
 void dsp_eq_init_flat(dsp_eq_t *eq, bool enabled);
 void dsp_eq_reset_states(dsp_eq_t *eq);
-void dsp_eq_set_preamp(dsp_eq_t *eq, float preamp_linear);
-void dsp_eq_set_band(dsp_eq_t *eq, unsigned band, const dsp_biquad_coeff_t *coeff);
-void dsp_eq_commit_profile(dsp_eq_t *eq, float preamp_linear, const dsp_biquad_coeff_t coeffs[DSP_EQ_BANDS]);
+void dsp_eq_set_preamp_db_x100(dsp_eq_t *eq, int32_t preamp_db_x100);
+bool dsp_eq_set_band_def(dsp_eq_t *eq, unsigned band, const dsp_eq_band_def_t *def);
+void dsp_eq_commit_defs(dsp_eq_t *eq, int32_t preamp_db_x100, const dsp_eq_band_def_t defs[DSP_EQ_BANDS]);
 void dsp_eq_process_stereo(dsp_eq_t *eq, float *l_io, float *r_io);
 
 void dsp_mixer_init(dsp_mixer_t *m);
@@ -137,11 +218,15 @@ void dsp_mixer_recompute_gains(dsp_mixer_t *m);
 void dsp_mixer_set_params(dsp_mixer_t *m, const dsp_params_t *p);
 void dsp_mixer_set_win_mute(dsp_mixer_t *m, uint8_t ch, bool muted);
 void dsp_mixer_set_win_vol_q8(dsp_mixer_t *m, uint8_t ch, int16_t vol_q8);
+void dsp_mixer_set_chat_win_mute(dsp_mixer_t *m, uint8_t ch, bool muted);
+void dsp_mixer_set_chat_win_vol_q8(dsp_mixer_t *m, uint8_t ch, int16_t vol_q8);
 void dsp_mixer_set_eq_enabled(dsp_mixer_t *m, bool enabled);
 void dsp_mixer_set_test_tone(dsp_mixer_t *m, bool enabled);
+void dsp_mixer_read_and_clear_meters(dsp_mixer_t *m, dsp_meters_t *out_meters);
 
 uint32_t dsp_sw_level(const dsp_mixer_t *m);
 uint32_t dsp_pc_level(const dsp_mixer_t *m);
+uint32_t dsp_chat_level(const dsp_mixer_t *m);
 
 void dsp_sw_flush(dsp_mixer_t *m);
 void dsp_sw_mark_ended(dsp_mixer_t *m);
@@ -152,6 +237,11 @@ void dsp_pc_flush(dsp_mixer_t *m);
 void dsp_pc_set_active(dsp_mixer_t *m, bool on);
 void dsp_pc_push_s16le(dsp_mixer_t *m, const uint8_t *pcm, unsigned frames);
 
-// Renders exactly `frames` (<= DSP_I2S_BLOCK_FRAMES) stereo 32-bit signed I2S words
-// laid out as out_i2s[2*i] = Left, out_i2s[2*i + 1] = Right.
-void dsp_render_i2s_block(dsp_mixer_t *m, int32_t *out_i2s, unsigned frames);
+void dsp_chat_flush(dsp_mixer_t *m);
+void dsp_chat_set_usb_active(dsp_mixer_t *m, bool on);
+void dsp_chat_set_uart_stream_active(dsp_mixer_t *m, bool on);
+void dsp_chat_push_s16le(dsp_mixer_t *m, const uint8_t *pcm, unsigned frames);
+unsigned dsp_chat_pop_mono_packet(dsp_mixer_t *m, uint8_t out_pcm[DSP_S2MIC_MAX_PCM]);
+unsigned dsp_s2mic_encode(uint8_t out[128], uint8_t type, uint16_t flags, uint16_t seq, const uint8_t *pcm, uint16_t size);
+
+void DSP_TIME_CRITICAL(dsp_render_i2s_block)(dsp_mixer_t *m, int32_t *out_i2s, unsigned frames);
