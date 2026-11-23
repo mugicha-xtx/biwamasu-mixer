@@ -157,8 +157,20 @@ static void disarm_uart_tx_pin(void) {
     dsp_chat_set_uart_stream_active(&mixer, false);
 }
 
+static void configure_uart_tx_dma(void) {
+    if (uart_tx_dma_ch < 0) return;
+    safe_abort_dma_channel(uart_tx_dma_ch);
+    dma_channel_config ctx_cfg = dma_channel_get_default_config((uint)uart_tx_dma_ch);
+    channel_config_set_transfer_data_size(&ctx_cfg, DMA_SIZE_8);
+    channel_config_set_read_increment(&ctx_cfg, true);
+    channel_config_set_write_increment(&ctx_cfg, false);
+    channel_config_set_dreq(&ctx_cfg, uart_get_dreq(uart0, true));
+    dma_channel_configure((uint)uart_tx_dma_ch, &ctx_cfg, &uart_get_hw(uart0)->dr, NULL, 0, false);
+}
+
 static void arm_uart_tx_pin_if_locked(uint32_t now) {
     if (tx_uart_pin_armed || !parser.locked) return;
+    configure_uart_tx_dma();
     gpio_set_function(PIN_UART_TX, GPIO_FUNC_UART);
     gpio_set_drive_strength(PIN_UART_TX, GPIO_DRIVE_STRENGTH_2MA);
     gpio_set_slew_rate(PIN_UART_TX, GPIO_SLEW_RATE_SLOW);
@@ -1074,13 +1086,6 @@ int main(void) {
     uart_set_fifo_enabled(uart0, true);
     uart_dma_ch = dma_claim_unused_channel(true);
     uart_tx_dma_ch = dma_claim_unused_channel(true);
-
-    dma_channel_config ctx_cfg = dma_channel_get_default_config((uint)uart_tx_dma_ch);
-    channel_config_set_transfer_data_size(&ctx_cfg, DMA_SIZE_8);
-    channel_config_set_read_increment(&ctx_cfg, true);
-    channel_config_set_write_increment(&ctx_cfg, false);
-    channel_config_set_dreq(&ctx_cfg, uart_get_dreq(uart0, true));
-    dma_channel_configure((uint)uart_tx_dma_ch, &ctx_cfg, &uart_get_hw(uart0)->dr, NULL, 0, false);
 
     uart_rx_setup();
     dsp_sw_set_active(&mixer, true);
