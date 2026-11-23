@@ -184,6 +184,8 @@ function makeMockEl(id) {{
     appendChild: () => {{}},
     append: () => {{}},
     click: () => {{}},
+    focus: () => {{}},
+    select: () => {{}},
     setPointerCapture: () => {{}},
     getContext: () => ({{
       setTransform: () => {{}}, clearRect: () => {{}}, fillRect: () => {{}}, strokeRect: () => {{}},
@@ -287,9 +289,9 @@ assert.strictEqual(T.isRxMixerHid({{ collections: [{{ usagePage: 0xff42, usage: 
 assert.strictEqual(T.isTxBridgeHid({{ collections: [{{ usagePage: 0xff42, usage: 0x01 }}] }}), true);
 assert.strictEqual(T.POLL_SLOW_MS, 750);
 assert.strictEqual(T.POLL_FAST_MS, 60);
-assert.strictEqual(T.displaySlotName('Profile 1', 0), 'お気に入り 1');
+assert.strictEqual(T.displaySlotName('Profile 1', 0), 'プロファイル 1');
 T.applyLang('en');
-assert.strictEqual(T.displaySlotName('Profile 1', 0), 'Favorite 1');
+assert.strictEqual(T.displaySlotName('Profile 1', 0), 'Profile 1');
 assert.strictEqual(elements.get('aiTransBadge').style.display, 'inline-block');
 T.applyLang('ja');
 assert.strictEqual(elements.get('aiTransBadge').style.display, 'none');
