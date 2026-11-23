@@ -60,6 +60,7 @@ assert [tuple(d[2:5]) for d in interfaces] == [
     (2, 1, 1),
     (3, 0, 1),
 ], f'Unexpected interface layout: {[tuple(d[2:5]) for d in interfaces]}'
+assert symbols['hid_report'][:5] == bytes((0x06, 0x42, 0xff, 0x09, 0x01)), 'Unexpected TX HID usage page/usage'
 
 eps = [d for d in descs if d[1] == 5]
 assert len(eps) == 3

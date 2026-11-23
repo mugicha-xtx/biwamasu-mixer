@@ -1112,8 +1112,11 @@ fieldset.grp-box > legend {
   'use strict';
 
   const LATEST_FW_BCD = 0x0100; // v1.0.0
-  const POLL_SLOW_MS = 750;     // Main window calm link-status check (~1.3 Hz)
-  const POLL_FAST_MS = 60;      // Live meter update rate while Diagnostics modal is open
+  const HID_USAGE_PAGE = 0xff42; // Dedicated Biwamasu vendor HID usage page ('B')
+  const RX_HID_USAGE = 0x02;     // PC-side Biwamasu Mixer (Pico②)
+  const TX_HID_USAGE = 0x01;     // Switch2-side Biwamasu Mixer TX (Pico①)
+  const POLL_SLOW_MS = 750;      // Main window calm link-status check (~1.3 Hz)
+  const POLL_FAST_MS = 60;       // Live meter update rate while Diagnostics modal is open
   const DEFAULT_FC = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 12000, 16000];
   const FILT_NAMES = ['PK', 'LSC', 'HSC'];
 
@@ -1121,7 +1124,7 @@ fieldset.grp-box > legend {
     ja: [
       {
         title: '1. 基本の使い方',
-        body: `1. 右上の「接続する(C)」を押して、出てきた一覧から無印の「Biwamasu Mixer」を選んで接続します。（※「Biwamasu Mixer TX」と書いてある方はSwitch2側なので選ばないでください）\n\n2. 最初はイヤホンを耳に着けず机に置いたまま、マスター音量を少しずつ動かしてちょうどいい音量を探してみてください。（初期設定は -45.0 dB です。スライダーをダブルクリックすると初期値に戻ります）\n\n3. 好みの設定ができたら、右下の「本体に保存(S)」（または Ctrl+S）を押しておきましょう。マイコン内のメモリに記憶されるので、保存したあとはこのページを閉じてしまって大丈夫です。（保存した瞬間も音は途切れず、PCを再起動したりUSBを抜き差ししたりしても設定は自動で戻ります）`
+        body: `1. 右上の「接続する(C)」を押して、出てきた「Biwamasu Mixer」を選んで接続します。\n\n2. 最初はイヤホンを耳に着けず机に置いたまま、マスター音量を少しずつ動かしてちょうどいい音量を探してみてください。（初期設定は -45.0 dB です。スライダーをダブルクリックすると初期値に戻ります）\n\n3. 好みの設定ができたら、右下の「本体に保存(S)」（または Ctrl+S）を押しておきましょう。マイコン内のメモリに記憶されるので、保存したあとはこのページを閉じてしまって大丈夫です。（保存した瞬間も音は途切れず、PCを再起動したりUSBを抜き差ししたりしても設定は自動で戻ります）`
       },
       {
         title: '2. Windows・OBS・ゲームチャット',
@@ -2401,12 +2404,26 @@ fieldset.grp-box > legend {
     updateStatusUi();
   }
 
+  function isRxMixerHid(d) {
+    if (d && Array.isArray(d.collections) && d.collections.some(c => c.usagePage === HID_USAGE_PAGE && c.usage === RX_HID_USAGE)) {
+      return true;
+    }
+    return (d && d.productName || '') === 'Biwamasu Mixer';
+  }
+
+  function isTxBridgeHid(d) {
+    if (d && Array.isArray(d.collections) && d.collections.some(c => c.usagePage === HID_USAGE_PAGE && c.usage === TX_HID_USAGE)) {
+      return true;
+    }
+    return (d && d.productName || '') === 'Biwamasu Mixer TX';
+  }
+
   async function connectMixer(existingDev) {
     if (!('hid' in navigator)) return;
     let dev = existingDev;
     if (!dev) {
       const picked = await navigator.hid.requestDevice({
-        filters: [{ usagePage: 0xff00, usage: 0x01 }]
+        filters: [{ usagePage: HID_USAGE_PAGE, usage: RX_HID_USAGE }]
       });
       if (!picked || !picked.length) return;
       dev = picked[0];
@@ -2461,7 +2478,7 @@ fieldset.grp-box > legend {
     });
     navigator.hid.getDevices().then(async (devs) => {
       for (const d of devs) {
-        if ((d.productName || '') === 'Biwamasu Mixer') {
+        if (isRxMixerHid(d)) {
           try { await connectMixer(d); break; } catch (_) {}
         }
       }
@@ -3189,7 +3206,7 @@ fieldset.grp-box > legend {
       setTimeout(async () => {
         const devs = await navigator.hid.getDevices();
         for (const d of devs) {
-          if ((d.productName || '') === 'Biwamasu Mixer') {
+          if (isRxMixerHid(d)) {
             try { await connectMixer(d); break; } catch (_) {}
           }
         }
@@ -3217,7 +3234,15 @@ fieldset.grp-box > legend {
         await new Promise(r => setTimeout(r, 1500));
       } else if (roleLabel === 'TX' && ('hid' in navigator)) {
         const hidDevs = await navigator.hid.getDevices();
-        const txHid = hidDevs.find(d => (d.productName || '') === 'Biwamasu Mixer TX');
+        let txHid = hidDevs.find(isTxBridgeHid);
+        if (!txHid) {
+          try {
+            const picked = await navigator.hid.requestDevice({
+              filters: [{ usagePage: HID_USAGE_PAGE, usage: TX_HID_USAGE }]
+            });
+            if (picked && picked.length) txHid = picked[0];
+          } catch (_) {}
+        }
         if (txHid) {
           logFw(ja ? 'Switch2側 (Pico①) を書き込みモードに切り替えています...' : 'Switching Switch 2 side (Pico 1) to flash mode...', false);
           if (!txHid.opened) await txHid.open();
@@ -3314,7 +3339,9 @@ fieldset.grp-box > legend {
   async function enterTxBootselManual() {
     openModal('modalFlash');
     try {
-      const picked = await navigator.hid.requestDevice({ filters: [{ usagePage: 0xff00, usage: 0x01 }] });
+      const picked = await navigator.hid.requestDevice({
+        filters: [{ usagePage: HID_USAGE_PAGE, usage: TX_HID_USAGE }]
+      });
       if (!picked || !picked.length) return;
       const d = picked[0];
       if (!d.opened) await d.open();

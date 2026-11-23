@@ -24,8 +24,8 @@ const tusb_desc_device_t pack_device_descriptor = {
 };
 
 static const uint8_t hid_report_desc[] = {
-    0x06, 0x00, 0xff, // Usage Page (Vendor Defined 0xFF00)
-    0x09, 0x01,       // Usage (0x01)
+    0x06, 0x42, 0xff, // Usage Page (Vendor Defined 0xFF42 'B')
+    0x09, 0x02,       // Usage (0x02: Biwamasu Mixer PC-side RX)
     0xa1, 0x01,       // Collection (Application)
     0x15, 0x00,       //   Logical Minimum (0)
     0x26, 0xff, 0x00, //   Logical Maximum (255)
@@ -141,8 +141,9 @@ const uint8_t pack_configuration_descriptor[] = {
 
     // =========================================================================
     // Interface 5: Vendor HID Control & Real-Time Telemetry (5ms poll)
+    // iInterface = 0 so Windows/WebHID uses Device iProduct ("Biwamasu Mixer")
     // =========================================================================
-    TUD_HID_DESCRIPTOR(ITF_NUM_HID, 6, HID_ITF_PROTOCOL_NONE, sizeof(hid_report_desc), 0x82, 64, 5)
+    TUD_HID_DESCRIPTOR(ITF_NUM_HID, 0, HID_ITF_PROTOCOL_NONE, sizeof(hid_report_desc), 0x82, 64, 5)
 };
 
 _Static_assert(sizeof(pack_configuration_descriptor) == CONFIG_TOTAL_LEN, "configuration length must match CONFIG_TOTAL_LEN");
@@ -171,7 +172,7 @@ const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {
         serial,
         "Biwamasu Mix Out",
         "Biwamasu Capture",
-        "Biwamasu Mixer HID",
+        "Biwamasu Mixer",
         "Biwamasu Mic to Switch2"
     };
     if (!index) {

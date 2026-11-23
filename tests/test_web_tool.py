@@ -131,7 +131,8 @@ def run_node_js_tests(js_code: str, html_ids: set) -> dict:
 
     export_snippet = """
   globalThis.__TEST_EXPORTS__ = {
-    state, I18N, POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang,
+    state, I18N, HID_USAGE_PAGE, RX_HID_USAGE, TX_HID_USAGE, isRxMixerHid, isTxBridgeHid,
+    POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang,
     formatBcd, computeBiquad, magDbForCoeffs,
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
     parseEqText, parseUf2ToSectors, makePicobootCmd
@@ -277,7 +278,13 @@ assert.strictEqual(pDv.getInt16(8, true), 600);
 assert.strictEqual(pDv.getInt16(10, true), -420);
 assert.strictEqual(pDv.getUint8(12), 0x0a);
 
-// Adaptive polling constants + Favorite name localization + AI translation badge
+// Adaptive polling constants + Favorite name localization + AI translation badge + HID usage filter
+assert.strictEqual(T.HID_USAGE_PAGE, 0xff42);
+assert.strictEqual(T.RX_HID_USAGE, 0x02);
+assert.strictEqual(T.TX_HID_USAGE, 0x01);
+assert.strictEqual(T.isRxMixerHid({{ collections: [{{ usagePage: 0xff42, usage: 0x02 }}] }}), true);
+assert.strictEqual(T.isRxMixerHid({{ collections: [{{ usagePage: 0xff42, usage: 0x01 }}] }}), false);
+assert.strictEqual(T.isTxBridgeHid({{ collections: [{{ usagePage: 0xff42, usage: 0x01 }}] }}), true);
 assert.strictEqual(T.POLL_SLOW_MS, 750);
 assert.strictEqual(T.POLL_FAST_MS, 60);
 assert.strictEqual(T.displaySlotName('Profile 1', 0), 'お気に入り 1');

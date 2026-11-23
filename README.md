@@ -188,7 +188,7 @@ Switch2本体の音量をMAXにして使う仕組みなので、音量設定が�
 ### 3. 音量とイコライザー（EQ）の設定（ブラウザから設定・インストール不要）
 ![Biwamasu Mixer Web設定ページ画面](images/setting-tool.png)
 
-Google Chrome / Microsoft Edge / Vivaldi などのブラウザ（Chromium系）で **[Biwamasu Mixer Web設定ページ](https://mugicha-xtx.github.io/biwamasu-mixer/)** を開き、右上の **`[接続する(C)]`** ボタンを押して一覧から無印の **`Biwamasu Mixer`** を選ぶと繋がります。
+Google Chrome / Microsoft Edge / Vivaldi などのブラウザ（Chromium系）で **[Biwamasu Mixer Web設定ページ](https://mugicha-xtx.github.io/biwamasu-mixer/)** を開き、右上の **`[接続する(C)]`** ボタンを押して出てきた **`Biwamasu Mixer`** を選ぶと繋がります。
 （※ソフトのインストールや `.exe` の起動は不要です。セキュリティ面でも安心できるよう、外部のJavaScript・CSS・Webフォント等を一切読み込まない完全自己完結の単一HTMLで作ってあります）
 
 このページで、音量やイコライザー・お気に入りを調整します。

@@ -58,6 +58,8 @@ assert [tuple(x[2:5]) for x in interfaces] == [
     (4, 1, 1),
     (5, 0, 1),
 ], f'Unexpected RX interface layout: {[tuple(x[2:5]) for x in interfaces]}'
+assert interfaces[-1][8] == 0, f'HID iInterface must be 0 so WebHID uses Device iProduct, got {interfaces[-1][8]}'
+assert symbols['hid_report_desc'][:5] == bytes((0x06, 0x42, 0xff, 0x09, 0x02)), 'Unexpected RX HID usage page/usage'
 
 cs = [x for x in desc if x[1] == 0x24]
 clk_ids = [x[3] for x in cs if x[2] == 10]
@@ -104,6 +106,7 @@ assert blocks == [(k, len(blocks)) for k in range(len(blocks))]
 payload = b''.join(memory[k] for k in sorted(memory))
 assert dev in payload, 'Device descriptor (with expected VID:PID) missing from rx-mixer UF2'
 assert cfg in payload, 'Configuration descriptor missing from rx-mixer UF2'
+assert b'Biwamasu Mixer HID' not in payload, 'Legacy Biwamasu Mixer HID string must not appear in rx-mixer UF2'
 
 for s in re.findall(rb'[ -~]{4,}', payload):
     low = s.decode('ascii', 'ignore').lower()
