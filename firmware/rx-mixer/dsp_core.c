@@ -444,11 +444,15 @@ void dsp_mixer_recompute_gains(dsp_mixer_t *m) {
 }
 
 void dsp_mixer_set_params(dsp_mixer_t *m, const dsp_params_t *p) {
+    dsp_params_t clean = *p;
+    if (clean.cap_enabled && clean.master_db_x100 > clean.master_cap_db_x100) {
+        clean.master_db_x100 = clean.master_cap_db_x100;
+    }
     uint32_t irq = 0;
     dsp_lock_irq(&irq);
-    bool turning_on = (!m->params.eq_enabled && p->eq_enabled);
-    m->params = *p;
-    m->eq.enabled = p->eq_enabled;
+    bool turning_on = (!m->params.eq_enabled && clean.eq_enabled);
+    m->params = clean;
+    m->eq.enabled = clean.eq_enabled;
     if (turning_on && m->eq.cur_mix <= 1.0e-4f) m->eq.reset_pending = true;
     recompute_gains_unlocked(m);
     dsp_unlock_irq(irq);

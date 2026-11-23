@@ -247,6 +247,7 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
     p.master_cap_db_x100 = -2000; // -20 dB cap (0.10x)
     p.cap_enabled = true;
     dsp_mixer_set_params(m, &p);
+    CHECK(m->params.master_db_x100 == -2000);
     CHECK(m->target_master_gain > 0.099f && m->target_master_gain < 0.101f);
 
     // 8. GameChat Mic Send (Biwamasu Mic to Switch2): idle suppression + active mono packetizer
