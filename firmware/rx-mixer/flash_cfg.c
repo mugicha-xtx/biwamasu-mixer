@@ -8,7 +8,7 @@
 #include "hardware/regs/addressmap.h"
 
 #define JOURNAL_MAGIC   0x32503253u // "S2P2"
-#define JOURNAL_VERSION 2u
+#define JOURNAL_VERSION 3u
 
 // Pico SDK's RP2350-E10 UF2 block writes 0x10FFFF00, wrapping modulo 4 MB onto 0x3FF000.
 // Use sectors -3 (0x3FD000) and -2 (0x3FE000) for power-loss-safe A/B journaling so UF2
@@ -60,23 +60,20 @@ void flash_cfg_default_profile(pack_profile_t *p, unsigned slot_idx) {
     memset(p, 0, sizeof(*p));
     sanitize_name(p->name, NULL, slot_idx);
     p->master_db_x100 = DSP_MASTER_DB_DEFAULT_X100;
-    p->master_cap_db_x100 = DSP_MASTER_CAP_DB_DEFAULT_X100;
     p->game_db_x100 = DSP_GAME_DB_DEFAULT_X100;
     p->pc_trim_db_x100 = DSP_PC_TRIM_DB_DEFAULT_X100;
     p->mic_send_db_x100 = DSP_MIC_SEND_DB_DEFAULT_X100;
     p->preamp_db_x100 = DSP_PREAMP_DB_DEFAULT_X100;
     p->eq_enabled = 0u;
     p->eq_target = DSP_EQ_TARGET_ALL;
-    p->cap_enabled = 0u;
     dsp_eq_default_defs(p->bands);
     p->crc32 = dsp_crc32((const uint8_t *)p, sizeof(*p) - sizeof(uint32_t));
 }
 
 static bool profile_valid_and_clean(pack_profile_t *p, unsigned slot_idx) {
     if (p->crc32 != dsp_crc32((const uint8_t *)p, sizeof(*p) - sizeof(uint32_t))) return false;
-    if (p->eq_enabled > 1u || p->eq_target > DSP_EQ_TARGET_GAME_ONLY || p->cap_enabled > 1u) return false;
+    if (p->eq_enabled > 1u || p->eq_target > DSP_EQ_TARGET_GAME_ONLY) return false;
     if (p->master_db_x100 < DSP_MASTER_DB_MIN_X100 || p->master_db_x100 > DSP_MASTER_DB_MAX_X100) return false;
-    if (p->master_cap_db_x100 < DSP_MASTER_CAP_DB_MIN_X100 || p->master_cap_db_x100 > DSP_MASTER_CAP_DB_MAX_X100) return false;
     if (p->game_db_x100 < DSP_GAME_DB_MIN_X100 || p->game_db_x100 > DSP_GAME_DB_MAX_X100) return false;
     if (p->pc_trim_db_x100 < DSP_PC_TRIM_DB_MIN_X100 || p->pc_trim_db_x100 > DSP_PC_TRIM_DB_MAX_X100) return false;
     if (p->mic_send_db_x100 < DSP_MIC_SEND_DB_MIN_X100 || p->mic_send_db_x100 > DSP_MIC_SEND_DB_MAX_X100) return false;
@@ -131,13 +128,11 @@ void flash_cfg_apply_slot_to_mixer(pack_profile_store_t *store, uint8_t slot, ds
     dsp_lock_irq(&irq);
     dsp_params_t np = mixer->params;
     np.master_db_x100 = prof->master_db_x100;
-    np.master_cap_db_x100 = prof->master_cap_db_x100;
     np.game_db_x100 = prof->game_db_x100;
     np.pc_trim_db_x100 = prof->pc_trim_db_x100;
     np.mic_send_db_x100 = prof->mic_send_db_x100;
     np.eq_enabled = (prof->eq_enabled != 0u);
     np.eq_target = prof->eq_target;
-    np.cap_enabled = (prof->cap_enabled != 0u);
     np.user_mute_mask = 0u;
     mixer->params = np;
     mixer->eq.enabled = np.eq_enabled;
@@ -206,14 +201,12 @@ void flash_cfg_capture_from_mixer(const pack_profile_store_t *store, const dsp_m
     uint32_t irq = 0;
     dsp_lock_irq(&irq);
     p.master_db_x100 = (int16_t)mixer->params.master_db_x100;
-    p.master_cap_db_x100 = (int16_t)mixer->params.master_cap_db_x100;
     p.game_db_x100 = (int16_t)mixer->params.game_db_x100;
     p.pc_trim_db_x100 = (int16_t)mixer->params.pc_trim_db_x100;
     p.mic_send_db_x100 = (int16_t)mixer->params.mic_send_db_x100;
     p.preamp_db_x100 = mixer->eq.preamp_db_x100;
     p.eq_enabled = mixer->params.eq_enabled ? 1u : 0u;
     p.eq_target = mixer->params.eq_target;
-    p.cap_enabled = mixer->params.cap_enabled ? 1u : 0u;
     memcpy(p.bands, mixer->eq.defs, sizeof(p.bands));
     dsp_unlock_irq(irq);
 

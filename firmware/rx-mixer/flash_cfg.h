@@ -8,17 +8,14 @@
 typedef struct {
     char name[DSP_PROFILE_NAME_LEN];
     int16_t master_db_x100;
-    int16_t master_cap_db_x100;
     int16_t game_db_x100;
     int16_t pc_trim_db_x100;
     int16_t mic_send_db_x100;
     int16_t preamp_db_x100;
     uint8_t eq_enabled;
     uint8_t eq_target;
-    uint8_t cap_enabled;
-    uint8_t reserved_u8;
     dsp_eq_band_def_t bands[DSP_EQ_BANDS];
-    uint8_t reserved[28];
+    uint8_t reserved[32];
     uint32_t crc32;
 } pack_profile_t;
 

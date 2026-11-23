@@ -383,13 +383,8 @@ static void recompute_gains_unlocked(dsp_mixer_t *m) {
     bool pc_user_muted = (m->params.user_mute_mask & DSP_MUTE_PC) != 0u;
     bool mic_user_muted = (m->params.user_mute_mask & DSP_MUTE_MIC_SEND) != 0u;
 
-    int32_t eff_master = m->params.master_db_x100;
-    if (m->params.cap_enabled && eff_master > m->params.master_cap_db_x100) {
-        eff_master = m->params.master_cap_db_x100;
-    }
-
     m->target_game_gain = game_muted ? 0.0f : dsp_db_x100_to_linear(m->params.game_db_x100);
-    m->target_master_gain = master_muted ? 0.0f : dsp_db_x100_to_linear(eff_master);
+    m->target_master_gain = master_muted ? 0.0f : dsp_db_x100_to_linear(m->params.master_db_x100);
 
     for (unsigned ch = 0; ch < 2u; ch++) {
         bool win_muted = ((m->params.win_mute_mask & 1u) != 0u) ||
@@ -421,12 +416,10 @@ void dsp_mixer_init(dsp_mixer_t *m) {
     m->pc_step_q16 = 65536u;
     m->params.game_db_x100 = DSP_GAME_DB_DEFAULT_X100;
     m->params.master_db_x100 = DSP_MASTER_DB_DEFAULT_X100;
-    m->params.master_cap_db_x100 = DSP_MASTER_CAP_DB_DEFAULT_X100;
     m->params.pc_trim_db_x100 = DSP_PC_TRIM_DB_DEFAULT_X100;
     m->params.mic_send_db_x100 = DSP_MIC_SEND_DB_DEFAULT_X100;
     m->params.eq_enabled = false;
     m->params.eq_target = DSP_EQ_TARGET_ALL;
-    m->params.cap_enabled = false;
     dsp_eq_init_flat(&m->eq, false);
     recompute_gains_unlocked(m);
     m->cur_game_gain = m->target_game_gain;
@@ -444,15 +437,11 @@ void dsp_mixer_recompute_gains(dsp_mixer_t *m) {
 }
 
 void dsp_mixer_set_params(dsp_mixer_t *m, const dsp_params_t *p) {
-    dsp_params_t clean = *p;
-    if (clean.cap_enabled && clean.master_db_x100 > clean.master_cap_db_x100) {
-        clean.master_db_x100 = clean.master_cap_db_x100;
-    }
     uint32_t irq = 0;
     dsp_lock_irq(&irq);
-    bool turning_on = (!m->params.eq_enabled && clean.eq_enabled);
-    m->params = clean;
-    m->eq.enabled = clean.eq_enabled;
+    bool turning_on = (!m->params.eq_enabled && p->eq_enabled);
+    m->params = *p;
+    m->eq.enabled = p->eq_enabled;
     if (turning_on && m->eq.cur_mix <= 1.0e-4f) m->eq.reset_pending = true;
     recompute_gains_unlocked(m);
     dsp_unlock_irq(irq);

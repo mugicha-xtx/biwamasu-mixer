@@ -114,7 +114,6 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
     CHECK(!m->params.eq_enabled && !eq->enabled);
     CHECK(m->params.master_db_x100 == DSP_MASTER_DB_DEFAULT_X100);
     CHECK(m->params.eq_target == DSP_EQ_TARGET_ALL);
-    CHECK(!m->params.cap_enabled);
     CHECK(eq->preamp_linear == 1.0f);
 
     dsp_mixer_set_eq_enabled(m, true);
@@ -242,15 +241,7 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
     int32_t pc_bypass_eq = i2s[62];
     CHECK(pc_bypass_eq > 250000000 && pc_bypass_eq < 280000000);
 
-    // 7. Master Volume Safety Cap check
-    p.master_db_x100 = 0;
-    p.master_cap_db_x100 = -2000; // -20 dB cap (0.10x)
-    p.cap_enabled = true;
-    dsp_mixer_set_params(m, &p);
-    CHECK(m->params.master_db_x100 == -2000);
-    CHECK(m->target_master_gain > 0.099f && m->target_master_gain < 0.101f);
-
-    // 8. GameChat Mic Send (Biwamasu Mic to Switch2): idle suppression + active mono packetizer
+    // 7. GameChat Mic Send (Biwamasu Mic to Switch2): idle suppression + active mono packetizer
     dsp_chat_set_usb_active(m, true);
     dsp_chat_set_uart_stream_active(m, false); // Switch2 not in GameChat yet -> meter works, ring stays 0!
     for (unsigned i = 0; i < 48u; i++) {

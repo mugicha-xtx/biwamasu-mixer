@@ -818,7 +818,6 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, 
                      (mixer.params.eq_enabled ? 128u : 0u));
     put_u16le(b + 60, pack_device_descriptor.bcdDevice);
     b[62] = (uint8_t)((mixer.params.eq_target & 1u) |
-                      ((mixer.params.cap_enabled ? 1u : 0u) << 1) |
                       ((mixer.params.user_mute_mask & DSP_MUTE_ALL_MASK) << 2));
 
     if (hid_page == 0u) {
@@ -827,7 +826,6 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, 
         uint32_t irq = 0;
         dsp_lock_irq(&irq);
         int16_t master_db = (int16_t)mixer.params.master_db_x100;
-        int16_t cap_db    = (int16_t)mixer.params.master_cap_db_x100;
         int16_t game_db   = (int16_t)mixer.params.game_db_x100;
         int16_t pc_db     = (int16_t)mixer.params.pc_trim_db_x100;
         int16_t mic_db    = (int16_t)mixer.params.mic_send_db_x100;
@@ -844,7 +842,7 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, 
         uint16_t tx_st  = parser.locked ? (uint16_t)(source_state & 0xffffu) : 0u;
 
         put_u16le(b + 8,  (uint16_t)master_db);
-        put_u16le(b + 10, (uint16_t)cap_db);
+        put_u16le(b + 10, 0u);
         put_u16le(b + 12, (uint16_t)game_db);
         put_u16le(b + 14, (uint16_t)pc_db);
         put_u16le(b + 16, (uint16_t)mic_db);
@@ -878,14 +876,12 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, 
         const pack_profile_t *p = &profile_store.slots[slot];
         b[8] = (uint8_t)slot;
         b[9] = (uint8_t)((p->eq_enabled ? 1u : 0u) |
-                         ((p->eq_target & 1u) << 1) |
-                         ((p->cap_enabled ? 1u : 0u) << 2));
+                         ((p->eq_target & 1u) << 1));
         put_u16le(b + 10, (uint16_t)p->master_db_x100);
         put_u16le(b + 12, (uint16_t)p->game_db_x100);
         put_u16le(b + 14, (uint16_t)p->pc_trim_db_x100);
         put_u16le(b + 16, (uint16_t)p->mic_send_db_x100);
         put_u16le(b + 18, (uint16_t)p->preamp_db_x100);
-        put_u16le(b + 20, (uint16_t)p->master_cap_db_x100);
         memcpy(b + 24, p->name, DSP_PROFILE_NAME_LEN);
         put32(b + 56, p->crc32);
     } else if (hid_page >= 8u && hid_page <= 10u) {
@@ -956,20 +952,18 @@ void tud_hid_set_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, cons
                 profile_store.slots[slot].crc32 = dsp_crc32((const uint8_t *)&profile_store.slots[slot], sizeof(pack_profile_t) - 4u);
             }
         }
-    } else if (b[0] == 0x40u && len >= 15u) {
+    } else if (b[0] == 0x40u && len >= 13u) {
         uint8_t flg = b[1];
         dsp_params_t np = mixer.params;
-        np.eq_enabled          = (flg & 1u) != 0u;
-        np.eq_target           = ((flg & 2u) != 0u) ? DSP_EQ_TARGET_GAME_ONLY : DSP_EQ_TARGET_ALL;
-        np.cap_enabled         = (flg & 4u) != 0u;
-        np.master_db_x100      = clamp_i32(get_i16le(b + 2),  DSP_MASTER_DB_MIN_X100,     DSP_MASTER_DB_MAX_X100);
-        np.master_cap_db_x100  = clamp_i32(get_i16le(b + 4),  DSP_MASTER_CAP_DB_MIN_X100, DSP_MASTER_CAP_DB_MAX_X100);
-        np.game_db_x100        = clamp_i32(get_i16le(b + 6),  DSP_GAME_DB_MIN_X100,       DSP_GAME_DB_MAX_X100);
-        np.pc_trim_db_x100     = clamp_i32(get_i16le(b + 8),  DSP_PC_TRIM_DB_MIN_X100,    DSP_PC_TRIM_DB_MAX_X100);
-        np.mic_send_db_x100    = clamp_i32(get_i16le(b + 10), DSP_MIC_SEND_DB_MIN_X100,   DSP_MIC_SEND_DB_MAX_X100);
-        int32_t pre_db         = clamp_i32(get_i16le(b + 12), DSP_PREAMP_DB_MIN_X100,     DSP_PREAMP_DB_MAX_X100);
+        np.eq_enabled       = (flg & 1u) != 0u;
+        np.eq_target        = ((flg & 2u) != 0u) ? DSP_EQ_TARGET_GAME_ONLY : DSP_EQ_TARGET_ALL;
+        np.master_db_x100   = clamp_i32(get_i16le(b + 2),  DSP_MASTER_DB_MIN_X100,   DSP_MASTER_DB_MAX_X100);
+        np.game_db_x100     = clamp_i32(get_i16le(b + 4),  DSP_GAME_DB_MIN_X100,     DSP_GAME_DB_MAX_X100);
+        np.pc_trim_db_x100  = clamp_i32(get_i16le(b + 6),  DSP_PC_TRIM_DB_MIN_X100,  DSP_PC_TRIM_DB_MAX_X100);
+        np.mic_send_db_x100 = clamp_i32(get_i16le(b + 8),  DSP_MIC_SEND_DB_MIN_X100, DSP_MIC_SEND_DB_MAX_X100);
+        int32_t pre_db      = clamp_i32(get_i16le(b + 10), DSP_PREAMP_DB_MIN_X100,   DSP_PREAMP_DB_MAX_X100);
         if (flg & 0x80u) {
-            np.user_mute_mask = (uint8_t)(b[14] & DSP_MUTE_ALL_MASK);
+            np.user_mute_mask = (uint8_t)(b[12] & DSP_MUTE_ALL_MASK);
         }
         dsp_eq_set_preamp_db_x100(&mixer.eq, pre_db);
         dsp_mixer_set_params(&mixer, &np);
@@ -1146,13 +1140,11 @@ int main(void) {
                 dsp_eq_commit_defs(&mixer.eq, def_prof.preamp_db_x100, def_prof.bands);
                 dsp_params_t np = mixer.params;
                 np.master_db_x100 = def_prof.master_db_x100;
-                np.master_cap_db_x100 = def_prof.master_cap_db_x100;
                 np.game_db_x100 = def_prof.game_db_x100;
                 np.pc_trim_db_x100 = def_prof.pc_trim_db_x100;
                 np.mic_send_db_x100 = def_prof.mic_send_db_x100;
                 np.eq_enabled = false;
                 np.eq_target = DSP_EQ_TARGET_ALL;
-                np.cap_enabled = false;
                 np.user_mute_mask = 0u;
                 dsp_mixer_set_params(&mixer, &np);
             }

@@ -131,7 +131,8 @@ def run_node_js_tests(js_code: str, html_ids: set) -> dict:
 
     export_snippet = """
   globalThis.__TEST_EXPORTS__ = {
-    state, I18N, formatBcd, computeBiquad, magDbForCoeffs,
+    state, I18N, POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang,
+    formatBcd, computeBiquad, magDbForCoeffs,
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
     parseEqText, parseUf2ToSectors, makePicobootCmd
   };
@@ -255,28 +256,36 @@ assert.strictEqual(bDec.gain, -3.25);
 assert.strictEqual(bDec.fc, 12000.0);
 assert.strictEqual(bDec.q, 0.71);
 
-// UAP2 0x40 Params layout check against rx-mixer/main.c
+// UAP2 0x40 Params 13-byte layout check against rx-mixer/main.c
 T.state.eqEnabled = true;
 T.state.eqTarget = 1;
-T.state.capEnabled = true;
-T.state.masterDb = -10.0; // should clamp to masterCapDb (-18.5)
-T.state.masterCapDb = -18.5;
+T.state.masterDb = -18.5;
 T.state.gameDb = -3.0;
 T.state.pcDb = 2.5;
 T.state.micDb = 6.0;
 T.state.preampDb = -4.2;
 T.state.userMute = 0x0a;
 const pCmd = T.buildParamsCmd();
+assert.strictEqual(pCmd.byteLength, 13);
 const pDv = new DataView(pCmd.buffer);
 assert.strictEqual(pDv.getUint8(0), 0x40);
-assert.strictEqual(pDv.getUint8(1), 1 | 2 | 4 | 0x80);
+assert.strictEqual(pDv.getUint8(1), 1 | 2 | 0x80);
 assert.strictEqual(pDv.getInt16(2, true), -1850);
-assert.strictEqual(pDv.getInt16(4, true), -1850);
-assert.strictEqual(pDv.getInt16(6, true), -300);
-assert.strictEqual(pDv.getInt16(8, true), 250);
-assert.strictEqual(pDv.getInt16(10, true), 600);
-assert.strictEqual(pDv.getInt16(12, true), -420);
-assert.strictEqual(pDv.getUint8(14), 0x0a);
+assert.strictEqual(pDv.getInt16(4, true), -300);
+assert.strictEqual(pDv.getInt16(6, true), 250);
+assert.strictEqual(pDv.getInt16(8, true), 600);
+assert.strictEqual(pDv.getInt16(10, true), -420);
+assert.strictEqual(pDv.getUint8(12), 0x0a);
+
+// Adaptive polling constants + Favorite name localization + AI translation badge
+assert.strictEqual(T.POLL_SLOW_MS, 750);
+assert.strictEqual(T.POLL_FAST_MS, 60);
+assert.strictEqual(T.displaySlotName('Profile 1', 0), 'お気に入り 1');
+T.applyLang('en');
+assert.strictEqual(T.displaySlotName('Profile 1', 0), 'Favorite 1');
+assert.strictEqual(elements.get('aiTransBadge').style.display, 'inline-block');
+T.applyLang('ja');
+assert.strictEqual(elements.get('aiTransBadge').style.display, 'none');
 
 // Peace sample-peace.txt + .peace INI + AI markdown parsing
 const pSample = T.parseEqText({sample_peace_str}, false);

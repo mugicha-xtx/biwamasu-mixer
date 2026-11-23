@@ -4,8 +4,6 @@ param(
     [ValidateRange(1, 6)][Nullable[int]]$Slot = $null,
     [string]$ProfileName = '',
     [Nullable[double]]$MasterDb = $null,
-    [Nullable[double]]$MasterCapDb = $null,
-    [ValidateSet('', 'On', 'Off')][string]$Cap = '',
     [Nullable[double]]$GameDb = $null,
     [Nullable[double]]$PcTrimDb = $null,
     [Nullable[double]]$MicSendDb = $null,
@@ -540,7 +538,7 @@ if ($ProfileName -ne '') {
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, $ncmd, $false, $null)
 }
 
-$needParamWrite = ($null -ne $MasterDb) -or ($null -ne $MasterCapDb) -or ($Cap -ne '') -or
+$needParamWrite = ($null -ne $MasterDb) -or
                   ($null -ne $GameDb) -or ($null -ne $PcTrimDb) -or ($null -ne $MicSendDb) -or
                   ($null -ne $PreampDb) -or ($Eq -ne '') -or ($EqTarget -ne '') -or
                   ($MuteMaster -ne '') -or ($MuteGame -ne '') -or ($MutePc -ne '') -or ($MuteMicSend -ne '')
@@ -549,11 +547,9 @@ if ($needParamWrite) {
     $cur0 = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 0)
     $curEqOn   = (($cur0[8] -band 0x80) -ne 0)
     $curTarget = ($cur0[63] -band 1)
-    $curCapOn  = ((($cur0[63] -shr 1) -band 1) -ne 0)
     $curMute   = (($cur0[63] -shr 2) -band 0x0f)
 
     $curMaster = [BitConverter]::ToInt16($cur0, 9)
-    $curCap    = [BitConverter]::ToInt16($cur0, 11)
     $curGame   = [BitConverter]::ToInt16($cur0, 13)
     $curPc     = [BitConverter]::ToInt16($cur0, 15)
     $curMic    = [BitConverter]::ToInt16($cur0, 17)
@@ -561,7 +557,6 @@ if ($needParamWrite) {
 
     $nextEqOn = if ($Eq -eq 'On') { $true } elseif ($Eq -eq 'Off') { $false } else { $curEqOn }
     $nextTarget = if ($EqTarget -eq 'GameOnly') { 1 } elseif ($EqTarget -eq 'All') { 0 } else { $curTarget }
-    $nextCapOn = if ($Cap -eq 'On') { $true } elseif ($Cap -eq 'Off') { $false } else { $curCapOn }
 
     $nextMute = $curMute
     if ($MuteMaster -eq 'On') { $nextMute = $nextMute -bor 1 } elseif ($MuteMaster -eq 'Off') { $nextMute = $nextMute -band (-bnot 1) }
@@ -569,27 +564,24 @@ if ($needParamWrite) {
     if ($MutePc -eq 'On')     { $nextMute = $nextMute -bor 4 } elseif ($MutePc -eq 'Off')     { $nextMute = $nextMute -band (-bnot 4) }
     if ($MuteMicSend -eq 'On'){ $nextMute = $nextMute -bor 8 } elseif ($MuteMicSend -eq 'Off'){ $nextMute = $nextMute -band (-bnot 8) }
 
-    $masterX100 = if ($null -ne $MasterDb)    { Clamp-Int32 ($MasterDb * 100.0)    -8000 600  } else { [int]$curMaster }
-    $capX100    = if ($null -ne $MasterCapDb) { Clamp-Int32 ($MasterCapDb * 100.0) -6000 600  } else { [int]$curCap }
-    $gameX100   = if ($null -ne $GameDb)      { Clamp-Int32 ($GameDb * 100.0)      -6000 2400 } else { [int]$curGame }
-    $pcX100     = if ($null -ne $PcTrimDb)    { Clamp-Int32 ($PcTrimDb * 100.0)    -2400 2400 } else { [int]$curPc }
-    $micX100    = if ($null -ne $MicSendDb)   { Clamp-Int32 ($MicSendDb * 100.0)   -6000 2400 } else { [int]$curMic }
-    $preX100    = if ($null -ne $PreampDb)    { Clamp-Int32 ($PreampDb * 100.0)    -3600 1200 } else { [int]$curPre }
+    $masterX100 = if ($null -ne $MasterDb)  { Clamp-Int32 ($MasterDb * 100.0)  -8000 600  } else { [int]$curMaster }
+    $gameX100   = if ($null -ne $GameDb)    { Clamp-Int32 ($GameDb * 100.0)    -6000 2400 } else { [int]$curGame }
+    $pcX100     = if ($null -ne $PcTrimDb)  { Clamp-Int32 ($PcTrimDb * 100.0)  -2400 2400 } else { [int]$curPc }
+    $micX100    = if ($null -ne $MicSendDb) { Clamp-Int32 ($MicSendDb * 100.0) -6000 2400 } else { [int]$curMic }
+    $preX100    = if ($null -ne $PreampDb)  { Clamp-Int32 ($PreampDb * 100.0)  -3600 1200 } else { [int]$curPre }
 
     $flg = [byte]($(if ($nextEqOn) { 1 } else { 0 }) -bor
-                  $(if ($nextTarget -eq 1) { 2 } else { 0 }) -bor
-                  $(if ($nextCapOn) { 4 } else { 0 }) -bor 0x80)
+                  $(if ($nextTarget -eq 1) { 2 } else { 0 }) -bor 0x80)
 
-    $cmd = New-Object byte[] 15
+    $cmd = New-Object byte[] 13
     $cmd[0] = 0x40
     $cmd[1] = $flg
     [Array]::Copy([BitConverter]::GetBytes([int16]$masterX100), 0, $cmd, 2, 2)
-    [Array]::Copy([BitConverter]::GetBytes([int16]$capX100),    0, $cmd, 4, 2)
-    [Array]::Copy([BitConverter]::GetBytes([int16]$gameX100),   0, $cmd, 6, 2)
-    [Array]::Copy([BitConverter]::GetBytes([int16]$pcX100),     0, $cmd, 8, 2)
-    [Array]::Copy([BitConverter]::GetBytes([int16]$micX100),    0, $cmd, 10, 2)
-    [Array]::Copy([BitConverter]::GetBytes([int16]$preX100),    0, $cmd, 12, 2)
-    $cmd[14] = [byte]($nextMute -band 0x0f)
+    [Array]::Copy([BitConverter]::GetBytes([int16]$gameX100),   0, $cmd, 4, 2)
+    [Array]::Copy([BitConverter]::GetBytes([int16]$pcX100),     0, $cmd, 6, 2)
+    [Array]::Copy([BitConverter]::GetBytes([int16]$micX100),    0, $cmd, 8, 2)
+    [Array]::Copy([BitConverter]::GetBytes([int16]$preX100),    0, $cmd, 10, 2)
+    $cmd[12] = [byte]($nextMute -band 0x0f)
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, $cmd, $false, $null)
 }
 
@@ -646,8 +638,6 @@ $outObj = [ordered]@{
     }
     Volumes = [ordered]@{
         MasterDb          = [Math]::Round([BitConverter]::ToInt16($p0, 9)  / 100.0, 2)
-        MasterCapDb       = [Math]::Round([BitConverter]::ToInt16($p0, 11) / 100.0, 2)
-        MasterCapEnabled  = ((($extFlags -shr 1) -band 1) -ne 0)
         GameDb            = [Math]::Round([BitConverter]::ToInt16($p0, 13) / 100.0, 2)
         PcTrimDb          = [Math]::Round([BitConverter]::ToInt16($p0, 15) / 100.0, 2)
         MicSendDb         = [Math]::Round([BitConverter]::ToInt16($p0, 17) / 100.0, 2)
@@ -702,17 +692,15 @@ if ($ListProfiles) {
         $ps = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 2 + $s)
         $pf = $ps[10]
         $profs += [ordered]@{
-            Slot             = $s + 1
-            Name             = Decode-NullTermUtf8 $ps 25 32
-            EqEnabled        = (($pf -band 1) -ne 0)
-            EqTarget         = if (($pf -band 2) -ne 0) { 'GameOnly' } else { 'All' }
-            MasterCapEnabled = (($pf -band 4) -ne 0)
-            MasterDb         = [Math]::Round([BitConverter]::ToInt16($ps, 11) / 100.0, 2)
-            GameDb           = [Math]::Round([BitConverter]::ToInt16($ps, 13) / 100.0, 2)
-            PcTrimDb         = [Math]::Round([BitConverter]::ToInt16($ps, 15) / 100.0, 2)
-            MicSendDb        = [Math]::Round([BitConverter]::ToInt16($ps, 17) / 100.0, 2)
-            PreampDb         = [Math]::Round([BitConverter]::ToInt16($ps, 19) / 100.0, 2)
-            MasterCapDb      = [Math]::Round([BitConverter]::ToInt16($ps, 21) / 100.0, 2)
+            Slot      = $s + 1
+            Name      = Decode-NullTermUtf8 $ps 25 32
+            EqEnabled = (($pf -band 1) -ne 0)
+            EqTarget  = if (($pf -band 2) -ne 0) { 'GameOnly' } else { 'All' }
+            MasterDb  = [Math]::Round([BitConverter]::ToInt16($ps, 11) / 100.0, 2)
+            GameDb    = [Math]::Round([BitConverter]::ToInt16($ps, 13) / 100.0, 2)
+            PcTrimDb  = [Math]::Round([BitConverter]::ToInt16($ps, 15) / 100.0, 2)
+            MicSendDb = [Math]::Round([BitConverter]::ToInt16($ps, 17) / 100.0, 2)
+            PreampDb  = [Math]::Round([BitConverter]::ToInt16($ps, 19) / 100.0, 2)
         }
     }
     $outObj['Profiles'] = $profs

@@ -39,10 +39,6 @@ enum {
     DSP_MASTER_DB_MAX_X100 = 600,
     DSP_MASTER_DB_DEFAULT_X100 = -4500,
 
-    DSP_MASTER_CAP_DB_MIN_X100 = -6000,
-    DSP_MASTER_CAP_DB_MAX_X100 = 600,
-    DSP_MASTER_CAP_DB_DEFAULT_X100 = -1500,
-
     DSP_PC_TRIM_DB_MIN_X100 = -2400,
     DSP_PC_TRIM_DB_MAX_X100 = 2400,
     DSP_PC_TRIM_DB_DEFAULT_X100 = 0,
@@ -120,7 +116,6 @@ typedef struct {
 typedef struct {
     int32_t game_db_x100;
     int32_t master_db_x100;
-    int32_t master_cap_db_x100;
     int32_t pc_trim_db_x100;
     int32_t mic_send_db_x100;
     int32_t win_vol_db_x100[3];      // [0]=master, [1]=L, [2]=R in centi-dB
@@ -130,7 +125,6 @@ typedef struct {
     uint8_t user_mute_mask;          // temporary (not saved): bit0=master, bit1=game, bit2=pc, bit3=mic_send
     bool eq_enabled;
     uint8_t eq_target;               // 0=Switch2+PC, 1=Switch2 Only
-    bool cap_enabled;                // 1=clamp master_db_x100 <= master_cap_db_x100
 } dsp_params_t;
 
 typedef struct {
