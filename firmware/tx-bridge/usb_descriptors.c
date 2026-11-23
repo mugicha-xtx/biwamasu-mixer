@@ -10,12 +10,18 @@ const tusb_desc_device_t probe_device_descriptor = {
     .bLength = sizeof(tusb_desc_device_t), .bDescriptorType = TUSB_DESC_DEVICE,
     .bcdUSB = 0x0200, .bDeviceClass = 0, .bDeviceSubClass = 0, .bDeviceProtocol = 0,
     .bMaxPacketSize0 = 64, .idVendor = (uint16_t)USB_VID,
-    .idProduct = (uint16_t)BRIDGE_USB_PID, .bcdDevice = 0x0090,
+    .idProduct = (uint16_t)BRIDGE_USB_PID, .bcdDevice = 0x0100,
     .iManufacturer = 1, .iProduct = 2, .iSerialNumber = 3, .bNumConfigurations = 1
 };
 
-enum { AC_LENGTH = 9 + 12 + 9, AUDIO_LENGTH = 9 + AC_LENGTH + 9 + 9 + 7 + 11 + 9 + 7,
-       CONFIG_LENGTH = 9 + AUDIO_LENGTH + (PROBE_HID ? TUD_HID_DESC_LEN : 0) };
+enum {
+    CS_AC_BODY_LEN = 12 + 9 + 12 + 11 + 9,
+    AC_TOTAL_LEN   = 9 + 10 + CS_AC_BODY_LEN,
+    AS_SPK_LEN     = 9 + 9 + 7 + 11 + 9 + 7,
+    AS_MIC_LEN     = 9 + 9 + 7 + 11 + 9 + 7,
+    AUDIO_LENGTH   = AC_TOTAL_LEN + AS_SPK_LEN + AS_MIC_LEN,
+    CONFIG_LENGTH  = 9 + AUDIO_LENGTH + (PROBE_HID ? TUD_HID_DESC_LEN : 0)
+};
 
 #if PROBE_HID
 static const uint8_t hid_report[] = {
@@ -30,20 +36,40 @@ const uint8_t *tud_hid_descriptor_report_cb(uint8_t instance) { (void)instance; 
 #endif
 
 const uint8_t probe_configuration_descriptor[] = {
-    TUD_CONFIG_DESCRIPTOR(1, PROBE_HID ? 3 : 2, 0, CONFIG_LENGTH, 0, 100),
+    TUD_CONFIG_DESCRIPTOR(1, PROBE_HID ? 4 : 3, 0, CONFIG_LENGTH, 0, 100),
+
+    // Interface 0: Audio Control (Speaker OUT + GameChat Mic IN)
     TUD_AUDIO10_DESC_STD_AC(0, 0, 4),
-    TUD_AUDIO10_DESC_CS_AC(0x0100, 12 + 9, 1),
-    TUD_AUDIO10_DESC_INPUT_TERM(1, AUDIO_TERM_TYPE_USB_STREAMING, 0, 2, 3, 0, 0),
-    TUD_AUDIO10_DESC_OUTPUT_TERM(2, AUDIO_TERM_TYPE_OUT_HEADPHONES, 0, 1, 0),
+    TUD_AUDIO10_DESC_CS_AC(0x0100, CS_AC_BODY_LEN, 1, 2),
+    // Speaker path: USB Streaming IT(1) -> Headphones OT(2)
+    TUD_AUDIO10_DESC_INPUT_TERM(0x01, AUDIO_TERM_TYPE_USB_STREAMING, 0x00, 2, 0x0003, 0, 0),
+    TUD_AUDIO10_DESC_OUTPUT_TERM(0x02, AUDIO_TERM_TYPE_OUT_HEADPHONES, 0x00, 0x01, 0),
+    // GameChat Mic path: Generic Mic IT(3) -> Feature Unit(4) -> USB Streaming OT(5)
+    TUD_AUDIO10_DESC_INPUT_TERM(0x03, AUDIO_TERM_TYPE_IN_GENERIC_MIC, 0x00, 1, 0x0001, 0, 0),
+    TUD_AUDIO10_DESC_FEATURE_UNIT(0x04, 0x03, 0,
+        (AUDIO10_FU_CONTROL_BM_MUTE | AUDIO10_FU_CONTROL_BM_VOLUME),
+        (AUDIO10_FU_CONTROL_BM_MUTE | AUDIO10_FU_CONTROL_BM_VOLUME)),
+    TUD_AUDIO10_DESC_OUTPUT_TERM(0x05, AUDIO_TERM_TYPE_USB_STREAMING, 0x00, 0x04, 0),
+
+    // Interface 1: Speaker Audio Streaming (48 kHz 16-bit Stereo, EP 0x01 OUT)
     TUD_AUDIO10_DESC_STD_AS_INT(1, 0, 0, 0),
     TUD_AUDIO10_DESC_STD_AS_INT(1, 1, 1, 0),
-    TUD_AUDIO10_DESC_CS_AS_INT(1, 0, AUDIO10_DATA_FORMAT_TYPE_I_PCM),
+    TUD_AUDIO10_DESC_CS_AS_INT(0x01, 0, AUDIO10_DATA_FORMAT_TYPE_I_PCM),
     TUD_AUDIO10_DESC_TYPE_I_FORMAT(2, 2, 16, 48000),
-    // Synchronous to USB SOF: Switch 2 / host pushes 48 kHz frames into 3 Mbps UART immediately.
     TUD_AUDIO10_DESC_STD_AS_ISO_EP(0x01, TUSB_XFER_ISOCHRONOUS | TUSB_ISO_EP_ATT_SYNCHRONOUS, 192, 1, 0),
     TUD_AUDIO10_DESC_CS_AS_ISO_EP(AUDIO10_CS_AS_ISO_DATA_EP_ATT_SAMPLING_FRQ, 0, 0),
+
+    // Interface 2: GameChat Mic Audio Streaming (48 kHz 16-bit Mono, EP 0x81 IN)
+    TUD_AUDIO10_DESC_STD_AS_INT(2, 0, 0, 0),
+    TUD_AUDIO10_DESC_STD_AS_INT(2, 1, 1, 0),
+    TUD_AUDIO10_DESC_CS_AS_INT(0x05, 1, AUDIO10_DATA_FORMAT_TYPE_I_PCM),
+    TUD_AUDIO10_DESC_TYPE_I_FORMAT(1, 2, 16, 48000),
+    TUD_AUDIO10_DESC_STD_AS_ISO_EP(0x81, TUSB_XFER_ISOCHRONOUS | TUSB_ISO_EP_ATT_ASYNCHRONOUS, 100, 1, 0),
+    TUD_AUDIO10_DESC_CS_AS_ISO_EP(AUDIO10_CS_AS_ISO_DATA_EP_ATT_SAMPLING_FRQ, 0, 0),
+
 #if PROBE_HID
-    TUD_HID_DESCRIPTOR(2, 0, HID_ITF_PROTOCOL_NONE, sizeof(hid_report), 0x82, 64, 10),
+    // Interface 3: Vendor HID (diagnostics & software BOOTSEL entry)
+    TUD_HID_DESCRIPTOR(3, 0, HID_ITF_PROTOCOL_NONE, sizeof(hid_report), 0x82, 64, 10),
 #endif
 };
 _Static_assert(sizeof(probe_configuration_descriptor) == CONFIG_LENGTH, "Descriptor length");

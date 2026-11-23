@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 mugicha_xtx
-"""Verify linked ELF descriptors, RP2350 UF2 blocks, and zero PII leaks for tx-bridge."""
+"""Verify linked ELF descriptors, RP2350 UF2 blocks, and zero PII leaks for tx-bridge (UAC1 Headset + HID)."""
 import pathlib
 import re
 import struct
@@ -37,11 +37,11 @@ assert symbol_addresses['__flash_binary_end'] <= 0x103c0000
 
 device = symbols['probe_device_descriptor']
 assert len(device) == 18 and device[4:7] == bytes(3)
-assert struct.unpack_from('<HH', device, 8) == (exp_vid, exp_pid), f'Unexpected VID:PID in tx-bridge ELF'
+assert struct.unpack_from('<HH', device, 8) == (exp_vid, exp_pid), 'Unexpected VID:PID in tx-bridge ELF'
 
 config = symbols['probe_configuration_descriptor']
 assert struct.unpack_from('<H', config, 2)[0] == len(config)
-assert config[4] == 3
+assert config[4] == 4, f'Expected 4 interfaces (AC, AS_SPK, AS_MIC, HID), got {config[4]}'
 
 descs = []
 pos = 0
@@ -52,7 +52,20 @@ while pos < len(config):
     pos += size
 assert pos == len(config)
 interfaces = [d for d in descs if d[1] == 4]
-assert [tuple(d[2:5]) for d in interfaces[:3]] == [(0, 0, 0), (1, 0, 0), (1, 1, 1)]
+assert [tuple(d[2:5]) for d in interfaces] == [
+    (0, 0, 0),
+    (1, 0, 0),
+    (1, 1, 1),
+    (2, 0, 0),
+    (2, 1, 1),
+    (3, 0, 1),
+], f'Unexpected interface layout: {[tuple(d[2:5]) for d in interfaces]}'
+
+eps = [d for d in descs if d[1] == 5]
+assert len(eps) == 3
+assert eps[0][2] == 0x01 and struct.unpack_from('<H', eps[0], 4)[0] == 192
+assert eps[1][2] == 0x81 and struct.unpack_from('<H', eps[1], 4)[0] == 100
+assert eps[2][2] == 0x82 and eps[2][3] == 0x03
 
 assert len(uf2) % 512 == 0
 blocks = len(uf2) // 512
@@ -80,4 +93,4 @@ for s in re.findall(rb'[ -~]{4,}', payload):
     for bad in ('users\\', 'users/', ':\\users', ':/users', '/home/', 'desktop-', 'laptop-', 'c:/', 'c:\\', 's:/', 'r:/', 't:/'):
         assert bad not in low, f'Unexpected string leak in UF2 payload: {s!r}'
 
-print(f'PASS: tx-bridge VID=0x{exp_vid:04x} PID=0x{exp_pid:04x}, UAC1+HID {len(config)}B, {blocks} RP2350 UF2 blocks, 0 leaks')
+print(f'PASS: tx-bridge VID=0x{exp_vid:04x} PID=0x{exp_pid:04x}, UAC1 Headset+HID {len(config)}B, {blocks} RP2350 UF2 blocks, 0 leaks')
