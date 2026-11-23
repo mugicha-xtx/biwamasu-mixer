@@ -1,0 +1,379 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 mugicha_xtx
+"""Automated security, DOM integrity, and JS protocol/math test for web/index.html."""
+
+import html.parser
+import json
+import math
+import pathlib
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+WEB_HTML = ROOT / "web" / "index.html"
+SAMPLE_PEACE = ROOT / "presets" / "sample-peace.txt"
+
+EXPECTED_CSP = (
+    "default-src 'none'; "
+    "script-src 'unsafe-inline'; "
+    "style-src 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "connect-src 'self';"
+)
+
+
+class DomInspector(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids = set()
+        self.duplicate_ids = []
+        self.csp = None
+        self.external_attrs = []
+        self.scripts = []
+        self._in_script = False
+        self._cur_script = []
+
+    def handle_starttag(self, tag, attrs):
+        attr_map = dict(attrs)
+        el_id = attr_map.get("id")
+        if el_id:
+            if el_id in self.ids:
+                self.duplicate_ids.append(el_id)
+            self.ids.add(el_id)
+
+        if tag == "meta" and attr_map.get("http-equiv", "").lower() == "content-security-policy":
+            self.csp = attr_map.get("content", "")
+
+        for attr_name in ("src", "href", "action", "poster", "data"):
+            val = attr_map.get(attr_name)
+            if val is None:
+                continue
+            v = val.strip()
+            if re.match(r"^(https?:)?//", v, flags=re.IGNORECASE):
+                self.external_attrs.append((tag, attr_name, v))
+            if tag == "script" and attr_name == "src":
+                self.external_attrs.append((tag, attr_name, v))
+            if tag == "link" and attr_name == "href":
+                self.external_attrs.append((tag, attr_name, v))
+
+        if tag == "script":
+            self._in_script = True
+            self._cur_script = []
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self._in_script:
+            self._in_script = False
+            self.scripts.append("".join(self._cur_script))
+
+    def handle_data(self, data):
+        if self._in_script:
+            self._cur_script.append(data)
+
+
+def check_no_emojis(text: str) -> list:
+    bad = []
+    for idx, ch in enumerate(text):
+        cp = ord(ch)
+        if (
+            0x1F300 <= cp <= 0x1FAFF
+            or 0x2600 <= cp <= 0x26FF
+            or 0xFE00 <= cp <= 0xFE0F
+        ):
+            bad.append((idx, hex(cp), ch))
+    return bad
+
+
+def rbj_peak_ref(fc, gain_db, q, fs=48000.0):
+    a = 10.0 ** (gain_db / 40.0)
+    w0 = 2.0 * math.pi * fc / fs
+    cw = math.cos(w0)
+    sw = math.sin(w0)
+    alpha = sw / (2.0 * q)
+    b0 = 1.0 + alpha * a
+    b1 = -2.0 * cw
+    b2 = 1.0 - alpha * a
+    a0 = 1.0 + alpha / a
+    a1 = -2.0 * cw
+    a2 = 1.0 - alpha / a
+    return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]
+
+
+def make_fake_uf2_block(addr: int, family: int, flags: int = 0x2000, fill_byte: int = 0x5A) -> bytes:
+    payload = bytes([fill_byte]) * 256 + bytes(476 - 256)
+    return struct.pack(
+        "<IIIIIIII476sI",
+        0x0A324655,
+        0x9E5D5157,
+        flags,
+        addr,
+        256,
+        0,
+        1,
+        family,
+        payload,
+        0x0AB16F30,
+    )
+
+
+def run_node_js_tests(js_code: str, html_ids: set) -> dict:
+    node_exe = shutil.which("node")
+    if not node_exe:
+        return {"node_ran": False}
+
+    # Instrument the IIFE right before its closing line so internal helpers can be unit-tested
+    hook_target = "  // Initial render\n"
+    if hook_target not in js_code:
+        raise AssertionError("Could not find '// Initial render' hook in web/index.html script")
+
+    export_snippet = """
+  globalThis.__TEST_EXPORTS__ = {
+    state, I18N, formatBcd, computeBiquad, magDbForCoeffs,
+    encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
+    parseEqText, parseUf2ToSectors, makePicobootCmd
+  };
+"""
+    instrumented_js = js_code.replace(hook_target, export_snippet + hook_target, 1)
+
+    sample_peace_str = json.dumps(SAMPLE_PEACE.read_text(encoding="utf-8"))
+    ref_biquad = rbj_peak_ref(1000.0, 6.0, 1.41)
+
+    # Build synthetic UF2 with 2 valid RP2350 blocks + 1 RP2350-E10 errata block (0x10FFFF00)
+    uf2_valid = (
+        make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x2000, 0x11)
+        + make_fake_uf2_block(0x10000100, 0xE48BFF59, 0x2000, 0x22)
+        + make_fake_uf2_block(0x10FFFF00, 0xE48BFF59, 0x2000, 0xEE)
+    )
+    uf2_rp2040 = make_fake_uf2_block(0x10000000, 0xE48BFF56, 0x2000, 0x33)
+
+    harness = f"""
+'use strict';
+const assert = require('assert');
+const htmlIds = new Set({json.dumps(sorted(html_ids))});
+
+function makeMockEl(id) {{
+  const classes = new Set();
+  return {{
+    id,
+    value: '',
+    textContent: '',
+    checked: false,
+    disabled: false,
+    width: 600,
+    height: 230,
+    dataset: {{ tab: 'tuning' }},
+    style: {{}},
+    className: '',
+    classList: {{
+      add: (...c) => c.forEach(x => classes.add(x)),
+      remove: (...c) => c.forEach(x => classes.delete(x)),
+      toggle: (c, f) => {{
+        if (f === undefined) {{ if (classes.has(c)) classes.delete(c); else classes.add(c); }}
+        else if (f) classes.add(c); else classes.delete(c);
+      }},
+      contains: (c) => classes.has(c)
+    }},
+    parentElement: {{ getBoundingClientRect: () => ({{ width: 640, height: 230, left: 0, top: 0 }}) }},
+    getBoundingClientRect: () => ({{ width: 640, height: 230, left: 0, top: 0 }}),
+    addEventListener: () => {{}},
+    appendChild: () => {{}},
+    append: () => {{}},
+    click: () => {{}},
+    setPointerCapture: () => {{}},
+    getContext: () => ({{
+      setTransform: () => {{}}, fillRect: () => {{}}, beginPath: () => {{}},
+      moveTo: () => {{}}, lineTo: () => {{}}, stroke: () => {{}},
+      fillText: () => {{}}, closePath: () => {{}}, fill: () => {{}}, rect: () => {{}}
+    }})
+  }};
+}}
+
+const elements = new Map();
+for (const id of htmlIds) elements.set(id, makeMockEl(id));
+const dynamicIdPattern = /^(eqRow|eqOn|eqType|eqFc|eqGain|eqQ)\\d+$/;
+const missingIds = [];
+
+globalThis.window = {{
+  isSecureContext: true,
+  devicePixelRatio: 1,
+  addEventListener: () => {{}}
+}};
+globalThis.document = {{
+  documentElement: {{ lang: 'ja' }},
+  getElementById: (id) => {{
+    if (elements.has(id)) return elements.get(id);
+    if (dynamicIdPattern.test(id)) {{
+      const el = makeMockEl(id);
+      elements.set(id, el);
+      return el;
+    }}
+    missingIds.push(id);
+    return null;
+  }},
+  querySelectorAll: () => [],
+  createElement: (tag) => makeMockEl(tag)
+}};
+Object.defineProperty(globalThis, 'navigator', {{
+  configurable: true,
+  value: {{
+    hid: {{ addEventListener: () => {{}}, getDevices: async () => [] }},
+    usb: {{ getDevices: async () => [] }},
+    clipboard: {{ writeText: async () => {{}} }}
+  }}
+}});
+globalThis.URL = {{ createObjectURL: () => 'blob:mock', revokeObjectURL: () => {{}} }};
+globalThis.Blob = class {{}};
+
+{instrumented_js}
+
+assert.deepStrictEqual(missingIds, [], 'Missing DOM IDs referenced in JS: ' + missingIds.join(', '));
+
+const T = globalThis.__TEST_EXPORTS__;
+assert.strictEqual(T.formatBcd(0x0100), 'v1.0.0');
+assert.strictEqual(T.formatBcd(0x0090), 'v0.9.0');
+
+// RBJ Biquad accuracy vs Python double reference
+const bq = T.computeBiquad({{ type: 0, enabled: true, fc: 1000, gain: 6.0, q: 1.41 }});
+const ref = {json.dumps(ref_biquad)};
+for (let i = 0; i < 5; i++) {{
+  assert(Math.abs(bq[i] - ref[i]) < 1e-12, `Biquad coeff ${{i}} mismatch`);
+}}
+const mag1k = T.magDbForCoeffs([bq], 1000.0);
+assert(Math.abs(mag1k - 6.0) < 0.002, `Expected +6.0 dB at 1 kHz, got ${{mag1k}}`);
+
+// Band 12B roundtrip
+const bEnc = T.encodeBand12({{ type: 2, enabled: true, fc: 12000.0, gain: -3.25, q: 0.71 }});
+assert.strictEqual(bEnc.byteLength, 12);
+const bDec = T.decodeBand12(new DataView(bEnc.buffer), 0);
+assert.strictEqual(bDec.type, 2);
+assert.strictEqual(bDec.enabled, true);
+assert.strictEqual(bDec.gain, -3.25);
+assert.strictEqual(bDec.fc, 12000.0);
+assert.strictEqual(bDec.q, 0.71);
+
+// UAP2 0x40 Params layout check against rx-mixer/main.c
+T.state.eqEnabled = true;
+T.state.eqTarget = 1;
+T.state.capEnabled = true;
+T.state.masterDb = -10.0; // should clamp to masterCapDb (-18.5)
+T.state.masterCapDb = -18.5;
+T.state.gameDb = -3.0;
+T.state.pcDb = 2.5;
+T.state.micDb = 6.0;
+T.state.preampDb = -4.2;
+T.state.userMute = 0x0a;
+const pCmd = T.buildParamsCmd();
+const pDv = new DataView(pCmd.buffer);
+assert.strictEqual(pDv.getUint8(0), 0x40);
+assert.strictEqual(pDv.getUint8(1), 1 | 2 | 4 | 0x80);
+assert.strictEqual(pDv.getInt16(2, true), -1850);
+assert.strictEqual(pDv.getInt16(4, true), -1850);
+assert.strictEqual(pDv.getInt16(6, true), -300);
+assert.strictEqual(pDv.getInt16(8, true), 250);
+assert.strictEqual(pDv.getInt16(10, true), 600);
+assert.strictEqual(pDv.getInt16(12, true), -420);
+assert.strictEqual(pDv.getUint8(14), 0x0a);
+
+// Peace sample-peace.txt + .peace INI + AI markdown parsing
+const pSample = T.parseEqText({sample_peace_str}, false);
+assert(pSample.bands.length === 11);
+assert(pSample.preampDb <= 0);
+
+const pIni = T.parseEqText('[General]\\nPreAmp=-2.5\\n[Frequencies]\\nFrequency1=100\\nFrequency2=2500\\n[Gains]\\nGain1=3.5\\nGain2=-2.0\\n[Qualities]\\nQuality1=0.71\\nQuality2=1.8\\n[Filters]\\nFilter1=4\\nFilter2=0\\n', true);
+assert.strictEqual(pIni.preampDb, -2.5);
+assert.strictEqual(pIni.bands[0].type, 1);
+assert.strictEqual(pIni.bands[0].gain, 3.5);
+assert.strictEqual(pIni.bands[1].type, 0);
+assert.strictEqual(pIni.bands[1].fc, 2500);
+
+const pBw = T.parseEqText('Preamp: -1.5 dB\\nFilter 1: ON PK Fc 1000 Hz Gain 2.0 dB BW Oct 1.0\\n', false);
+assert(Math.abs(pBw.bands[0].q - 1.41421356) < 0.01);
+
+// UF2 sector parser (must skip 0x10FFFF00 E10 errata block & reject RP2040)
+const validBytes = Uint8Array.from({json.dumps(list(uf2_valid))});
+const secs = T.parseUf2ToSectors(validBytes.buffer);
+assert.strictEqual(secs.length, 1);
+assert.strictEqual(secs[0][0], 0x10000000);
+assert.strictEqual(secs[0][1][0], 0x11);
+assert.strictEqual(secs[0][1][256], 0x22);
+assert.strictEqual(secs[0][1][512], 0xff);
+
+const rp2040Bytes = Uint8Array.from({json.dumps(list(uf2_rp2040))});
+assert.throws(() => T.parseUf2ToSectors(rp2040Bytes.buffer), /RP2040/);
+
+// PICOBOOT 32-byte command layout check
+const rebootCmd = T.makePicobootCmd(0x0a, 16, 0, dv => {{
+  dv.setUint32(16, 0x14, true);
+  dv.setUint32(20, 150, true);
+  dv.setUint32(24, 0x10000000, true);
+  dv.setUint32(28, 0, true);
+}});
+assert.strictEqual(rebootCmd.byteLength, 32);
+const rDv = new DataView(rebootCmd);
+assert.strictEqual(rDv.getUint32(0, true), 0x431fd10b);
+assert.strictEqual(rDv.getUint8(8), 0x0a);
+assert.strictEqual(rDv.getUint8(9), 16);
+assert.strictEqual(rDv.getUint32(16, true), 0x14);
+assert.strictEqual(rDv.getUint32(24, true), 0x10000000);
+
+console.log(JSON.stringify({{ node_ran: true, missing_ids: missingIds.length, tested_sectors: secs.length }}));
+"""
+    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+        tf.write(harness)
+        tmp_path = tf.name
+    try:
+        proc = subprocess.run([node_exe, tmp_path], capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise AssertionError(f"Node JS test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+        return json.loads(proc.stdout.strip())
+    finally:
+        pathlib.Path(tmp_path).unlink(missing_ok=True)
+
+
+def main() -> int:
+    text = WEB_HTML.read_text(encoding="utf-8")
+    head = "\n".join(text.splitlines()[:6])
+    assert "SPDX-License-Identifier: MIT" in head, "Missing SPDX MIT header in web/index.html"
+    assert "Copyright (c) 2026 mugicha_xtx" in head, "Missing Copyright header in web/index.html"
+
+    emojis = check_no_emojis(text)
+    assert not emojis, f"Emojis prohibited in Adrenalin UI: {emojis[:5]}"
+
+    # Ensure no external URLs anywhere in CSS or HTML/JS
+    ext_urls = re.findall(r"https?://[^\s'\"<>)]+", text, flags=re.IGNORECASE)
+    assert not ext_urls, f"External URLs prohibited in self-contained web tool: {ext_urls}"
+
+    inspector = DomInspector()
+    inspector.feed(text)
+    assert not inspector.duplicate_ids, f"Duplicate HTML IDs: {inspector.duplicate_ids}"
+    assert not inspector.external_attrs, f"External attributes prohibited: {inspector.external_attrs}"
+    assert inspector.csp == EXPECTED_CSP, f"CSP mismatch: {inspector.csp!r} != {EXPECTED_CSP!r}"
+    assert len(inspector.scripts) == 1, f"Expected exactly 1 inline script, found {len(inspector.scripts)}"
+
+    js_code = inspector.scripts[0]
+
+    # Static check: every $('someId') literal in JS must exist in HTML IDs
+    static_ids = set(re.findall(r"\$\(\s*'([A-Za-z0-9_-]+)'\s*\)", js_code))
+    missing_static = sorted(static_ids - inspector.ids)
+    assert not missing_static, f"Static $('id') missing from HTML: {missing_static}"
+
+    # Static check: every data-i18n key in HTML must exist in both ja and en dictionaries
+    i18n_keys = set(re.findall(r'data-i18n="([A-Za-z0-9_]+)"', text))
+    for k in sorted(i18n_keys):
+        assert re.search(rf"\b{re.escape(k)}\s*:", js_code), f"Missing i18n key in JS: {k}"
+
+    node_res = run_node_js_tests(js_code, inspector.ids)
+    print(json.dumps({
+        "web_tool_test": "passed",
+        "html_ids": len(inspector.ids),
+        "checked_i18n_keys": len(i18n_keys),
+        **node_res,
+    }))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,2866 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 mugicha_xtx -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self';">
+<title>Biwamasu Mixer — Tuning &amp; Control</title>
+<style>
+:root {
+  --bg-root: #101216;
+  --bg-header: #15181e;
+  --bg-panel: #1a1e26;
+  --bg-panel-sub: #14171d;
+  --bg-row: #202530;
+  --bg-row-hover: #262c39;
+  --border: #2b313e;
+  --border-strong: #3a4253;
+  --accent: #e02532;
+  --accent-hover: #f23542;
+  --accent-muted: rgba(224, 37, 50, 0.16);
+  --ok: #35b267;
+  --warn: #dba028;
+  --danger: #e02532;
+  --text: #eceff4;
+  --text-sec: #9aa3b4;
+  --text-dim: #646d7e;
+  --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, "Yu Gothic UI", "Meiryo", sans-serif;
+  --font-mono: "Consolas", "Cascadia Mono", "SFMono-Regular", monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-root);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+input, select, textarea, button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Top Navigation Bar (Adrenalin Style) */
+.topbar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  height: 48px;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border);
+  padding: 0 16px;
+}
+.topbar-left {
+  display: flex;
+  align-items: stretch;
+  gap: 24px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-size: 14px;
+  text-transform: uppercase;
+}
+.brand-mark {
+  width: 4px;
+  height: 20px;
+  background: var(--accent);
+}
+.brand-ver {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-sec);
+  background: var(--bg-row);
+  border: 1px solid var(--border);
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+.nav-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+.nav-tab {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0 16px;
+  color: var(--text-sec);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+.nav-tab:hover {
+  color: var(--text);
+  background: rgba(255,255,255,0.02);
+}
+.nav-tab.active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  background: var(--bg-row);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.1s, border-color 0.1s;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  background: var(--bg-row-hover);
+  border-color: var(--text-sec);
+}
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.btn-sm {
+  height: 25px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+.btn-mute {
+  min-width: 58px;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
+.btn-mute.muted {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* Status Indicators */
+.conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
+  background: var(--bg-panel-sub);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+.dot.ok { background: var(--ok); }
+.dot.warn { background: var(--warn); }
+.dot.err { background: var(--danger); }
+
+.dirty-badge {
+  display: none;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  background: rgba(219, 160, 40, 0.15);
+  border: 1px solid var(--warn);
+  color: var(--warn);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 2px;
+}
+.dirty-badge.visible { display: inline-flex; }
+
+/* Profile Strip */
+.profile-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--bg-panel-sub);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.profile-slots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.slot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  border-radius: 2px;
+  color: var(--text-sec);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.slot-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--bg-row);
+}
+.slot-btn.active {
+  color: var(--text);
+  background: var(--bg-row);
+  border-color: var(--border-strong);
+  border-left-color: var(--accent);
+}
+.slot-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.slot-btn.active .slot-num { color: var(--accent); }
+.profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.text-input {
+  height: 26px;
+  padding: 0 8px;
+  background: var(--bg-root);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  color: var(--text);
+  user-select: text;
+}
+.text-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* Telemetry Banner */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 16px;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-sec);
+  flex-wrap: wrap;
+}
+.status-items {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Main Workspace Grid */
+.workspace {
+  padding: 12px 16px 20px;
+  max-width: 1560px;
+  margin: 0 auto;
+}
+.tab-view { display: none; }
+.tab-view.active { display: block; }
+
+.tuning-grid {
+  display: grid;
+  grid-template-columns: 430px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+@media (max-width: 1120px) {
+  .tuning-grid { grid-template-columns: 1fr; }
+}
+
+/* Adrenalin Panels */
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+}
+.panel-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--bg-panel-sub);
+  border-bottom: 1px solid var(--border);
+}
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.panel-title::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 13px;
+  background: var(--accent);
+}
+.panel-body {
+  padding: 12px;
+}
+
+/* Mixer Channel Strips */
+.ch-card {
+  background: var(--bg-panel-sub);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.ch-card:last-child { margin-bottom: 0; }
+.ch-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.ch-label {
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.ch-sub {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-left: 6px;
+}
+.ch-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.num-box {
+  width: 68px;
+  height: 26px;
+  padding: 0 6px;
+  background: var(--bg-root);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  user-select: text;
+}
+.num-box:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.unit {
+  font-size: 11px;
+  color: var(--text-sec);
+  width: 18px;
+}
+
+/* Adrenalin Range Sliders */
+.slider-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 22px;
+}
+input[type="range"].adr-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  background: var(--bg-row);
+  border: 1px solid var(--border);
+  border-radius: 1px;
+  outline: none;
+  margin: 0;
+}
+input[type="range"].adr-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 18px;
+  background: var(--text);
+  border: 1px solid #000;
+  border-radius: 1px;
+  cursor: ew-resize;
+}
+input[type="range"].adr-slider:hover::-webkit-slider-thumb {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+input[type="range"].adr-slider:disabled {
+  opacity: 0.4;
+}
+
+.cap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-sec);
+}
+
+/* Meter Bars */
+.meter-group {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.meter-track {
+  position: relative;
+  height: 6px;
+  background: #0d0f13;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.meter-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--ok);
+  transition: width 0.04s linear;
+}
+.meter-fill.hot { background: var(--warn); }
+.meter-fill.clip { background: var(--danger); }
+.meter-hold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--text);
+  left: 0%;
+  opacity: 0.75;
+}
+
+/* Adrenalin Toggle & Segmented Control */
+.toggle-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12px;
+}
+.toggle-sw {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  background: var(--bg-root);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  transition: background 0.12s, border-color 0.12s;
+}
+.toggle-sw::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--text-sec);
+  border-radius: 1px;
+  transition: transform 0.12s, background 0.12s;
+}
+input[type="checkbox"].sr-only {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+input[type="checkbox"].sr-only:checked + .toggle-sw {
+  background: var(--accent-muted);
+  border-color: var(--accent);
+}
+input[type="checkbox"].sr-only:checked + .toggle-sw::after {
+  transform: translateX(16px);
+  background: var(--accent);
+}
+
+.seg-group {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.seg-btn {
+  height: 25px;
+  padding: 0 10px;
+  background: var(--bg-root);
+  border: none;
+  border-right: 1px solid var(--border-strong);
+  color: var(--text-sec);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.seg-btn:last-child { border-right: none; }
+.seg-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* EQ Section */
+.eq-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.eq-toolbar-grp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.eq-canvas-box {
+  position: relative;
+  width: 100%;
+  height: 230px;
+  background: #101318;
+  border: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+#eqCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+.eq-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.eq-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.eq-table th {
+  text-align: left;
+  padding: 5px 6px;
+  background: var(--bg-panel-sub);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-sec);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.eq-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.eq-table tr.selected {
+  background: rgba(224, 37, 50, 0.08);
+}
+.eq-sel {
+  height: 24px;
+  background: var(--bg-root);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.eq-num {
+  width: 74px;
+  height: 24px;
+  padding: 0 6px;
+  background: var(--bg-root);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+.eq-num:focus, .eq-sel:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* System & Firmware Update Grid */
+.sys-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 960px) {
+  .sys-grid { grid-template-columns: 1fr; }
+}
+.kv-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.kv-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.kv-table td:first-child {
+  color: var(--text-sec);
+  width: 48%;
+}
+.kv-table td:last-child {
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.fw-box {
+  background: var(--bg-panel-sub);
+  border: 1px solid var(--border);
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.progress-track {
+  height: 8px;
+  background: #0d0f13;
+  border: 1px solid var(--border);
+  margin: 8px 0;
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.08s linear;
+}
+.log-box {
+  background: #0d0f13;
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-sec);
+  min-height: 64px;
+  max-height: 150px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+/* Modal Dialog (AI / Text Import) */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 16px;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  width: 100%;
+  max-width: 680px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+}
+.modal-body { padding: 12px; }
+.code-area {
+  width: 100%;
+  height: 180px;
+  background: #0d0f13;
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 8px;
+  resize: vertical;
+  user-select: text;
+}
+.code-area:focus { outline: none; border-color: var(--accent); }
+
+.banner-warn {
+  display: none;
+  padding: 10px 16px;
+  background: rgba(224, 37, 50, 0.14);
+  border-bottom: 1px solid var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+.banner-warn.show { display: block; }
+</style>
+</head>
+<body>
+
+<div id="browserWarn" class="banner-warn"></div>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <span>BIWAMASU MIXER</span>
+      <span class="brand-ver" id="uiLatestVer">v1.0.0</span>
+    </div>
+    <nav class="nav-tabs">
+      <button type="button" class="nav-tab active" data-tab="tuning" data-i18n="tab_tuning">ミキサー &amp; EQ</button>
+      <button type="button" class="nav-tab" data-tab="system" data-i18n="tab_system">システム &amp; 更新</button>
+    </nav>
+  </div>
+  <div class="topbar-right">
+    <span id="dirtyBadge" class="dirty-badge" data-i18n="unsaved">未保存の変更</span>
+    <button type="button" id="btnRevert" class="btn btn-sm" disabled data-i18n="btn_discard">変更を破棄</button>
+    <button type="button" id="btnSave" class="btn btn-primary btn-sm" disabled data-i18n="btn_save">本体に保存 (Ctrl+S)</button>
+    <div class="conn-pill">
+      <span id="connDot" class="dot"></span>
+      <span id="connText" data-i18n="disconnected">未接続</span>
+    </div>
+    <button type="button" id="btnConnect" class="btn btn-primary" data-i18n="btn_connect">デバイス接続</button>
+    <div class="seg-group">
+      <button type="button" class="seg-btn active" id="langJa">JP</button>
+      <button type="button" class="seg-btn" id="langEn">EN</button>
+    </div>
+  </div>
+</header>
+
+<!-- Profile Strip -->
+<section class="profile-strip">
+  <div class="profile-slots" id="profileSlots"></div>
+  <div class="profile-actions">
+    <span style="color:var(--text-sec);font-size:11.5px;" data-i18n="prof_name_lbl">プロファイル名:</span>
+    <input type="text" id="inpProfileName" class="text-input" maxlength="31" style="width:165px;" disabled placeholder="Profile 1">
+    <button type="button" id="btnResetSlot" class="btn btn-sm" disabled data-i18n="btn_reset_slot">初期値に戻す</button>
+    <button type="button" id="btnExportJson" class="btn btn-sm" disabled data-i18n="btn_export_json">JSON書出</button>
+    <button type="button" id="btnImportJson" class="btn btn-sm" disabled data-i18n="btn_import_json">JSON読込</button>
+    <input type="file" id="fileJsonIn" accept=".json" style="display:none;">
+  </div>
+</section>
+
+<!-- Telemetry Status Bar -->
+<section class="status-bar">
+  <div class="status-items">
+    <span class="status-item"><span id="dotRxLink" class="dot"></span><span id="txtRxLink">Switch2 受信 (GP1): --</span></span>
+    <span class="status-item"><span id="dotTxLink" class="dot"></span><span id="txtTxLink">Switch2 マイク逆送 (GP0): --</span></span>
+    <span class="status-item"><span id="dotObs" class="dot"></span><span id="txtObs">OBS 録音: --</span></span>
+    <span class="status-item"><span id="dotSwMic" class="dot"></span><span id="txtSwMic">Switch2 ボイチャ: --</span></span>
+  </div>
+  <div class="status-items">
+    <span class="mono" id="txtVersions">RX: -- / TX: --</span>
+    <span class="status-item">
+      <span class="mono" id="txtClips">Clip: 0</span>
+      <button type="button" id="btnClearClips" class="btn btn-sm" style="height:20px;padding:0 6px;font-size:10.5px;" disabled>Reset</button>
+    </span>
+  </div>
+</section>
+
+<main class="workspace">
+  <!-- TAB 1: TUNING (MIXER & EQ) -->
+  <div id="tab-tuning" class="tab-view active">
+    <div class="tuning-grid">
+      <!-- Left: Hardware Mixer -->
+      <div class="panel">
+        <div class="panel-hdr">
+          <div class="panel-title" data-i18n="hdr_mixer">チャンネル・ミキサー</div>
+          <button type="button" id="btnToneQuick" class="btn btn-sm" disabled>L/R テスト音: OFF</button>
+        </div>
+        <div class="panel-body">
+
+          <!-- Master Output -->
+          <div class="ch-card">
+            <div class="ch-top">
+              <div>
+                <span class="ch-label" data-i18n="ch_master">マスター出力</span>
+                <span class="ch-sub" data-i18n="ch_master_sub">PHONES / LINE OUT</span>
+              </div>
+              <div class="ch-controls">
+                <input type="number" id="numMaster" class="num-box" step="0.5" min="-80" max="6" value="-45.0" disabled>
+                <span class="unit">dB</span>
+                <button type="button" id="muteMaster" class="btn btn-mute" disabled>MUTE</button>
+              </div>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" id="sldMaster" class="adr-slider" min="-80" max="6" step="0.5" value="-45" disabled>
+            </div>
+            <div class="meter-group">
+              <div class="meter-track"><div id="mtrOutL" class="meter-fill"></div><div id="hldOutL" class="meter-hold"></div></div>
+              <div class="meter-track"><div id="mtrOutR" class="meter-fill"></div><div id="hldOutR" class="meter-hold"></div></div>
+            </div>
+            <div class="cap-row">
+              <label class="toggle-lbl">
+                <input type="checkbox" id="chkCap" class="sr-only" disabled>
+                <span class="toggle-sw"></span>
+                <span data-i18n="cap_lbl">最大音量ストッパー (誤操作防止)</span>
+              </label>
+              <div class="ch-controls">
+                <input type="number" id="numCap" class="num-box" step="0.5" min="-60" max="6" value="-15.0" style="width:62px;height:23px;" disabled>
+                <span class="unit">dB</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Switch 2 Game Audio -->
+          <div class="ch-card">
+            <div class="ch-top">
+              <div>
+                <span class="ch-label" data-i18n="ch_game">Switch2 ゲーム音</span>
+                <span class="ch-sub" data-i18n="ch_game_sub">OBS生音には非干渉</span>
+              </div>
+              <div class="ch-controls">
+                <input type="number" id="numGame" class="num-box" step="0.5" min="-60" max="24" value="0.0" disabled>
+                <span class="unit">dB</span>
+                <button type="button" id="muteGame" class="btn btn-mute" disabled>MUTE</button>
+              </div>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" id="sldGame" class="adr-slider" min="-60" max="24" step="0.5" value="0" disabled>
+            </div>
+            <div class="meter-group">
+              <div class="meter-track"><div id="mtrSwL" class="meter-fill"></div><div id="hldSwL" class="meter-hold"></div></div>
+              <div class="meter-track"><div id="mtrSwR" class="meter-fill"></div><div id="hldSwR" class="meter-hold"></div></div>
+            </div>
+          </div>
+
+          <!-- PC Audio Trim -->
+          <div class="ch-card">
+            <div class="ch-top">
+              <div>
+                <span class="ch-label" data-i18n="ch_pc">PC 音声補正</span>
+                <span class="ch-sub mono" id="txtWinVol">Win: 0.0 dB</span>
+              </div>
+              <div class="ch-controls">
+                <input type="number" id="numPc" class="num-box" step="0.5" min="-24" max="24" value="0.0" disabled>
+                <span class="unit">dB</span>
+                <button type="button" id="mutePc" class="btn btn-mute" disabled>MUTE</button>
+              </div>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" id="sldPc" class="adr-slider" min="-24" max="24" step="0.5" value="0" disabled>
+            </div>
+            <div class="meter-group">
+              <div class="meter-track"><div id="mtrPcL" class="meter-fill"></div><div id="hldPcL" class="meter-hold"></div></div>
+              <div class="meter-track"><div id="mtrPcR" class="meter-fill"></div><div id="hldPcR" class="meter-hold"></div></div>
+            </div>
+          </div>
+
+          <!-- Mic Send to Switch 2 -->
+          <div class="ch-card">
+            <div class="ch-top">
+              <div>
+                <span class="ch-label" data-i18n="ch_mic">Switch2 マイク送信</span>
+                <span class="ch-sub mono" id="txtChatWinVol">Mic to Switch2</span>
+              </div>
+              <div class="ch-controls">
+                <input type="number" id="numMic" class="num-box" step="0.5" min="-60" max="24" value="0.0" disabled>
+                <span class="unit">dB</span>
+                <button type="button" id="muteMic" class="btn btn-mute" disabled>MUTE</button>
+              </div>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" id="sldMic" class="adr-slider" min="-60" max="24" step="0.5" value="0" disabled>
+            </div>
+            <div class="meter-group">
+              <div class="meter-track"><div id="mtrChat" class="meter-fill"></div><div id="hldChat" class="meter-hold"></div></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Right: 11-Band Parametric EQ -->
+      <div class="panel">
+        <div class="panel-hdr">
+          <div class="panel-title" data-i18n="hdr_eq">11バンド・パラメトリック EQ</div>
+          <div class="eq-toolbar-grp">
+            <button type="button" id="btnLoadPeace" class="btn btn-sm" disabled data-i18n="btn_load_peace">Peace読込 (.txt/.peace)</button>
+            <button type="button" id="btnExportPeace" class="btn btn-sm" disabled data-i18n="btn_export_peace">Peace書出</button>
+            <button type="button" id="btnAiModal" class="btn btn-sm" disabled data-i18n="btn_ai_eq">AI作成・テキスト貼付</button>
+            <button type="button" id="btnFlatEq" class="btn btn-sm" disabled data-i18n="btn_flat_eq">フラット</button>
+            <input type="file" id="filePeaceIn" accept=".txt,.peace" style="display:none;">
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="eq-toolbar">
+            <div class="eq-toolbar-grp">
+              <label class="toggle-lbl">
+                <input type="checkbox" id="chkEq" class="sr-only" disabled>
+                <span class="toggle-sw"></span>
+                <span data-i18n="eq_enable">EQ 有効</span>
+              </label>
+              <span style="color:var(--text-sec);font-size:11.5px;margin-left:8px;" data-i18n="eq_target_lbl">適用対象:</span>
+              <div class="seg-group">
+                <button type="button" class="seg-btn active" id="segTargetAll" disabled data-i18n="eq_target_all">Switch2 + PC 全体</button>
+                <button type="button" class="seg-btn" id="segTargetGame" disabled data-i18n="eq_target_game">Switch2 のみ</button>
+              </div>
+            </div>
+            <div class="eq-toolbar-grp">
+              <span style="color:var(--text-sec);font-size:11.5px;">Preamp:</span>
+              <input type="number" id="numPreamp" class="num-box" step="0.1" min="-36" max="12" value="0.0" style="width:64px;height:25px;" disabled>
+              <span class="unit">dB</span>
+              <button type="button" id="btnAutoPreamp" class="btn btn-sm" disabled data-i18n="btn_auto_preamp">自動Preamp</button>
+            </div>
+          </div>
+
+          <div class="eq-canvas-box">
+            <canvas id="eqCanvas"></canvas>
+          </div>
+          <div class="eq-hint">
+            <span data-i18n="eq_graph_hint">グラフ上のポイントをドラッグで周波数・Gain調整 / ホイールでQ調整 / ダブルクリックで 0 dB</span>
+            <span class="mono" id="eqPeakReadout">Peak: +0.0 dB</span>
+          </div>
+
+          <div style="overflow-x:auto;">
+            <table class="eq-table">
+              <thead>
+                <tr>
+                  <th style="width:44px;">#</th>
+                  <th style="width:62px;">ON</th>
+                  <th style="width:94px;">Type</th>
+                  <th>Freq (Hz)</th>
+                  <th>Gain (dB)</th>
+                  <th>Q</th>
+                </tr>
+              </thead>
+              <tbody id="eqTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: SYSTEM & FIRMWARE UPDATE -->
+  <div id="tab-system" class="tab-view">
+    <div class="sys-grid">
+      <!-- Firmware Update Panel -->
+      <div class="panel">
+        <div class="panel-hdr">
+          <div class="panel-title" data-i18n="hdr_fw">ファームウェア更新 (Pico 2 H / RP2350)</div>
+        </div>
+        <div class="panel-body">
+          <div class="fw-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>Pico② (PC側 — Biwamasu Mixer)</strong>
+              <span class="mono" id="sysRxVer">現在: -- / 最新: v1.0.0</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btnFlashRxAuto" class="btn btn-primary btn-sm" data-i18n="btn_flash_rx_auto">WebUSB で Pico② をワンクリック更新</button>
+              <button type="button" id="btnRxBootsel" class="btn btn-sm" disabled data-i18n="btn_rx_bootsel">BOOTSEL ドライブを開く</button>
+              <a href="./biwamasu-mixer-rx.uf2" download="biwamasu-mixer-rx.uf2" class="btn btn-sm" style="text-decoration:none;" data-i18n="btn_dl_rx">公式 RX .uf2 保存</a>
+            </div>
+          </div>
+
+          <div class="fw-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>Pico① (Switch2側 — Biwamasu Mixer TX)</strong>
+              <span class="mono" id="sysTxVer">現在: -- / 最新: v1.0.0</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--text-sec);margin-bottom:8px;" data-i18n="tx_update_note">
+              ※Pico① を更新するときだけ、Pico① のUSBケーブルを一時的にPCへ繋いでボタンを押してください。
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btnFlashTxAuto" class="btn btn-primary btn-sm" data-i18n="btn_flash_tx_auto">WebUSB で Pico① をワンクリック更新</button>
+              <button type="button" id="btnTxBootsel" class="btn btn-sm" data-i18n="btn_tx_bootsel">接続中の Pico① を BOOTSEL にする</button>
+              <a href="./biwamasu-mixer-tx.uf2" download="biwamasu-mixer-tx.uf2" class="btn btn-sm" style="text-decoration:none;" data-i18n="btn_dl_tx">公式 TX .uf2 保存</a>
+            </div>
+          </div>
+
+          <div class="fw-box" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <span style="font-weight:600;font-size:12px;" data-i18n="custom_uf2_lbl">手元の .uf2 ファイルを指定して WebUSB 書き込み</span>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="btnContinueWebUsb" class="btn btn-primary btn-sm" style="display:none;" data-i18n="btn_continue_usb">準備完了: RP2350 Boot を選択して書き込み開始</button>
+                <button type="button" id="btnPickLocalUf2" class="btn btn-sm" data-i18n="btn_pick_uf2">.uf2 を選択して書き込む</button>
+              </div>
+              <input type="file" id="fileUf2In" accept=".uf2" style="display:none;">
+            </div>
+            <div class="progress-track"><div id="fwProgress" class="progress-fill"></div></div>
+            <div id="fwLog" class="log-box" data-i18n="fw_idle_msg">待機中。設定プロファイル（全6枠）はファームウェアを更新しても消えずにそのまま維持されます。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Diagnostics & Maintenance -->
+      <div class="panel">
+        <div class="panel-hdr">
+          <div class="panel-title" data-i18n="hdr_diag">ハードウェア診断 &amp; 初期化</div>
+          <button type="button" id="btnFactoryReset" class="btn btn-sm" disabled data-i18n="btn_factory_reset">全6プロファイルを工場出荷状態へ初期化</button>
+        </div>
+        <div class="panel-body">
+          <table class="kv-table">
+            <tbody>
+              <tr><td>Self-Test Status</td><td id="diagSelftest">--</td></tr>
+              <tr><td>Switch2 → Pico② (GP1 RX) Audio Pkts</td><td id="diagUartAudio">--</td></tr>
+              <tr><td>Switch2 → Pico② Status Pkts / CRC Err</td><td id="diagUartErr">--</td></tr>
+              <tr><td>Pico② → Switch2 (GP0 TX) Mic Pkts / HB</td><td id="diagS2Mic">--</td></tr>
+              <tr><td>Underflows (SW / PC / MicSend / OBS)</td><td id="diagUnderflows">--</td></tr>
+              <tr><td>Core 1 SRAM DSP Max ISR (µs)</td><td id="diagIsrUs">--</td></tr>
+              <tr><td>Core 0 Main Loop Max (µs)</td><td id="diagLoopUs">--</td></tr>
+              <tr><td>Onboard Flash Saves</td><td id="diagSaves">--</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- AI / Text Paste Modal -->
+<div id="aiModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="panel-hdr">
+      <div class="panel-title" data-i18n="modal_ai_title">AI イコライザー作成 &amp; Equalizer APO テキスト貼付</div>
+      <button type="button" id="btnCloseModal" class="btn btn-sm">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+        <span style="font-size:12px;color:var(--text-sec);" data-i18n="modal_ai_desc">AIへの依頼文をコピーして ChatGPT / Claude / Gemini に送り、出力された設定テキストを下に貼り付けてください。</span>
+        <button type="button" id="btnCopyPrompt" class="btn btn-sm" data-i18n="btn_copy_prompt">AI依頼文をコピー</button>
+      </div>
+      <textarea id="txtEqPaste" class="code-area" spellcheck="false" placeholder="# Preset: Custom EQ&#10;Preamp: -3.5 dB&#10;Filter 1: ON LSC Fc 100 Hz Gain 3.0 dB Q 0.71&#10;Filter 2: ON PK Fc 1000 Hz Gain -2.0 dB Q 1.41"></textarea>
+      <div id="modalErr" style="color:var(--danger);font-size:12px;min-height:18px;margin-top:6px;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
+        <button type="button" id="btnApplyPaste" class="btn btn-primary" data-i18n="btn_apply_paste">読み込んで適用</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const LATEST_FW_BCD = 0x0100; // v1.0.0
+  const DEFAULT_FC = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 12000, 16000];
+  const FILT_NAMES = ['PK', 'LSC', 'HSC'];
+
+  const I18N = {
+    ja: {
+      tab_tuning: 'ミキサー & EQ',
+      tab_system: 'システム & 更新',
+      unsaved: '未保存の変更',
+      btn_discard: '変更を破棄',
+      btn_save: '本体に保存 (Ctrl+S)',
+      disconnected: '未接続',
+      connected: '接続済',
+      btn_connect: 'デバイス接続',
+      btn_disconnect: '切断',
+      prof_name_lbl: 'プロファイル名:',
+      btn_reset_slot: '初期値に戻す',
+      btn_export_json: 'JSON書出',
+      btn_import_json: 'JSON読込',
+      hdr_mixer: 'チャンネル・ミキサー',
+      btn_test_tone_off: 'L/R テスト音: OFF',
+      btn_test_tone_on: 'L/R テスト音: ON',
+      ch_master: 'マスター出力',
+      ch_master_sub: 'PHONES / LINE OUT',
+      cap_lbl: '最大音量ストッパー (誤操作防止)',
+      ch_game: 'Switch2 ゲーム音',
+      ch_game_sub: 'OBS生音には非干渉',
+      ch_pc: 'PC 音声補正',
+      ch_mic: 'Switch2 マイク送信',
+      hdr_eq: '11バンド・パラメトリック EQ',
+      btn_load_peace: 'Peace読込 (.txt/.peace)',
+      btn_export_peace: 'Peace書出',
+      btn_ai_eq: 'AI作成・テキスト貼付',
+      btn_flat_eq: 'フラット',
+      eq_enable: 'EQ 有効',
+      eq_target_lbl: '適用対象:',
+      eq_target_all: 'Switch2 + PC 全体',
+      eq_target_game: 'Switch2 のみ',
+      btn_auto_preamp: '自動Preamp',
+      eq_graph_hint: 'グラフ上のポイントをドラッグで周波数・Gain調整 / ホイールでQ調整 / ダブルクリックで 0 dB',
+      hdr_fw: 'ファームウェア更新 (Pico 2 H / RP2350)',
+      btn_flash_rx_auto: 'WebUSB で Pico② をワンクリック更新',
+      btn_rx_bootsel: 'BOOTSEL ドライブを開く',
+      btn_dl_rx: '公式 RX .uf2 保存',
+      tx_update_note: '※Pico① を更新するときだけ、Pico① のUSBケーブルを一時的にPCへ繋いでボタンを押してください。',
+      btn_flash_tx_auto: 'WebUSB で Pico① をワンクリック更新',
+      btn_tx_bootsel: '接続中の Pico① を BOOTSEL にする',
+      btn_dl_tx: '公式 TX .uf2 保存',
+      custom_uf2_lbl: '手元の .uf2 ファイルを指定して WebUSB 書き込み',
+      btn_continue_usb: '準備完了: RP2350 Boot を選択して書き込み開始',
+      btn_pick_uf2: '.uf2 を選択して書き込む',
+      fw_idle_msg: '待機中。設定プロファイル（全6枠）はファームウェアを更新しても消えずにそのまま維持されます。',
+      hdr_diag: 'ハードウェア診断 & 初期化',
+      btn_factory_reset: '全6プロファイルを工場出荷状態へ初期化',
+      modal_ai_title: 'AI イコライザー作成 & Equalizer APO テキスト貼付',
+      modal_ai_desc: 'AIへの依頼文をコピーして ChatGPT / Claude / Gemini に送り、出力された設定テキストを下に貼り付けてください。',
+      btn_copy_prompt: 'AI依頼文をコピー',
+      btn_apply_paste: '読み込んで適用',
+      st_rx_ok: 'Switch2 受信 (GP1): 正常',
+      st_rx_wait: 'Switch2 受信 (GP1): 待機中',
+      st_rx_off: 'Switch2 受信 (GP1): --',
+      st_tx_ok: 'Switch2 マイク逆送 (GP0): 正常',
+      st_tx_wait: 'Switch2 マイク逆送 (GP0): 未確認',
+      st_tx_off: 'Switch2 マイク逆送 (GP0): --',
+      st_obs_on: 'OBS 録音: ON',
+      st_obs_wait: 'OBS 録音: 待機',
+      st_obs_off: 'OBS 録音: --',
+      st_mic_on: 'Switch2 ボイチャ: 送信中',
+      st_mic_wait: 'Switch2 ボイチャ: 待機',
+      st_mic_off: 'Switch2 ボイチャ: --',
+      ver_cur: '現在',
+      ver_latest: '最新',
+      ver_unavail: '未受信'
+    },
+    en: {
+      tab_tuning: 'Mixer & EQ',
+      tab_system: 'System & Firmware',
+      unsaved: 'UNSAVED',
+      btn_discard: 'Discard',
+      btn_save: 'Save to Device (Ctrl+S)',
+      disconnected: 'Disconnected',
+      connected: 'Connected',
+      btn_connect: 'Connect Device',
+      btn_disconnect: 'Disconnect',
+      prof_name_lbl: 'Profile Name:',
+      btn_reset_slot: 'Reset Slot',
+      btn_export_json: 'Export JSON',
+      btn_import_json: 'Import JSON',
+      hdr_mixer: 'Channel Mixer',
+      btn_test_tone_off: 'L/R Tone: OFF',
+      btn_test_tone_on: 'L/R Tone: ON',
+      ch_master: 'Master Output',
+      ch_master_sub: 'PHONES / LINE OUT',
+      cap_lbl: 'Max Volume Safety Cap',
+      ch_game: 'Switch 2 Game Audio',
+      ch_game_sub: 'Pre-EQ OBS unaffected',
+      ch_pc: 'PC Audio Trim',
+      ch_mic: 'Mic Send to Switch 2',
+      hdr_eq: '11-Band Parametric EQ',
+      btn_load_peace: 'Load Peace (.txt/.peace)',
+      btn_export_peace: 'Export Peace',
+      btn_ai_eq: 'AI Prompt / Paste Text',
+      btn_flat_eq: 'Flatten',
+      eq_enable: 'Enable EQ',
+      eq_target_lbl: 'Target:',
+      eq_target_all: 'Switch 2 + PC Mix',
+      eq_target_game: 'Switch 2 Only',
+      btn_auto_preamp: 'Auto Preamp',
+      eq_graph_hint: 'Drag nodes to adjust Freq & Gain / Mouse wheel for Q / Double-click node for 0 dB',
+      hdr_fw: 'Firmware Update (Pico 2 H / RP2350)',
+      btn_flash_rx_auto: '1-Click WebUSB Update (Pico 2 RX)',
+      btn_rx_bootsel: 'Enter BOOTSEL Drive',
+      btn_dl_rx: 'Download RX .uf2',
+      tx_update_note: '* To update Pico 1 (TX), temporarily plug Pico 1 into a PC USB port and click below.',
+      btn_flash_tx_auto: '1-Click WebUSB Update (Pico 1 TX)',
+      btn_tx_bootsel: 'Put Connected Pico 1 into BOOTSEL',
+      btn_dl_tx: 'Download TX .uf2',
+      custom_uf2_lbl: 'Flash Local .uf2 Binary via WebUSB',
+      btn_continue_usb: 'Ready: Select RP2350 Boot & Flash',
+      btn_pick_uf2: 'Select .uf2 & Flash',
+      fw_idle_msg: 'Ready. All 6 onboard profiles are preserved across firmware updates.',
+      hdr_diag: 'Hardware Telemetry & Reset',
+      btn_factory_reset: 'Factory Reset All 6 Profiles',
+      modal_ai_title: 'AI EQ Generator & Equalizer APO Text Import',
+      modal_ai_desc: 'Copy the prompt to ChatGPT / Claude / Gemini, then paste the generated Equalizer APO block below.',
+      btn_copy_prompt: 'Copy AI Prompt',
+      btn_apply_paste: 'Parse & Apply',
+      st_rx_ok: 'Switch 2 RX (GP1): Locked',
+      st_rx_wait: 'Switch 2 RX (GP1): Waiting',
+      st_rx_off: 'Switch 2 RX (GP1): --',
+      st_tx_ok: 'Switch 2 Mic TX (GP0): OK',
+      st_tx_wait: 'Switch 2 Mic TX (GP0): Unverified',
+      st_tx_off: 'Switch 2 Mic TX (GP0): --',
+      st_obs_on: 'OBS Capture: ON',
+      st_obs_wait: 'OBS Capture: Idle',
+      st_obs_off: 'OBS Capture: --',
+      st_mic_on: 'Switch 2 Voice Chat: Active',
+      st_mic_wait: 'Switch 2 Voice Chat: Idle',
+      st_mic_off: 'Switch 2 Voice Chat: --',
+      ver_cur: 'Current',
+      ver_latest: 'Latest',
+      ver_unavail: 'N/A'
+    }
+  };
+
+  function makeDefaultBands() {
+    return DEFAULT_FC.map((fc, i) => ({
+      type: i === 0 ? 1 : (i === 10 ? 2 : 0),
+      enabled: true,
+      fc: fc,
+      gain: 0.0,
+      q: (i === 0 || i === 10) ? 0.71 : 1.41
+    }));
+  }
+
+  const state = {
+    lang: 'ja',
+    dev: null,
+    ioBusy: false,
+    pollTimer: null,
+    diagTick: 0,
+    activeSlot: 0,
+    slotNames: ['Profile 1', 'Profile 2', 'Profile 3', 'Profile 4', 'Profile 5', 'Profile 6'],
+    liveName: 'Profile 1',
+    dirty: false,
+    testTone: false,
+    eqEnabled: false,
+    eqTarget: 0, // 0=All, 1=GameOnly
+    capEnabled: false,
+    masterDb: -45.0,
+    masterCapDb: -15.0,
+    gameDb: 0.0,
+    pcDb: 0.0,
+    micDb: 0.0,
+    preampDb: 0.0,
+    userMute: 0, // bit0=master, 1=game, 2=pc, 3=mic
+    winSpkDb: 0.0,
+    winChatDb: 0.0,
+    winMuteFlags: 0,
+    rxBcd: 0,
+    txBcd: 0,
+    links: { rxOk: false, txOk: false, swMic: false, obs: false, spk: false, chat: false },
+    clips: 0,
+    saves: 0,
+    selectedBand: 0,
+    bands: makeDefaultBands(),
+    holds: { outL: 0, outR: 0, swL: 0, swR: 0, pcL: 0, pcR: 0, chat: 0 },
+    editingControl: false,
+    paramDebounce: null,
+    bandDebounce: null,
+    pendingBands: new Set(),
+    lastSelftestLine: 0,
+    fwTouched: false
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  // Check WebHID availability & Secure Context
+  if (!('hid' in navigator)) {
+    const bw = $('browserWarn');
+    bw.classList.add('show');
+    bw.textContent = window.isSecureContext
+      ? 'お使いのブラウザは WebHID に非対応です。Google Chrome / Microsoft Edge / Vivaldi 等の Chromium 系ブラウザで開いてください。'
+      : 'ローカルファイルの直接起動 (file://) ではブラウザのセキュリティ制限により WebHID が無効化されます。GitHub Pages (HTTPS) または localhost 経由で開いてください。';
+  }
+
+  function formatBcd(bcd) {
+    if (!bcd) return '--';
+    const mh = (bcd >> 12) & 0xf, ml = (bcd >> 8) & 0xf, mn = (bcd >> 4) & 0xf, pt = bcd & 0xf;
+    const maj = (mh > 9 || ml > 9) ? ((bcd >> 8) & 0xff) : (mh * 10 + ml);
+    return `v${maj}.${mn}.${pt}`;
+  }
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  function applyLang(lang) {
+    state.lang = lang;
+    document.documentElement.lang = lang;
+    $('langJa').classList.toggle('active', lang === 'ja');
+    $('langEn').classList.toggle('active', lang === 'en');
+    const dict = I18N[lang];
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (el.id === 'fwLog' && state.fwTouched) return;
+      if (dict[key]) el.textContent = dict[key];
+    });
+    updateConnectionUi();
+    updateStatusHeader(0, state.lastSelftestLine);
+  }
+
+  $('langJa').addEventListener('click', () => applyLang('ja'));
+  $('langEn').addEventListener('click', () => applyLang('en'));
+
+  // Tabs
+  document.querySelectorAll('.nav-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+      btn.classList.add('active');
+      $('tab-' + btn.dataset.tab).classList.add('active');
+      if (btn.dataset.tab === 'tuning') drawEqGraph();
+    });
+  });
+
+  // Build Profile Buttons & 11-Band Table
+  function renderProfileStrip() {
+    const wrap = $('profileSlots');
+    wrap.textContent = '';
+    for (let i = 0; i < 6; i++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'slot-btn' + (state.activeSlot === i ? ' active' : '');
+      b.disabled = !state.dev;
+      const num = document.createElement('span');
+      num.className = 'slot-num';
+      num.textContent = `P${i + 1}`;
+      const nm = document.createElement('span');
+      nm.textContent = (state.activeSlot === i ? state.liveName : state.slotNames[i]) || `Profile ${i + 1}`;
+      b.append(num, nm);
+      b.addEventListener('click', () => switchSlot(i));
+      wrap.appendChild(b);
+    }
+  }
+
+  function buildEqTable() {
+    const tb = $('eqTableBody');
+    tb.textContent = '';
+    for (let i = 0; i < 11; i++) {
+      const tr = document.createElement('tr');
+      tr.id = `eqRow${i}`;
+      if (i === state.selectedBand) tr.classList.add('selected');
+      tr.addEventListener('click', () => {
+        state.selectedBand = i;
+        syncEqRowHighlight();
+        drawEqGraph();
+      });
+
+      const tdIdx = document.createElement('td');
+      tdIdx.className = 'mono';
+      tdIdx.textContent = String(i + 1);
+
+      const tdOn = document.createElement('td');
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.id = `eqOn${i}`;
+      chk.checked = state.bands[i].enabled;
+      chk.disabled = !state.dev;
+      chk.addEventListener('change', () => {
+        state.bands[i].enabled = chk.checked;
+        onSingleBandEdited(i);
+      });
+      tdOn.appendChild(chk);
+
+      const tdType = document.createElement('td');
+      const sel = document.createElement('select');
+      sel.className = 'eq-sel';
+      sel.id = `eqType${i}`;
+      sel.disabled = !state.dev;
+      FILT_NAMES.forEach((n, code) => {
+        const opt = document.createElement('option');
+        opt.value = String(code);
+        opt.textContent = n;
+        sel.appendChild(opt);
+      });
+      sel.value = String(state.bands[i].type);
+      sel.addEventListener('change', () => {
+        const nt = parseInt(sel.value, 10);
+        state.bands[i].type = nt;
+        if (nt !== 0 && state.bands[i].q === 1.41) state.bands[i].q = 0.71;
+        if (nt === 0 && state.bands[i].q === 0.71) state.bands[i].q = 1.41;
+        syncEqTableFromState();
+        onSingleBandEdited(i);
+      });
+      tdType.appendChild(sel);
+
+      const tdFc = document.createElement('td');
+      const inpFc = document.createElement('input');
+      inpFc.type = 'number';
+      inpFc.className = 'eq-num';
+      inpFc.id = `eqFc${i}`;
+      inpFc.min = '10'; inpFc.max = '23500'; inpFc.step = '1';
+      inpFc.value = String(state.bands[i].fc);
+      inpFc.disabled = !state.dev;
+      inpFc.addEventListener('change', () => {
+        state.bands[i].fc = clamp(parseFloat(inpFc.value) || 1000, 10, 23500);
+        inpFc.value = String(Math.round(state.bands[i].fc * 10) / 10);
+        onSingleBandEdited(i);
+      });
+      tdFc.appendChild(inpFc);
+
+      const tdGain = document.createElement('td');
+      const inpGain = document.createElement('input');
+      inpGain.type = 'number';
+      inpGain.className = 'eq-num';
+      inpGain.id = `eqGain${i}`;
+      inpGain.min = '-30'; inpGain.max = '24'; inpGain.step = '0.1';
+      inpGain.value = state.bands[i].gain.toFixed(1);
+      inpGain.disabled = !state.dev;
+      inpGain.addEventListener('change', () => {
+        state.bands[i].gain = clamp(parseFloat(inpGain.value) || 0, -30, 24);
+        inpGain.value = state.bands[i].gain.toFixed(2).replace(/\.?0+$/, (m) => m === '.00' ? '.0' : m);
+        onSingleBandEdited(i);
+      });
+      tdGain.appendChild(inpGain);
+
+      const tdQ = document.createElement('td');
+      const inpQ = document.createElement('input');
+      inpQ.type = 'number';
+      inpQ.className = 'eq-num';
+      inpQ.id = `eqQ${i}`;
+      inpQ.min = '0.1'; inpQ.max = '20'; inpQ.step = '0.05';
+      inpQ.value = state.bands[i].q.toFixed(2);
+      inpQ.disabled = !state.dev;
+      inpQ.addEventListener('change', () => {
+        state.bands[i].q = clamp(parseFloat(inpQ.value) || 1.41, 0.1, 20);
+        inpQ.value = state.bands[i].q.toFixed(2);
+        onSingleBandEdited(i);
+      });
+      tdQ.appendChild(inpQ);
+
+      tr.append(tdIdx, tdOn, tdType, tdFc, tdGain, tdQ);
+      tb.appendChild(tr);
+    }
+  }
+
+  function syncEqRowHighlight() {
+    for (let i = 0; i < 11; i++) {
+      const r = $(`eqRow${i}`);
+      if (r) r.classList.toggle('selected', i === state.selectedBand);
+    }
+  }
+
+  function syncEqTableFromState() {
+    for (let i = 0; i < 11; i++) {
+      const b = state.bands[i];
+      if ($(`eqOn${i}`)) {
+        $(`eqOn${i}`).checked = b.enabled;
+        $(`eqOn${i}`).disabled = !state.dev;
+        $(`eqType${i}`).value = String(b.type);
+        $(`eqType${i}`).disabled = !state.dev;
+        $(`eqFc${i}`).value = String(Math.round(b.fc * 10) / 10);
+        $(`eqFc${i}`).disabled = !state.dev;
+        $(`eqGain${i}`).value = b.gain.toFixed(1);
+        $(`eqGain${i}`).disabled = !state.dev;
+        $(`eqQ${i}`).value = b.q.toFixed(2);
+        $(`eqQ${i}`).disabled = !state.dev;
+      }
+    }
+  }
+
+  // Digital RBJ Biquad Math (48 kHz) for accurate Nyquist graph & Auto-Preamp
+  function computeBiquad(b) {
+    if (!b.enabled || Math.abs(b.gain) < 0.0005) return [1, 0, 0, 0, 0];
+    const fs = 48000.0;
+    const A = Math.pow(10.0, b.gain / 40.0);
+    const w0 = 2.0 * Math.PI * b.fc / fs;
+    const cw = Math.cos(w0), sw = Math.sin(w0);
+    const alpha = sw / (2.0 * b.q);
+    let b0, b1, b2, a0, a1, a2;
+    if (b.type === 0) {
+      b0 = 1 + alpha * A; b1 = -2 * cw; b2 = 1 - alpha * A;
+      a0 = 1 + alpha / A; a1 = -2 * cw; a2 = 1 - alpha / A;
+    } else if (b.type === 1) {
+      const sa = 2 * Math.sqrt(A) * alpha;
+      b0 = A * ((A + 1) - (A - 1) * cw + sa);
+      b1 = 2 * A * ((A - 1) - (A + 1) * cw);
+      b2 = A * ((A + 1) - (A - 1) * cw - sa);
+      a0 = (A + 1) + (A - 1) * cw + sa;
+      a1 = -2 * ((A - 1) + (A + 1) * cw);
+      a2 = (A + 1) + (A - 1) * cw - sa;
+    } else {
+      const sa = 2 * Math.sqrt(A) * alpha;
+      b0 = A * ((A + 1) + (A - 1) * cw + sa);
+      b1 = -2 * A * ((A - 1) + (A + 1) * cw);
+      b2 = A * ((A + 1) + (A - 1) * cw - sa);
+      a0 = (A + 1) - (A - 1) * cw + sa;
+      a1 = 2 * ((A - 1) - (A + 1) * cw);
+      a2 = (A + 1) - (A - 1) * cw - sa;
+    }
+    return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0];
+  }
+
+  function magDbForCoeffs(coeffs, hz) {
+    const w = 2.0 * Math.PI * hz / 48000.0;
+    const c1 = Math.cos(-w), s1 = Math.sin(-w);
+    const c2 = c1 * c1 - s1 * s1, s2 = 2 * c1 * s1;
+    let totalMag = 1.0;
+    for (let i = 0; i < coeffs.length; i++) {
+      const [b0, b1, b2, a1, a2] = coeffs[i];
+      const nr = b0 + b1 * c1 + b2 * c2;
+      const ni = b1 * s1 + b2 * s2;
+      const dr = 1.0 + a1 * c1 + a2 * c2;
+      const di = a1 * s1 + a2 * s2;
+      const num = nr * nr + ni * ni;
+      const den = dr * dr + di * di;
+      totalMag *= Math.sqrt(num / (den || 1e-30));
+    }
+    return 20.0 * Math.log10(Math.max(totalMag, 1e-6));
+  }
+
+  // Interactive EQ Canvas (Adrenalin Tuning Curve Style)
+  const eqCanvas = $('eqCanvas');
+  const eqCtx = eqCanvas.getContext('2d');
+  let dragBand = -1;
+
+  function freqToX(hz, w) {
+    const minL = Math.log10(20), maxL = Math.log10(20000);
+    return 40 + ((Math.log10(clamp(hz, 20, 20000)) - minL) / (maxL - minL)) * (w - 54);
+  }
+  function xToFreq(x, w) {
+    const minL = Math.log10(20), maxL = Math.log10(20000);
+    const t = clamp((x - 40) / Math.max(1, w - 54), 0, 1);
+    return Math.pow(10, minL + t * (maxL - minL));
+  }
+  function dbToY(db, h) {
+    const t = (24.0 - clamp(db, -24, 24)) / 48.0;
+    return 12 + t * (h - 32);
+  }
+  function yToDb(y, h) {
+    const t = clamp((y - 12) / Math.max(1, h - 32), 0, 1);
+    return 24.0 - t * 48.0;
+  }
+
+  function drawEqGraph() {
+    const rect = eqCanvas.parentElement.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = window.devicePixelRatio || 1;
+    eqCanvas.width = Math.round(rect.width * dpr);
+    eqCanvas.height = Math.round(rect.height * dpr);
+    eqCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const w = rect.width, h = rect.height;
+
+    eqCtx.fillStyle = '#101318';
+    eqCtx.fillRect(0, 0, w, h);
+
+    // Grid lines
+    const gridFreqs = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+    eqCtx.lineWidth = 1;
+    eqCtx.font = '10px Consolas, monospace';
+    gridFreqs.forEach(f => {
+      const x = Math.round(freqToX(f, w)) + 0.5;
+      eqCtx.strokeStyle = '#1f2530';
+      eqCtx.beginPath(); eqCtx.moveTo(x, 12); eqCtx.lineTo(x, h - 20); eqCtx.stroke();
+      eqCtx.fillStyle = '#646d7e';
+      const lbl = f >= 1000 ? `${f / 1000}k` : String(f);
+      eqCtx.fillText(lbl, x - 8, h - 6);
+    });
+
+    [-24, -12, 0, 12, 24].forEach(db => {
+      const y = Math.round(dbToY(db, h)) + 0.5;
+      eqCtx.strokeStyle = db === 0 ? '#363f50' : '#1f2530';
+      eqCtx.beginPath(); eqCtx.moveTo(40, y); eqCtx.lineTo(w - 14, y); eqCtx.stroke();
+      eqCtx.fillStyle = '#646d7e';
+      eqCtx.fillText((db > 0 ? `+${db}` : String(db)), 8, y + 3);
+    });
+
+    const coeffs = state.bands.map(computeBiquad);
+    const plotW = Math.max(10, Math.floor(w - 54));
+    let maxPeakDb = -120;
+    const pts = [];
+    for (let px = 0; px <= plotW; px += 2) {
+      const x = 40 + px;
+      const hz = xToFreq(x, w);
+      const rawDb = magDbForCoeffs(coeffs, hz) + state.preampDb;
+      if (rawDb > maxPeakDb) maxPeakDb = rawDb;
+      pts.push([x, dbToY(rawDb, h)]);
+    }
+
+    const peakEl = $('eqPeakReadout');
+    peakEl.textContent = `Peak: ${maxPeakDb >= 0 ? '+' : ''}${maxPeakDb.toFixed(1)} dB`;
+    peakEl.style.color = maxPeakDb > 0.15 ? 'var(--danger)' : 'var(--text-sec)';
+
+    const zeroY = dbToY(0, h);
+    // Fill under composite curve
+    eqCtx.beginPath();
+    eqCtx.moveTo(pts[0][0], zeroY);
+    for (let i = 0; i < pts.length; i++) eqCtx.lineTo(pts[i][0], pts[i][1]);
+    eqCtx.lineTo(pts[pts.length - 1][0], zeroY);
+    eqCtx.closePath();
+    eqCtx.fillStyle = state.eqEnabled ? 'rgba(224, 37, 50, 0.15)' : 'rgba(154, 163, 180, 0.08)';
+    eqCtx.fill();
+
+    // Selected single band trace
+    if (state.selectedBand >= 0 && state.selectedBand < 11) {
+      const sc = [coeffs[state.selectedBand]];
+      eqCtx.beginPath();
+      for (let px = 0; px <= plotW; px += 3) {
+        const x = 40 + px;
+        const y = dbToY(magDbForCoeffs(sc, xToFreq(x, w)), h);
+        if (px === 0) eqCtx.moveTo(x, y); else eqCtx.lineTo(x, y);
+      }
+      eqCtx.strokeStyle = 'rgba(236, 239, 244, 0.28)';
+      eqCtx.lineWidth = 1;
+      eqCtx.stroke();
+    }
+
+    // Main composite curve
+    eqCtx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      if (i === 0) eqCtx.moveTo(pts[i][0], pts[i][1]);
+      else eqCtx.lineTo(pts[i][0], pts[i][1]);
+    }
+    eqCtx.strokeStyle = state.eqEnabled ? '#e02532' : '#6f788a';
+    eqCtx.lineWidth = 2;
+    eqCtx.stroke();
+
+    // Band Handles
+    for (let i = 0; i < 11; i++) {
+      const b = state.bands[i];
+      const x = freqToX(b.fc, w);
+      const y = dbToY(b.gain, h);
+      const sel = (i === state.selectedBand);
+      eqCtx.fillStyle = !b.enabled ? '#2b313e' : (sel ? '#e02532' : '#eceff4');
+      eqCtx.strokeStyle = '#0d0f13';
+      eqCtx.lineWidth = 1.5;
+      const sz = sel ? 5.5 : 4.2;
+      eqCtx.beginPath();
+      eqCtx.rect(x - sz, y - sz, sz * 2, sz * 2);
+      eqCtx.fill();
+      eqCtx.stroke();
+    }
+  }
+
+  window.addEventListener('resize', drawEqGraph);
+
+  function hitTestNode(mx, my) {
+    const rect = eqCanvas.getBoundingClientRect();
+    let best = -1, bestD = 196;
+    for (let i = 0; i < 11; i++) {
+      const dx = mx - freqToX(state.bands[i].fc, rect.width);
+      const dy = my - dbToY(state.bands[i].gain, rect.height);
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestD) { bestD = d2; best = i; }
+    }
+    return best;
+  }
+
+  eqCanvas.addEventListener('pointerdown', (e) => {
+    if (!state.dev) return;
+    const rect = eqCanvas.getBoundingClientRect();
+    const hit = hitTestNode(e.clientX - rect.left, e.clientY - rect.top);
+    if (hit >= 0) {
+      dragBand = hit;
+      state.selectedBand = hit;
+      syncEqRowHighlight();
+      eqCanvas.setPointerCapture(e.pointerId);
+      drawEqGraph();
+    }
+  });
+
+  eqCanvas.addEventListener('pointermove', (e) => {
+    if (dragBand < 0 || !state.dev) return;
+    const rect = eqCanvas.getBoundingClientRect();
+    const fc = Math.round(xToFreq(e.clientX - rect.left, rect.width));
+    const gdb = Math.round(yToDb(e.clientY - rect.top, rect.height) * 10) / 10;
+    state.bands[dragBand].fc = clamp(fc, 20, 20000);
+    state.bands[dragBand].gain = clamp(gdb, -24, 24);
+    syncEqTableFromState();
+    drawEqGraph();
+    scheduleBandSend(dragBand);
+  });
+
+  eqCanvas.addEventListener('pointerup', () => { dragBand = -1; });
+  eqCanvas.addEventListener('dblclick', (e) => {
+    if (!state.dev) return;
+    const rect = eqCanvas.getBoundingClientRect();
+    const hit = hitTestNode(e.clientX - rect.left, e.clientY - rect.top);
+    if (hit >= 0) {
+      state.bands[hit].gain = 0.0;
+      syncEqTableFromState();
+      onSingleBandEdited(hit);
+    }
+  });
+  eqCanvas.addEventListener('wheel', (e) => {
+    if (!state.dev) return;
+    const rect = eqCanvas.getBoundingClientRect();
+    const hit = hitTestNode(e.clientX - rect.left, e.clientY - rect.top);
+    const idx = hit >= 0 ? hit : state.selectedBand;
+    if (idx >= 0) {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.08 : (1 / 1.08);
+      state.bands[idx].q = Math.round(clamp(state.bands[idx].q * factor, 0.1, 20) * 100) / 100;
+      syncEqTableFromState();
+      onSingleBandEdited(idx);
+    }
+  }, { passive: false });
+
+  // WebHID Protocol Helpers (UAP2)
+  async function withHidLock(fn) {
+    while (state.ioBusy) await new Promise(r => setTimeout(r, 4));
+    state.ioBusy = true;
+    try { return await fn(); }
+    finally { state.ioBusy = false; }
+  }
+
+  async function sendHidCmd(bytes) {
+    if (!state.dev || !state.dev.opened) return;
+    const buf = new Uint8Array(63);
+    buf.set(bytes.slice(0, 63));
+    await state.dev.sendFeatureReport(0, buf);
+  }
+
+  function normalizeReportView(dv) {
+    // Handle both 64-byte (leading reportId 0x00) and 63-byte DataViews across OSes
+    if (dv.byteLength >= 64 && dv.getUint8(0) === 0 && dv.getUint8(1) === 0x55 && dv.getUint8(2) === 0x41) {
+      return new DataView(dv.buffer, dv.byteOffset + 1, 63);
+    }
+    return new DataView(dv.buffer, dv.byteOffset, Math.min(dv.byteLength, 63));
+  }
+
+  async function readHidPage(page) {
+    return withHidLock(async () => {
+      for (let retry = 0; retry < 4; retry++) {
+        await sendHidCmd([0x10, page]);
+        const rawDv = await state.dev.receiveFeatureReport(0);
+        const dv = normalizeReportView(rawDv);
+        const sig = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+        if (sig === 'UAP2' && dv.getUint8(4) === 2 && dv.getUint8(5) === page) {
+          return dv;
+        }
+      }
+      throw new Error(`Failed reading UAP2 page ${page}`);
+    });
+  }
+
+  function decodeUtf8Null(dv, offset, maxLen) {
+    const arr = [];
+    for (let i = 0; i < maxLen; i++) {
+      const b = dv.getUint8(offset + i);
+      if (b === 0) break;
+      arr.push(b);
+    }
+    return new TextDecoder('utf-8').decode(new Uint8Array(arr));
+  }
+
+  function encodeBand12(b) {
+    const arr = new Uint8Array(12);
+    const dv = new DataView(arr.buffer);
+    dv.setUint8(0, b.type & 3);
+    dv.setUint8(1, b.enabled ? 1 : 0);
+    dv.setInt16(2, Math.round(clamp(b.gain, -30, 24) * 100), true);
+    dv.setFloat32(4, clamp(b.fc, 10, 23500), true);
+    dv.setFloat32(8, clamp(b.q, 0.1, 20), true);
+    return arr;
+  }
+
+  function decodeBand12(dv, offset) {
+    return {
+      type: dv.getUint8(offset),
+      enabled: dv.getUint8(offset + 1) !== 0,
+      gain: Math.round((dv.getInt16(offset + 2, true) / 100.0) * 100) / 100,
+      fc: Math.round(dv.getFloat32(offset + 4, true) * 10) / 10,
+      q: Math.round(dv.getFloat32(offset + 8, true) * 100) / 100
+    };
+  }
+
+  async function syncFullDeviceState() {
+    if (!state.dev) return;
+    const p0 = await readHidPage(0);
+    parsePage0(p0, true);
+    const p1 = await readHidPage(1);
+    state.liveName = decodeUtf8Null(p1, 8, 32) || `Profile ${state.activeSlot + 1}`;
+    for (let s = 0; s < 6; s++) {
+      const ps = await readHidPage(2 + s);
+      state.slotNames[s] = decodeUtf8Null(ps, 24, 32) || `Profile ${s + 1}`;
+    }
+    const p8 = await readHidPage(8);
+    const p9 = await readHidPage(9);
+    const p10 = await readHidPage(10);
+    for (let k = 0; k < 4; k++) state.bands[k] = decodeBand12(p8, 8 + k * 12);
+    for (let k = 0; k < 4; k++) state.bands[4 + k] = decodeBand12(p9, 8 + k * 12);
+    for (let k = 0; k < 3; k++) state.bands[8 + k] = decodeBand12(p10, 8 + k * 12);
+    syncControlsFromState();
+    syncEqTableFromState();
+    renderProfileStrip();
+    drawEqGraph();
+  }
+
+  function parsePage0(dv, syncInputs) {
+    const st = dv.getUint8(6);
+    const sb = dv.getUint8(7);
+    const ext = dv.getUint8(62);
+
+    state.links.obs   = (st & 1) !== 0;
+    state.links.spk   = (st & 2) !== 0;
+    state.links.chat  = (st & 4) !== 0;
+    state.links.rxOk  = (st & 8) !== 0;
+    state.links.txOk  = (st & 16) !== 0;
+    state.links.swMic = (st & 32) !== 0;
+    state.dirty       = (st & 128) !== 0;
+
+    state.activeSlot  = sb & 7;
+    state.testTone    = (sb & 64) !== 0;
+    state.eqEnabled   = (sb & 128) !== 0;
+    state.eqTarget    = ext & 1;
+    state.capEnabled  = ((ext >> 1) & 1) !== 0;
+    state.userMute    = (ext >> 2) & 0x0f;
+
+    state.rxBcd       = dv.getUint16(60, true);
+    state.txBcd       = dv.getUint16(26, true);
+    state.winSpkDb    = dv.getInt16(20, true) / 100.0;
+    state.winChatDb   = dv.getInt16(22, true) / 100.0;
+    state.winMuteFlags = dv.getUint8(24);
+    state.clips       = dv.getUint32(44, true);
+    state.saves       = dv.getUint32(48, true);
+
+    if (syncInputs && !state.editingControl) {
+      state.masterDb    = dv.getInt16(8, true) / 100.0;
+      state.masterCapDb = dv.getInt16(10, true) / 100.0;
+      state.gameDb      = dv.getInt16(12, true) / 100.0;
+      state.pcDb        = dv.getInt16(14, true) / 100.0;
+      state.micDb       = dv.getInt16(16, true) / 100.0;
+      state.preampDb    = dv.getInt16(18, true) / 100.0;
+    }
+
+    updateMeters({
+      swL:  dv.getUint16(28, true),
+      swR:  dv.getUint16(30, true),
+      pcL:  dv.getUint16(32, true),
+      pcR:  dv.getUint16(34, true),
+      chat: dv.getUint16(36, true),
+      outL: dv.getUint16(38, true),
+      outR: dv.getUint16(40, true)
+    });
+
+    updateStatusHeader(dv.getUint32(52, true), dv.getUint32(56, true));
+  }
+
+  function peakToPct(pk) {
+    if (pk <= 1) return 0;
+    const db = 20.0 * Math.log10(pk / 32768.0);
+    return clamp(((db + 60.0) / 60.0) * 100.0, 0, 100);
+  }
+
+  function renderOneMeter(fillId, holdId, holdKey, pk) {
+    const pct = peakToPct(pk);
+    state.holds[holdKey] = Math.max(pct, state.holds[holdKey] * 0.94 - 0.35);
+    const el = $(fillId);
+    el.style.width = `${pct.toFixed(1)}%`;
+    el.classList.toggle('clip', pct >= 99.2);
+    el.classList.toggle('hot', pct >= 85 && pct < 99.2);
+    $(holdId).style.left = `${clamp(state.holds[holdKey], 0, 99.5).toFixed(1)}%`;
+  }
+
+  function updateMeters(m) {
+    renderOneMeter('mtrSwL', 'hldSwL', 'swL', m.swL);
+    renderOneMeter('mtrSwR', 'hldSwR', 'swR', m.swR);
+    renderOneMeter('mtrPcL', 'hldPcL', 'pcL', m.pcL);
+    renderOneMeter('mtrPcR', 'hldPcR', 'pcR', m.pcR);
+    renderOneMeter('mtrChat', 'hldChat', 'chat', m.chat);
+    renderOneMeter('mtrOutL', 'hldOutL', 'outL', m.outL);
+    renderOneMeter('mtrOutR', 'hldOutR', 'outR', m.outR);
+  }
+
+  function updateStatusHeader(uartErrs, selftestLine) {
+    state.lastSelftestLine = selftestLine;
+    const dict = I18N[state.lang];
+    const connected = !!(state.dev && state.dev.opened);
+    $('dirtyBadge').classList.toggle('visible', state.dirty);
+    $('btnRevert').disabled = !connected || !state.dirty;
+    $('btnSave').disabled = !connected;
+
+    if (!connected) {
+      $('dotRxLink').className = 'dot';
+      $('txtRxLink').textContent = dict.st_rx_off;
+      $('dotTxLink').className = 'dot';
+      $('txtTxLink').textContent = dict.st_tx_off;
+      $('dotObs').className = 'dot';
+      $('txtObs').textContent = dict.st_obs_off;
+      $('dotSwMic').className = 'dot';
+      $('txtSwMic').textContent = dict.st_mic_off;
+      $('txtVersions').textContent = 'RX: -- / TX: --';
+      $('sysRxVer').textContent = `${dict.ver_cur}: -- / ${dict.ver_latest}: ${formatBcd(LATEST_FW_BCD)}`;
+      $('sysTxVer').textContent = `${dict.ver_cur}: -- / ${dict.ver_latest}: ${formatBcd(LATEST_FW_BCD)}`;
+      updateToneBtn();
+      return;
+    }
+
+    $('dotRxLink').className = 'dot ' + (state.links.rxOk ? 'ok' : 'warn');
+    $('txtRxLink').textContent = state.links.rxOk ? dict.st_rx_ok : dict.st_rx_wait;
+
+    $('dotTxLink').className = 'dot ' + (state.links.txOk ? 'ok' : (state.links.rxOk ? 'warn' : ''));
+    $('txtTxLink').textContent = state.links.txOk ? dict.st_tx_ok : dict.st_tx_wait;
+
+    $('dotObs').className = 'dot ' + (state.links.obs ? 'ok' : '');
+    $('txtObs').textContent = state.links.obs ? dict.st_obs_on : dict.st_obs_wait;
+
+    $('dotSwMic').className = 'dot ' + (state.links.swMic ? 'ok' : '');
+    $('txtSwMic').textContent = state.links.swMic ? dict.st_mic_on : dict.st_mic_wait;
+
+    const rxV = formatBcd(state.rxBcd);
+    const txV = state.links.rxOk && state.txBcd ? formatBcd(state.txBcd) : dict.ver_unavail;
+    $('txtVersions').textContent = `RX: ${rxV} / TX: ${txV}`;
+    $('sysRxVer').textContent = `${dict.ver_cur}: ${rxV} / ${dict.ver_latest}: ${formatBcd(LATEST_FW_BCD)}`;
+    $('sysTxVer').textContent = `${dict.ver_cur}: ${txV} / ${dict.ver_latest}: ${formatBcd(LATEST_FW_BCD)}`;
+
+    $('txtClips').textContent = `Clip: ${state.clips}`;
+    $('txtClips').style.color = state.clips > 0 ? 'var(--danger)' : 'var(--text-sec)';
+    $('txtWinVol').textContent = `Win: ${state.winSpkDb.toFixed(1)} dB${(state.winMuteFlags & 1) ? ' (MUTE)' : ''}`;
+    $('txtChatWinVol').textContent = `Win: ${state.winChatDb.toFixed(1)} dB${(state.winMuteFlags & 4) ? ' (MUTE)' : ''}`;
+    $('diagSelftest').textContent = selftestLine === 0 ? 'PASS (0)' : `FAIL (line ${selftestLine})`;
+    $('diagSaves').textContent = String(state.saves);
+    updateToneBtn();
+  }
+
+  async function pollLoop() {
+    if (!state.dev || !state.dev.opened) return;
+    try {
+      const p0 = await readHidPage(0);
+      parsePage0(p0, false);
+      state.diagTick = (state.diagTick + 1) % 20;
+      if (state.diagTick === 0 && $('tab-system').classList.contains('active')) {
+        const p1 = await readHidPage(1);
+        const p11 = await readHidPage(11);
+        $('diagUartAudio').textContent = String(p11.getUint32(8, true));
+        $('diagUartErr').textContent = `${p11.getUint32(12, true)} / ${p11.getUint32(16, true)}`;
+        $('diagS2Mic').textContent = `${p11.getUint32(20, true)} / ${p11.getUint32(24, true)}`;
+        $('diagUnderflows').textContent = `${p11.getUint32(36, true)} / ${p11.getUint32(40, true)} / ${p11.getUint32(44, true)} / ${p11.getUint32(32, true)}`;
+        $('diagIsrUs').textContent = `${p1.getUint32(52, true)} µs`;
+        $('diagLoopUs').textContent = `${p1.getUint32(56, true)} µs`;
+      }
+    } catch (_) {
+      // Device disconnected or entered BOOTSEL
+    }
+  }
+
+  function setControlsEnabled(on) {
+    const ids = [
+      'inpProfileName', 'btnResetSlot', 'btnExportJson', 'btnImportJson',
+      'btnClearClips', 'btnToneQuick', 'numMaster', 'sldMaster', 'muteMaster',
+      'chkCap', 'numCap', 'numGame', 'sldGame', 'muteGame', 'numPc', 'sldPc', 'mutePc',
+      'numMic', 'sldMic', 'muteMic', 'btnLoadPeace', 'btnExportPeace', 'btnAiModal',
+      'btnFlatEq', 'chkEq', 'segTargetAll', 'segTargetGame', 'numPreamp', 'btnAutoPreamp',
+      'btnRxBootsel', 'btnFactoryReset'
+    ];
+    ids.forEach(id => { if ($(id)) $(id).disabled = !on; });
+    syncEqTableFromState();
+    renderProfileStrip();
+  }
+
+  function syncControlsFromState() {
+    $('inpProfileName').value = state.liveName;
+    const effMax = state.capEnabled ? state.masterCapDb : 6.0;
+    $('sldMaster').max = String(effMax);
+    if (state.capEnabled && state.masterDb > state.masterCapDb) state.masterDb = state.masterCapDb;
+    $('sldMaster').value = String(state.masterDb);
+    $('numMaster').value = state.masterDb.toFixed(1);
+    $('chkCap').checked = state.capEnabled;
+    $('numCap').value = state.masterCapDb.toFixed(1);
+
+    $('sldGame').value = String(state.gameDb);
+    $('numGame').value = state.gameDb.toFixed(1);
+    $('sldPc').value = String(state.pcDb);
+    $('numPc').value = state.pcDb.toFixed(1);
+    $('sldMic').value = String(state.micDb);
+    $('numMic').value = state.micDb.toFixed(1);
+    $('numPreamp').value = state.preampDb.toFixed(1);
+
+    $('chkEq').checked = state.eqEnabled;
+    $('segTargetAll').classList.toggle('active', state.eqTarget === 0);
+    $('segTargetGame').classList.toggle('active', state.eqTarget === 1);
+
+    $('muteMaster').classList.toggle('muted', (state.userMute & 1) !== 0);
+    $('muteGame').classList.toggle('muted', (state.userMute & 2) !== 0);
+    $('mutePc').classList.toggle('muted', (state.userMute & 4) !== 0);
+    $('muteMic').classList.toggle('muted', (state.userMute & 8) !== 0);
+    updateToneBtn();
+  }
+
+  function updateToneBtn() {
+    const dict = I18N[state.lang];
+    $('btnToneQuick').textContent = state.testTone ? dict.btn_test_tone_on : dict.btn_test_tone_off;
+    $('btnToneQuick').classList.toggle('btn-primary', state.testTone);
+  }
+
+  function updateConnectionUi() {
+    const dict = I18N[state.lang];
+    const connected = !!(state.dev && state.dev.opened);
+    $('connDot').className = 'dot ' + (connected ? 'ok' : '');
+    $('connText').textContent = connected ? dict.connected : dict.disconnected;
+    $('btnConnect').textContent = connected ? dict.btn_disconnect : dict.btn_connect;
+  }
+
+  async function connectMixer(existingDev) {
+    if (!('hid' in navigator)) return;
+    let dev = existingDev;
+    if (!dev) {
+      const picked = await navigator.hid.requestDevice({
+        filters: [{ usagePage: 0xff00, usage: 0x01 }]
+      });
+      if (!picked || !picked.length) return;
+      dev = picked[0];
+    }
+    if (!dev.opened) await dev.open();
+
+    // Check whether user picked RX Mixer ("UAP2") or TX Bridge ("S2B5")
+    const probeBuf = new Uint8Array(63);
+    probeBuf[0] = 0x10; probeBuf[1] = 0x00;
+    await dev.sendFeatureReport(0, probeBuf);
+    const dv = normalizeReportView(await dev.receiveFeatureReport(0));
+    const sig = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+    if (sig.startsWith('S2B')) {
+      await dev.close();
+      alert('Switch2側の Pico① (Biwamasu Mixer TX) が選択されました。通常の設定は PC側の Pico② (Biwamasu Mixer) を選択してください。（Pico① の更新は「システム & 更新」タブから行えます）');
+      return;
+    }
+    if (sig !== 'UAP2') {
+      await dev.close();
+      alert(`未対応のHIDプロトコル (${sig}) です。最新のファームウェアへ更新してください。`);
+      return;
+    }
+
+    state.dev = dev;
+    setControlsEnabled(true);
+    updateConnectionUi();
+    await syncFullDeviceState();
+    if (state.pollTimer) clearInterval(state.pollTimer);
+    state.pollTimer = setInterval(pollLoop, 45);
+  }
+
+  async function disconnectMixer() {
+    if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+    if (state.dev && state.dev.opened) {
+      try { await state.dev.close(); } catch (_) {}
+    }
+    state.dev = null;
+    state.dirty = false;
+    setControlsEnabled(false);
+    updateConnectionUi();
+    updateStatusHeader(0, state.lastSelftestLine);
+  }
+
+  $('btnConnect').addEventListener('click', async () => {
+    if (state.dev && state.dev.opened) await disconnectMixer();
+    else await connectMixer(null);
+  });
+
+  if ('hid' in navigator) {
+    navigator.hid.addEventListener('disconnect', (e) => {
+      if (state.dev && e.device === state.dev) disconnectMixer();
+    });
+    // Auto-reconnect previously authorized RX Mixer on page load
+    navigator.hid.getDevices().then(async (devs) => {
+      for (const d of devs) {
+        if ((d.productName || '') === 'Biwamasu Mixer') {
+          try { await connectMixer(d); break; } catch (_) {}
+        }
+      }
+    });
+  }
+
+  // Live Parameter Transmission (0x40)
+  function buildParamsCmd() {
+    const arr = new Uint8Array(15);
+    const dv = new DataView(arr.buffer);
+    dv.setUint8(0, 0x40);
+    const flg = (state.eqEnabled ? 1 : 0) |
+                (state.eqTarget === 1 ? 2 : 0) |
+                (state.capEnabled ? 4 : 0) | 0x80;
+    dv.setUint8(1, flg);
+    const effMaster = state.capEnabled ? Math.min(state.masterDb, state.masterCapDb) : state.masterDb;
+    dv.setInt16(2, Math.round(clamp(effMaster, -80, 6) * 100), true);
+    dv.setInt16(4, Math.round(clamp(state.masterCapDb, -60, 6) * 100), true);
+    dv.setInt16(6, Math.round(clamp(state.gameDb, -60, 24) * 100), true);
+    dv.setInt16(8, Math.round(clamp(state.pcDb, -24, 24) * 100), true);
+    dv.setInt16(10, Math.round(clamp(state.micDb, -60, 24) * 100), true);
+    dv.setInt16(12, Math.round(clamp(state.preampDb, -36, 12) * 100), true);
+    dv.setUint8(14, state.userMute & 0x0f);
+    return arr;
+  }
+
+  function scheduleParamsSend() {
+    state.dirty = true;
+    $('dirtyBadge').classList.add('visible');
+    $('btnRevert').disabled = !state.dev;
+    if (state.paramDebounce) return;
+    state.paramDebounce = setTimeout(async () => {
+      state.paramDebounce = null;
+      await withHidLock(() => sendHidCmd(buildParamsCmd()));
+    }, 16);
+  }
+
+  function scheduleBandSend(idx) {
+    state.dirty = true;
+    state.pendingBands.add(idx);
+    $('dirtyBadge').classList.add('visible');
+    $('btnRevert').disabled = !state.dev;
+    if (state.bandDebounce) return;
+    state.bandDebounce = setTimeout(async () => {
+      state.bandDebounce = null;
+      const indices = Array.from(state.pendingBands).sort((a, b) => a - b);
+      state.pendingBands.clear();
+      await withHidLock(async () => {
+        for (const bIdx of indices) {
+          const cmd = new Uint8Array(14);
+          cmd[0] = 0x41;
+          cmd[1] = bIdx;
+          cmd.set(encodeBand12(state.bands[bIdx]), 2);
+          await sendHidCmd(cmd);
+        }
+      });
+    }, 16);
+  }
+
+  function onSingleBandEdited(idx) {
+    drawEqGraph();
+    scheduleBandSend(idx);
+  }
+
+  async function sendAllBandsBatch() {
+    const preX100 = Math.round(clamp(state.preampDb, -36, 12) * 100);
+    const chunks = [[0, 4, false], [4, 4, false], [8, 3, true]];
+    await withHidLock(async () => {
+      for (const [startB, cnt, commit] of chunks) {
+        const cmd = new Uint8Array(4 + cnt * 12);
+        const dv = new DataView(cmd.buffer);
+        cmd[0] = 0x42;
+        cmd[1] = startB | (cnt << 4) | (commit ? 0x80 : 0);
+        dv.setInt16(2, preX100, true);
+        for (let k = 0; k < cnt; k++) {
+          cmd.set(encodeBand12(state.bands[startB + k]), 4 + k * 12);
+        }
+        await sendHidCmd(cmd);
+      }
+    });
+    state.dirty = true;
+    $('dirtyBadge').classList.add('visible');
+    $('btnRevert').disabled = false;
+  }
+
+  // Bind Mixer Controls
+  function bindSliderPair(sldId, numId, key, minV, maxV) {
+    const sld = $(sldId), num = $(numId);
+    sld.addEventListener('input', () => {
+      state.editingControl = true;
+      let v = clamp(parseFloat(sld.value) || 0, minV, maxV);
+      if (key === 'masterDb' && state.capEnabled && v > state.masterCapDb) v = state.masterCapDb;
+      state[key] = v;
+      num.value = v.toFixed(1);
+      scheduleParamsSend();
+      state.editingControl = false;
+    });
+    num.addEventListener('change', () => {
+      let v = clamp(parseFloat(num.value) || 0, minV, maxV);
+      if (key === 'masterDb' && state.capEnabled && v > state.masterCapDb) v = state.masterCapDb;
+      state[key] = v;
+      sld.value = String(v);
+      num.value = v.toFixed(1);
+      scheduleParamsSend();
+    });
+  }
+
+  bindSliderPair('sldMaster', 'numMaster', 'masterDb', -80, 6);
+  bindSliderPair('sldGame', 'numGame', 'gameDb', -60, 24);
+  bindSliderPair('sldPc', 'numPc', 'pcDb', -24, 24);
+  bindSliderPair('sldMic', 'numMic', 'micDb', -60, 24);
+
+  $('chkCap').addEventListener('change', () => {
+    state.capEnabled = $('chkCap').checked;
+    syncControlsFromState();
+    scheduleParamsSend();
+  });
+  $('numCap').addEventListener('change', () => {
+    state.masterCapDb = clamp(parseFloat($('numCap').value) || -15, -60, 6);
+    syncControlsFromState();
+    scheduleParamsSend();
+  });
+
+  [['muteMaster', 1], ['muteGame', 2], ['mutePc', 4], ['muteMic', 8]].forEach(([id, bit]) => {
+    $(id).addEventListener('click', () => {
+      state.userMute ^= bit;
+      syncControlsFromState();
+      scheduleParamsSend();
+    });
+  });
+
+  $('chkEq').addEventListener('change', () => {
+    state.eqEnabled = $('chkEq').checked;
+    drawEqGraph();
+    scheduleParamsSend();
+  });
+  $('segTargetAll').addEventListener('click', () => {
+    state.eqTarget = 0;
+    syncControlsFromState();
+    scheduleParamsSend();
+  });
+  $('segTargetGame').addEventListener('click', () => {
+    state.eqTarget = 1;
+    syncControlsFromState();
+    scheduleParamsSend();
+  });
+  $('numPreamp').addEventListener('change', () => {
+    state.preampDb = clamp(parseFloat($('numPreamp').value) || 0, -36, 12);
+    $('numPreamp').value = state.preampDb.toFixed(1);
+    drawEqGraph();
+    scheduleParamsSend();
+  });
+  $('btnAutoPreamp').addEventListener('click', () => {
+    const coeffs = state.bands.map(computeBiquad);
+    let maxBoost = 0.0;
+    for (let i = 0; i <= 300; i++) {
+      const hz = 20.0 * Math.pow(1000.0, i / 300.0);
+      const db = magDbForCoeffs(coeffs, hz);
+      if (db > maxBoost) maxBoost = db;
+    }
+    state.preampDb = maxBoost > 0.05 ? -Math.ceil(maxBoost * 10) / 10 : 0.0;
+    $('numPreamp').value = state.preampDb.toFixed(1);
+    drawEqGraph();
+    scheduleParamsSend();
+  });
+  $('btnFlatEq').addEventListener('click', async () => {
+    state.bands = makeDefaultBands();
+    state.preampDb = 0.0;
+    syncControlsFromState();
+    syncEqTableFromState();
+    drawEqGraph();
+    await sendAllBandsBatch();
+    await withHidLock(() => sendHidCmd(buildParamsCmd()));
+  });
+
+  $('btnToneQuick').addEventListener('click', async () => {
+    state.testTone = !state.testTone;
+    updateToneBtn();
+    await withHidLock(() => sendHidCmd([0x20, state.testTone ? 1 : 0]));
+  });
+
+  $('btnClearClips').addEventListener('click', async () => {
+    await withHidLock(() => sendHidCmd([0x53, 0xa5]));
+    state.clips = 0;
+    $('txtClips').textContent = 'Clip: 0';
+  });
+
+  // Profile Rename, Switch, Save, Discard, Reset
+  $('inpProfileName').addEventListener('change', async () => {
+    const raw = $('inpProfileName').value.trim() || `Profile ${state.activeSlot + 1}`;
+    const enc = new TextEncoder().encode(raw).slice(0, 31);
+    state.liveName = new TextDecoder().decode(enc);
+    $('inpProfileName').value = state.liveName;
+    const cmd = new Uint8Array(2 + enc.length);
+    cmd[0] = 0x31; cmd[1] = 0xff;
+    cmd.set(enc, 2);
+    await withHidLock(() => sendHidCmd(cmd));
+    renderProfileStrip();
+  });
+
+  async function switchSlot(slot) {
+    if (!state.dev || slot === state.activeSlot) return;
+    if (state.dirty) {
+      const ok = confirm('現在のプロファイルに未保存の変更があります。保存せずに別のプロファイルへ切り替えますか？');
+      if (!ok) return;
+    }
+    await withHidLock(() => sendHidCmd([0x30, slot]));
+    await new Promise(r => setTimeout(r, 25));
+    await syncFullDeviceState();
+  }
+
+  async function saveCurrentProfile() {
+    if (!state.dev) return;
+    await withHidLock(() => sendHidCmd([0x50, 0xa5, state.activeSlot]));
+    await new Promise(r => setTimeout(r, 90));
+    await syncFullDeviceState();
+  }
+
+  $('btnSave').addEventListener('click', saveCurrentProfile);
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if (state.dev) { e.preventDefault(); saveCurrentProfile(); }
+    }
+  });
+  window.addEventListener('beforeunload', (e) => {
+    if (state.dirty && state.dev) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  $('btnRevert').addEventListener('click', async () => {
+    if (!state.dev) return;
+    await withHidLock(() => sendHidCmd([0x51, 0xa5]));
+    await new Promise(r => setTimeout(r, 30));
+    await syncFullDeviceState();
+  });
+
+  $('btnResetSlot').addEventListener('click', async () => {
+    if (!state.dev) return;
+    if (!confirm('現在のプロファイルを初期値（EQ OFF / -45.0 dB）に戻しますか？（本体に保存を押すまで確定しません）')) return;
+    await withHidLock(() => sendHidCmd([0x52, 0xa5, 0x00]));
+    await new Promise(r => setTimeout(r, 30));
+    await syncFullDeviceState();
+  });
+
+  $('btnFactoryReset').addEventListener('click', async () => {
+    if (!state.dev) return;
+    if (!confirm('全 6 プロファイルをすべて工場出荷状態へ初期化し、本体Flashへ上書き保存します。よろしいですか？')) return;
+    await withHidLock(() => sendHidCmd([0x52, 0xa5, 0x01]));
+    await new Promise(r => setTimeout(r, 180));
+    await syncFullDeviceState();
+  });
+
+  // Peace / Equalizer APO Parser & Exporter
+  function normalizeToken(s) {
+    return s.replace(/[\uFF01-\uFF5E]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+            .replace(/[\u2212\u2013\u2014\u2010\u2011\uFE63]/g, '-')
+            .replace(/\u3000/g, ' ').trim();
+  }
+
+  function parseEqText(text, isIniHint) {
+    const lines = text.split(/\r?\n/);
+    let isIni = !!isIniHint;
+    let presetName = '';
+    for (const l of lines) {
+      if (/^\s*FilterCurve:/i.test(l)) throw new Error('Audacity形式のエクスポートファイルは非対応です。.peace または EqualizerAPO .txt をそのまま読み込んでください。');
+      if (/^\s*\[(Frequencies|General)\]\s*$/i.test(l)) isIni = true;
+      const pm = l.match(/^\s*#\s*Preset\s*:\s*(.+)$/i);
+      if (pm && !presetName) presetName = pm[1].trim();
+    }
+
+    let preampDb = 0.0;
+    let specs = [];
+    if (isIni) {
+      let sec = '';
+      const freqs = {}, gains = {}, quals = {}, filts = {}, dis = {};
+      for (const raw of lines) {
+        const t = raw.trim();
+        if (!t || t.startsWith(';') || t.startsWith('#')) continue;
+        const sm = t.match(/^\[([^\]]+)\]$/);
+        if (sm) { sec = sm[1].trim().toLowerCase(); continue; }
+        const kv = t.match(/^([A-Za-z]*)(\d*)\s*=\s*(.+)$/);
+        if (!kv) continue;
+        const k = kv[1].toLowerCase(), idx = kv[2] ? parseInt(kv[2], 10) : 0;
+        const normVal = normalizeToken(kv[3]);
+        const val = parseFloat(normVal);
+        if (sec === 'general' && k === 'preamp' && !Number.isNaN(val)) preampDb = val;
+        else if (sec === 'frequencies' && (k === 'frequency' || k === '') && !Number.isNaN(val)) freqs[idx] = val;
+        else if (sec === 'gains' && (k === 'gain' || k === '') && !Number.isNaN(val)) gains[idx] = val;
+        else if (sec === 'qualities' && (k === 'quality' || k === '') && !Number.isNaN(val)) quals[idx] = val;
+        else if (sec === 'filters' && (k === 'filter' || k === '')) filts[idx] = parseInt(normVal, 10);
+        else if (sec === 'disabled' && (k === 'disabled' || k === '') && parseInt(normVal, 10) !== 0) dis[idx] = true;
+      }
+      Object.keys(freqs).map(Number).sort((a, b) => a - b).forEach(k => {
+        if (dis[k]) return;
+        const fc = freqs[k], gdb = gains[k] ?? 0, fcode = filts[k] ?? 0;
+        if (fcode < 0) return;
+        let type = 0;
+        if ([4, 8, 14, 16].includes(fcode)) type = 1;
+        else if ([5, 9, 15, 17].includes(fcode)) type = 2;
+        else if (fcode !== 0 && Math.abs(gdb) < 0.001) return;
+        else if (fcode !== 0) throw new Error(`未対応のPeaceフィルター種別 (code ${fcode})`);
+        let q = quals[k] ?? (type === 0 ? 1.41 : 0.71);
+        if ((fcode === 8 || fcode === 9) && q > 3.0) q = 0.71;
+        specs.push({ type, enabled: true, fc, gain: gdb, q });
+      });
+    } else {
+      for (const raw of lines) {
+        let t = normalizeToken(raw).replace(/^`+|`+$/g, '').trim();
+        if (!t || t.startsWith('```') || t.startsWith('#') || t.startsWith(';') || t.startsWith('//')) continue;
+        t = t.replace(/^([-*>]|・)\s*/, '').replace(/\*\*|__|\*/g, '').replace(/\s+[#;].*$/, '').trim();
+        const chm = t.match(/^Channel\s*:\s*(.+)$/i);
+        if (chm) {
+          const chs = chm[1].trim().toUpperCase();
+          if (!['ALL', 'L R', 'R L', '1 2', 'FL FR'].includes(chs)) {
+            throw new Error(`左右個別チャンネル指定 (${raw.trim()}) には非対応です。`);
+          }
+          continue;
+        }
+        if (/^(GraphicEQ|Include|Convolution)\s*:/i.test(t)) {
+          throw new Error(`未対応の Equalizer APO 命令が含まれています: ${t.split(':')[0]}:`);
+        }
+        const pm = t.match(/^Preamp\s*:\s*([+-]?\d+(?:\.\d+)?)\s*dB$/i);
+        if (pm) { preampDb += parseFloat(pm[1]); continue; }
+        const fm = t.match(/^Filter\s*\d*\s*:\s*(ON|OFF)\s+([A-Za-z0-9]+)\s+Fc\s+([0-9.]+)\s*Hz\s+Gain\s+([+-]?[0-9.]+)\s*dB(?:\s+(?:Q\s+([0-9.]+)|BW\s+Oct\s+([0-9.]+)))?$/i);
+        if (fm) {
+          const on = fm[1].toUpperCase() === 'ON';
+          const kind = fm[2].toUpperCase();
+          if (kind === 'NONE') continue;
+          if (!['PK', 'PEQ', 'LSC', 'LS', 'HSC', 'HS'].includes(kind)) {
+            if (!on) continue;
+            throw new Error(`未対応のフィルター種類: ${kind}`);
+          }
+          if (!on) continue;
+          const type = (kind === 'LSC' || kind === 'LS') ? 1 : ((kind === 'HSC' || kind === 'HS') ? 2 : 0);
+          let q = type === 0 ? 1.41 : 0.71;
+          if (fm[5]) q = parseFloat(fm[5]);
+          else if (fm[6]) {
+            const bw = parseFloat(fm[6]);
+            const p2 = Math.pow(2.0, bw);
+            q = Math.sqrt(p2) / (p2 - 1.0);
+          }
+          specs.push({
+            type,
+            enabled: true,
+            fc: clamp(parseFloat(fm[3]), 10, 23500),
+            gain: clamp(parseFloat(fm[4]), -30, 24),
+            q: clamp(q, 0.1, 20)
+          });
+        }
+      }
+    }
+
+    if (!specs.length) throw new Error('有効な PK / LSC / HSC フィルターが見つかりませんでした。');
+    if (specs.length > 11) {
+      const nz = specs.filter(s => Math.abs(s.gain) > 0.001);
+      const zr = specs.filter(s => Math.abs(s.gain) <= 0.001);
+      if (nz.length > 11) throw new Error(`ゲインが0でないフィルターが ${nz.length} 個あります（最大 11 バンドまで）。`);
+      specs = nz.concat(zr).slice(0, 11);
+    }
+    while (specs.length < 11) {
+      const i = specs.length;
+      const tp = i === 0 ? 1 : (i === 10 ? 2 : 0);
+      specs.push({ type: tp, enabled: false, fc: DEFAULT_FC[i], gain: 0, q: tp === 0 ? 1.41 : 0.71 });
+    }
+    return { presetName, preampDb: clamp(Math.round(preampDb * 10) / 10, -36, 12), bands: specs };
+  }
+
+  async function applyParsedEq(parsed) {
+    state.bands = parsed.bands;
+    state.preampDb = parsed.preampDb;
+    state.eqEnabled = true;
+    if (parsed.presetName) {
+      const enc = new TextEncoder().encode(parsed.presetName).slice(0, 31);
+      state.liveName = new TextDecoder().decode(enc);
+      const ncmd = new Uint8Array(2 + enc.length);
+      ncmd[0] = 0x31; ncmd[1] = 0xff; ncmd.set(enc, 2);
+      await withHidLock(() => sendHidCmd(ncmd));
+    }
+    syncControlsFromState();
+    syncEqTableFromState();
+    renderProfileStrip();
+    drawEqGraph();
+    await sendAllBandsBatch();
+    await withHidLock(() => sendHidCmd(buildParamsCmd()));
+  }
+
+  $('btnLoadPeace').addEventListener('click', () => $('filePeaceIn').click());
+  $('filePeaceIn').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const txt = await f.text();
+      await applyParsedEq(parseEqText(txt, f.name.toLowerCase().endsWith('.peace')));
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+
+  function downloadBlob(name, content, mime) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  $('btnExportPeace').addEventListener('click', () => {
+    const lines = [
+      `# Preset: ${state.liveName}`,
+      `Preamp: ${state.preampDb.toFixed(1)} dB`
+    ];
+    state.bands.forEach((b, i) => {
+      lines.push(`Filter ${i + 1}: ${b.enabled ? 'ON' : 'OFF'} ${FILT_NAMES[b.type]} Fc ${b.fc} Hz Gain ${b.gain.toFixed(1)} dB Q ${b.q.toFixed(2)}`);
+    });
+    downloadBlob(`${state.liveName || 'biwamasu-eq'}.txt`, lines.join('\r\n') + '\r\n', 'text/plain;charset=utf-8');
+  });
+
+  // JSON Export / Import
+  $('btnExportJson').addEventListener('click', () => {
+    const data = {
+      format: 'biwamasu-profile-v1',
+      name: state.liveName,
+      masterDb: state.masterDb,
+      masterCapDb: state.masterCapDb,
+      capEnabled: state.capEnabled,
+      gameDb: state.gameDb,
+      pcDb: state.pcDb,
+      micDb: state.micDb,
+      eqEnabled: state.eqEnabled,
+      eqTarget: state.eqTarget,
+      preampDb: state.preampDb,
+      bands: state.bands
+    };
+    downloadBlob(`${state.liveName || 'profile'}.json`, JSON.stringify(data, null, 2), 'application/json');
+  });
+
+  $('btnImportJson').addEventListener('click', () => $('fileJsonIn').click());
+  $('fileJsonIn').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (d.format !== 'biwamasu-profile-v1' || !Array.isArray(d.bands) || d.bands.length !== 11) {
+        throw new Error('無効な Biwamasu JSON プロファイルです。');
+      }
+      state.masterDb = clamp(Number(d.masterDb) || -45, -80, 6);
+      state.masterCapDb = clamp(Number(d.masterCapDb) || -15, -60, 6);
+      state.capEnabled = !!d.capEnabled;
+      state.gameDb = clamp(Number(d.gameDb) || 0, -60, 24);
+      state.pcDb = clamp(Number(d.pcDb) || 0, -24, 24);
+      state.micDb = clamp(Number(d.micDb) || 0, -60, 24);
+      state.eqEnabled = !!d.eqEnabled;
+      state.eqTarget = d.eqTarget === 1 ? 1 : 0;
+      await applyParsedEq({
+        presetName: String(d.name || 'Imported'),
+        preampDb: clamp(Number(d.preampDb) || 0, -36, 12),
+        bands: d.bands.map(b => ({
+          type: clamp(Number(b.type) || 0, 0, 2),
+          enabled: !!b.enabled,
+          fc: clamp(Number(b.fc) || 1000, 10, 23500),
+          gain: clamp(Number(b.gain) || 0, -30, 24),
+          q: clamp(Number(b.q) || 1.41, 0.1, 20)
+        }))
+      });
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+
+  // AI Modal
+  const AI_PROMPT = `Biwamasu Mixer（48kHz / 最大11バンド・パラメトリックEQ搭載ミキサー）に設定するための Equalizer APO 互換イコライザーデータを作成してください。
+
+【私の環境・やりたいこと】
+・使用しているイヤホン／ヘッドホン：（ここに機種名を書く）
+・音の好み・目的：（例：足音や声を聞きやすくしたい 等）
+
+【厳守してほしい出力フォーマット規則】
+1. バンド数は最大 11 バンド以内（Filter 1 〜 Filter 11）。
+2. 使用可能なフィルター種類は PK / LSC / HSC の3種類のみ（10 <= Fc <= 23500 Hz, -30 <= Gain <= +24 dB, 0.10 <= Q <= 20.00）。
+3. 合成周波数特性の最大ピークが 0.0 dB 以下になるようマイナスの Preamp: -X.X dB を必ず記載すること。
+4. 1行目に # Preset: （設定名）を付け、コードブロックで出力すること。`;
+
+  $('btnAiModal').addEventListener('click', () => {
+    $('modalErr').textContent = '';
+    $('aiModal').classList.add('open');
+  });
+  $('btnCloseModal').addEventListener('click', () => $('aiModal').classList.remove('open'));
+  $('btnCopyPrompt').addEventListener('click', async () => {
+    await navigator.clipboard.writeText(AI_PROMPT);
+    $('modalErr').style.color = 'var(--ok)';
+    $('modalErr').textContent = 'AI依頼文をクリップボードにコピーしました。';
+  });
+  $('btnApplyPaste').addEventListener('click', async () => {
+    try {
+      const parsed = parseEqText($('txtEqPaste').value, false);
+      await applyParsedEq(parsed);
+      $('aiModal').classList.remove('open');
+    } catch (err) {
+      $('modalErr').style.color = 'var(--danger)';
+      $('modalErr').textContent = err.message;
+    }
+  });
+
+  // ===========================================================================
+  // Zadig-Free RP2350 WebUSB PICOBOOT Flasher + UF2 Parser
+  // ===========================================================================
+  let pendingUsbFlash = null;
+
+  function logFw(msg) {
+    state.fwTouched = true;
+    $('fwLog').textContent = msg;
+  }
+
+  function parseUf2ToSectors(arrayBuf) {
+    const bytes = new Uint8Array(arrayBuf);
+    if (bytes.length === 0 || (bytes.length % 512) !== 0) {
+      throw new Error('無効な .uf2 ファイルサイズです。');
+    }
+    const dv = new DataView(arrayBuf);
+    const pages = new Map();
+    let sawRp2040 = false;
+    for (let off = 0; off < bytes.length; off += 512) {
+      const m0 = dv.getUint32(off, true), m1 = dv.getUint32(off + 4, true), me = dv.getUint32(off + 508, true);
+      if (m0 !== 0x0a324655 || m1 !== 0x9e5d5157 || me !== 0x0ab16f30) {
+        throw new Error('.uf2 マジックヘッダが壊れています。');
+      }
+      const flags = dv.getUint32(off + 8, true);
+      const addr  = dv.getUint32(off + 12, true);
+      const size  = dv.getUint32(off + 16, true);
+      const fam   = dv.getUint32(off + 28, true);
+      if (fam === 0xe48bff56) sawRp2040 = true;
+      // Skip RP2350-E10 0x10FFFF00 errata workaround block and any block outside main code area (< 0x103FD000)
+      if (fam !== 0xe48bff59 || (flags & 0x8000) !== 0) continue;
+      if (addr >= 0x10000000 && addr < 0x103fd000 && size === 256) {
+        pages.set(addr, bytes.slice(off + 32, off + 32 + 256));
+      }
+    }
+    if (pages.size === 0) {
+      throw new Error(sawRp2040 ? 'これは初代 Pico (RP2040) 用の .uf2 です。Pico 2 H (RP2350) 用を使用してください。' : '有効な RP2350 ファームウェアブロックが見つかりませんでした。');
+    }
+    const sectors = new Map();
+    for (const [addr, pageData] of pages.entries()) {
+      const secBase = addr & ~0xfff;
+      if (!sectors.has(secBase)) {
+        const blank = new Uint8Array(4096);
+        blank.fill(0xff);
+        sectors.set(secBase, blank);
+      }
+      sectors.get(secBase).set(pageData, addr - secBase);
+    }
+    return Array.from(sectors.entries()).sort((a, b) => a[0] - b[0]);
+  }
+
+  let picobootToken = 1;
+  function makePicobootCmd(cmdId, cmdSize, transferLen, argsBuilder) {
+    const buf = new ArrayBuffer(32);
+    const dv = new DataView(buf);
+    dv.setUint32(0, 0x431fd10b, true); // PICOBOOT_MAGIC
+    dv.setUint32(4, picobootToken++, true);
+    dv.setUint8(8, cmdId);
+    dv.setUint8(9, cmdSize);
+    dv.setUint16(10, 0, true);
+    dv.setUint32(12, transferLen, true);
+    if (argsBuilder) argsBuilder(dv);
+    return buf;
+  }
+
+  async function runPicobootCmd(usb, epOut, epIn, cmdBuf, outPayload) {
+    await usb.transferOut(epOut, cmdBuf);
+    const cmdId = new DataView(cmdBuf).getUint8(8);
+    const xferLen = new DataView(cmdBuf).getUint32(12, true);
+    if (xferLen > 0) {
+      if (cmdId & 0x80) {
+        await usb.transferIn(epIn, xferLen);
+      } else {
+        await usb.transferOut(epOut, outPayload);
+      }
+    }
+    if (cmdId & 0x80) await usb.transferOut(epOut, new Uint8Array(0));
+    else await usb.transferIn(epIn, 0);
+  }
+
+  async function findPairedRp2350Boot() {
+    if (!('usb' in navigator)) return null;
+    const devs = await navigator.usb.getDevices();
+    for (const d of devs) {
+      if (d.vendorId === 0x2e8a && (d.productId === 0x000f || d.productId === 0x0003)) return d;
+    }
+    return null;
+  }
+
+  async function executePicobootSectors(usb, sectors, roleLabel) {
+    if (usb.productId === 0x0003) {
+      throw new Error('初代 Raspberry Pi Pico (RP2040) が接続されています！本機には必ず「Pico 2 H (RP2350)」を使用してください。');
+    }
+    $('btnContinueWebUsb').style.display = 'none';
+    pendingUsbFlash = null;
+
+    await usb.open();
+    try {
+      if (!usb.configuration) await usb.selectConfiguration(1);
+      let pbItf = null, epOut = 0, epIn = 0;
+      for (const itf of usb.configuration.interfaces) {
+        const alt = itf.alternates[0];
+        if (alt && alt.interfaceClass === 0xff) {
+          pbItf = itf.interfaceNumber;
+          for (const ep of alt.endpoints) {
+            if (ep.direction === 'out') epOut = ep.endpointNumber;
+            if (ep.direction === 'in') epIn = ep.endpointNumber;
+          }
+          break;
+        }
+      }
+      if (pbItf === null || !epOut || !epIn) {
+        throw new Error('PICOBOOT インターフェースが見つかりませんでした。手動 .uf2 ドラッグ＆ドロップを使用してください。');
+      }
+
+      await usb.claimInterface(pbItf);
+      await usb.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x41, value: 0, index: pbItf });
+
+      // PC_EXCLUSIVE_ACCESS (EXCLUSIVE_AND_EJECT = 2) + PC_EXIT_XIP
+      await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x01, 1, 0, dv => dv.setUint8(16, 2)));
+      await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x06, 0, 0));
+
+      for (let i = 0; i < sectors.length; i++) {
+        const [secAddr, secBytes] = sectors[i];
+        logFw(`書き込み中... (${i + 1} / ${sectors.length} セクタ, 0x${secAddr.toString(16)})`);
+        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x03, 8, 0, dv => {
+          dv.setUint32(16, secAddr, true);
+          dv.setUint32(20, 4096, true);
+        }));
+        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x05, 8, 4096, dv => {
+          dv.setUint32(16, secAddr, true);
+          dv.setUint32(20, 4096, true);
+        }), secBytes);
+        $('fwProgress').style.width = `${(((i + 1) / sectors.length) * 100).toFixed(1)}%`;
+      }
+
+      // PC_ENTER_CMD_XIP + PC_REBOOT2 (REBOOT_TYPE_FLASH_UPDATE | REBOOT_TO_ARM = 0x14, p0 = 0x10000000)
+      await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x07, 0, 0));
+      logFw('書き込み完了！Pico 2 H を自動再起動しています...');
+      await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x0a, 16, 0, dv => {
+        dv.setUint32(16, 0x14, true);       // REBOOT2_FLAG_REBOOT_TYPE_FLASH_UPDATE | REBOOT2_FLAG_REBOOT_TO_ARM
+        dv.setUint32(20, 150, true);        // 150 ms delay
+        dv.setUint32(24, 0x10000000, true); // Flash update base
+        dv.setUint32(28, 0, true);
+      }));
+    } finally {
+      try { await usb.close(); } catch (_) {}
+    }
+
+    logFw('アップデートが正常に完了しました！保存済みプロファイル（全6枠）はそのまま維持されています。');
+    if (roleLabel === 'RX' && ('hid' in navigator)) {
+      setTimeout(async () => {
+        const devs = await navigator.hid.getDevices();
+        for (const d of devs) {
+          if ((d.productName || '') === 'Biwamasu Mixer') {
+            try { await connectMixer(d); break; } catch (_) {}
+          }
+        }
+      }, 1800);
+    }
+  }
+
+  async function flashViaWebUsb(uf2ArrayBuffer, roleLabel) {
+    if (!('usb' in navigator)) {
+      throw new Error('このブラウザは WebUSB に非対応です。上の「BOOTSEL ドライブを開く」＋「公式 .uf2 保存」から手動ドラッグ＆ドロップで更新してください。');
+    }
+    const sectors = parseUf2ToSectors(uf2ArrayBuffer);
+    $('fwProgress').style.width = '0%';
+    $('btnContinueWebUsb').style.display = 'none';
+
+    let usb = await findPairedRp2350Boot();
+    if (!usb) {
+      // Automatically switch target Pico into BOOTSEL via WebHID if running normal firmware
+      if (roleLabel === 'RX' && state.dev && state.dev.opened) {
+        logFw('Pico② を自動で更新モード (BOOTSEL) に切り替えています...');
+        await withHidLock(() => sendHidCmd([0x7f, 0x00]));
+        await disconnectMixer();
+        await new Promise(r => setTimeout(r, 1500));
+      } else if (roleLabel === 'TX' && ('hid' in navigator)) {
+        const hidDevs = await navigator.hid.getDevices();
+        let txHid = hidDevs.find(d => (d.productName || '') === 'Biwamasu Mixer TX');
+        if (txHid) {
+          logFw('接続中の Pico① (TX) を自動で更新モード (BOOTSEL) に切り替えています...');
+          if (!txHid.opened) await txHid.open();
+          const cmd = new Uint8Array(63); cmd[0] = 0x7f;
+          await txHid.sendFeatureReport(0, cmd);
+          try { await txHid.close(); } catch (_) {}
+          await new Promise(r => setTimeout(r, 1500));
+        }
+      }
+      usb = await findPairedRp2350Boot();
+    }
+
+    if (!usb) {
+      try {
+        logFw('ブラウザのポップアップから「RP2350 Boot」を選択してください...');
+        usb = await navigator.usb.requestDevice({
+          filters: [
+            { vendorId: 0x2e8a, productId: 0x000f }, // RP2350 BOOTSEL
+            { vendorId: 0x2e8a, productId: 0x0003 }  // RP2040 check
+          ]
+        });
+      } catch (err) {
+        if (err && (err.name === 'SecurityError' || err.name === 'InvalidAccessError')) {
+          pendingUsbFlash = { sectors, roleLabel };
+          $('btnContinueWebUsb').style.display = 'inline-flex';
+          logFw('BOOTSEL への切り替えが完了しました。右上の赤い「準備完了: RP2350 Boot を選択して書き込み開始」ボタンを押してください。');
+          return;
+        }
+        throw err;
+      }
+    }
+
+    await executePicobootSectors(usb, sectors, roleLabel);
+  }
+
+  $('btnContinueWebUsb').addEventListener('click', async () => {
+    if (!pendingUsbFlash) return;
+    try {
+      const usb = await navigator.usb.requestDevice({
+        filters: [
+          { vendorId: 0x2e8a, productId: 0x000f },
+          { vendorId: 0x2e8a, productId: 0x0003 }
+        ]
+      });
+      await executePicobootSectors(usb, pendingUsbFlash.sectors, pendingUsbFlash.roleLabel);
+    } catch (err) { logFw('エラー: ' + err.message); }
+  });
+
+  async function fetchSameOriginUf2(filename) {
+    const res = await fetch(`./${filename}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`公式ファームウェア (${filename}) の取得に失敗しました (HTTP ${res.status})。ローカル環境の場合は「.uf2 を選択して書き込む」を使用してください。`);
+    return await res.arrayBuffer();
+  }
+
+  $('btnFlashRxAuto').addEventListener('click', async () => {
+    try {
+      logFw('公式 biwamasu-mixer-rx.uf2 を読み込んでいます...');
+      const buf = await fetchSameOriginUf2('biwamasu-mixer-rx.uf2');
+      await flashViaWebUsb(buf, 'RX');
+    } catch (err) { logFw('エラー: ' + err.message); }
+  });
+
+  $('btnFlashTxAuto').addEventListener('click', async () => {
+    try {
+      logFw('公式 biwamasu-mixer-tx.uf2 を読み込んでいます...');
+      const buf = await fetchSameOriginUf2('biwamasu-mixer-tx.uf2');
+      await flashViaWebUsb(buf, 'TX');
+    } catch (err) { logFw('エラー: ' + err.message); }
+  });
+
+  $('btnPickLocalUf2').addEventListener('click', () => $('fileUf2In').click());
+  $('fileUf2In').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const buf = await f.arrayBuffer();
+      await flashViaWebUsb(buf, state.dev ? 'RX' : 'CUSTOM');
+    } catch (err) { logFw('エラー: ' + err.message); }
+  });
+
+  $('btnRxBootsel').addEventListener('click', async () => {
+    if (!state.dev) return;
+    await withHidLock(() => sendHidCmd([0x7f, 0x00]));
+    await disconnectMixer();
+    logFw('Pico② を BOOTSEL モードに切り替えました。開いた「RP2350」ドライブへ biwamasu-mixer-rx.uf2 をドラッグ＆ドロップしてください。');
+  });
+
+  $('btnTxBootsel').addEventListener('click', async () => {
+    try {
+      const picked = await navigator.hid.requestDevice({ filters: [{ usagePage: 0xff00, usage: 0x01 }] });
+      if (!picked || !picked.length) return;
+      const d = picked[0];
+      if (!d.opened) await d.open();
+      const cmd = new Uint8Array(63); cmd[0] = 0x7f;
+      await d.sendFeatureReport(0, cmd);
+      await d.close();
+      logFw('Pico① を BOOTSEL モードに切り替えました。開いた「RP2350」ドライブへ biwamasu-mixer-tx.uf2 をドラッグ＆ドロップしてください。');
+    } catch (err) { logFw('エラー: ' + err.message); }
+  });
+
+  // Initial render
+  buildEqTable();
+  renderProfileStrip();
+  syncControlsFromState();
+  drawEqGraph();
+})();
+</script>
+</body>
+</html>
