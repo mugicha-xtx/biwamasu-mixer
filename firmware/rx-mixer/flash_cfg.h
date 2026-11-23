@@ -23,6 +23,7 @@ _Static_assert(sizeof(pack_profile_t) == 256, "pack_profile_t must fit one 256-b
 
 typedef struct {
     uint8_t active_slot;
+    bool mic_send_enabled;
     bool flash_loaded;
     uint8_t next_sector_idx; // 0 = 0x3FD000, 1 = 0x3FE000
     uint32_t seq;

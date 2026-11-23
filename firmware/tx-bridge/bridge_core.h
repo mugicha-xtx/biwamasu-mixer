@@ -21,9 +21,14 @@ enum {
     BRIDGE_MIC_VOL_Q8_MIN = -15360,
     BRIDGE_MIC_VOL_Q8_MAX = 0,
 
+    // S2MIC001 packet flags (Pico2 -> Pico1)
+    BRIDGE_MIC_FLAG_USB_ENABLE = 0x0010u,
+    BRIDGE_MIC_FLAG_CFG_VALID  = 0x0020u,
+
     // Status bits reported in S2AUD002 status word v[4] bits [15:8]
-    BRIDGE_LINK_BIT_RX_OK      = 0x0100u,
-    BRIDGE_LINK_BIT_MIC_ACTIVE = 0x0200u
+    BRIDGE_LINK_BIT_RX_OK       = 0x0100u,
+    BRIDGE_LINK_BIT_MIC_ACTIVE  = 0x0200u,
+    BRIDGE_LINK_BIT_MIC_ENABLED = 0x0400u
 };
 
 typedef struct {

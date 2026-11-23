@@ -8,7 +8,7 @@
 #include "hardware/regs/addressmap.h"
 
 #define JOURNAL_MAGIC   0x32503253u // "S2P2"
-#define JOURNAL_VERSION 3u
+#define JOURNAL_VERSION 4u
 
 // Pico SDK's RP2350-E10 UF2 block writes 0x10FFFF00, wrapping modulo 4 MB onto 0x3FF000.
 // Use sectors -3 (0x3FD000) and -2 (0x3FE000) for power-loss-safe A/B journaling so UF2
@@ -23,7 +23,8 @@ typedef struct {
     uint32_t seq;
     uint8_t active_slot;
     uint8_t slot_valid_mask;
-    uint16_t reserved16;
+    uint8_t mic_send_enabled;
+    uint8_t reserved8;
     uint32_t slot_crcs[DSP_PROFILE_SLOTS];
     uint8_t pad[212];
     uint32_t crc32;
@@ -92,7 +93,7 @@ static bool read_sector_snapshot(uint32_t sector_off, pack_journal_hdr_t *out_hd
     const uint8_t *base = (const uint8_t *)(XIP_BASE + sector_off);
     memcpy(out_hdr, base, sizeof(*out_hdr));
     if (out_hdr->magic != JOURNAL_MAGIC || out_hdr->version != JOURNAL_VERSION) return false;
-    if (out_hdr->active_slot >= DSP_PROFILE_SLOTS) return false;
+    if (out_hdr->active_slot >= DSP_PROFILE_SLOTS || out_hdr->mic_send_enabled > 1u) return false;
     if (out_hdr->slot_valid_mask != ((1u << DSP_PROFILE_SLOTS) - 1u)) return false;
     if (out_hdr->crc32 != dsp_crc32((const uint8_t *)out_hdr, sizeof(*out_hdr) - sizeof(uint32_t))) return false;
 
@@ -107,6 +108,7 @@ static bool read_sector_snapshot(uint32_t sector_off, pack_journal_hdr_t *out_hd
 void flash_cfg_init_defaults(pack_profile_store_t *store) {
     memset(store, 0, sizeof(*store));
     store->active_slot = 0u;
+    store->mic_send_enabled = false;
     store->flash_loaded = false;
     store->next_sector_idx = 0u;
     store->seq = 0u;
@@ -178,11 +180,13 @@ bool flash_cfg_load_store(pack_profile_store_t *store, dsp_mixer_t *mixer) {
 
     if (pick_b) {
         store->active_slot = hdr_b.active_slot;
+        store->mic_send_enabled = (hdr_b.mic_send_enabled != 0u);
         store->seq = hdr_b.seq;
         store->next_sector_idx = 0u; // Next write goes to Sector A
         memcpy(store->slots, slots_b, sizeof(store->slots));
     } else {
         store->active_slot = hdr_a.active_slot;
+        store->mic_send_enabled = (hdr_a.mic_send_enabled != 0u);
         store->seq = hdr_a.seq;
         store->next_sector_idx = 1u; // Next write goes to Sector B
         memcpy(store->slots, slots_a, sizeof(store->slots));
@@ -244,6 +248,7 @@ bool flash_cfg_save_store(pack_profile_store_t *store) {
     hdr.seq = store->seq + 1u;
     hdr.active_slot = store->active_slot;
     hdr.slot_valid_mask = (uint8_t)((1u << DSP_PROFILE_SLOTS) - 1u);
+    hdr.mic_send_enabled = store->mic_send_enabled ? 1u : 0u;
 
     for (unsigned s = 0; s < DSP_PROFILE_SLOTS; s++) {
         store->slots[s].crc32 = dsp_crc32((const uint8_t *)&store->slots[s], sizeof(pack_profile_t) - sizeof(uint32_t));

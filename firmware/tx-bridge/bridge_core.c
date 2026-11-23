@@ -120,7 +120,8 @@ void bridge_mic_feed(bridge_mic_parser_t *s, const uint8_t *data, unsigned count
             uint16_t flags = get_u16le(b + 10);
             uint16_t seq = get_u16le(b + 12);
             uint16_t len = get_u16le(b + 14);
-            bool ok = (ver == 1u) && ((flags & ~3u) == 0u) &&
+            const uint16_t valid_flags = 3u | BRIDGE_MIC_FLAG_USB_ENABLE | BRIDGE_MIC_FLAG_CFG_VALID;
+            bool ok = (ver == 1u) && ((flags & ~valid_flags) == 0u) &&
                       ((type == 1u && len >= 2u && len <= BRIDGE_MIC_MAX_PCM && (len & 1u) == 0u) ||
                        (type == 2u && len == 0u));
             if (!ok) {

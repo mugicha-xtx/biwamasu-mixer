@@ -43,6 +43,10 @@ config = symbols['probe_configuration_descriptor']
 assert struct.unpack_from('<H', config, 2)[0] == len(config)
 assert config[4] == 4, f'Expected 4 interfaces (AC, AS_SPK, AS_MIC, HID), got {config[4]}'
 
+spk_cfg = symbols['probe_config_spk_only']
+assert struct.unpack_from('<H', spk_cfg, 2)[0] == len(spk_cfg)
+assert spk_cfg[4] == 3, f'Expected 3 interfaces in speaker-only config (AC, AS_SPK, HID), got {spk_cfg[4]}'
+
 descs = []
 pos = 0
 while pos < len(config):
@@ -88,6 +92,7 @@ assert main_blocks == [(i, len(main_blocks)) for i in range(len(main_blocks))]
 payload = b''.join(memory[k] for k in sorted(memory))
 assert device in payload, 'Device descriptor (with expected VID:PID) missing from tx-bridge UF2'
 assert config in payload, 'Configuration descriptor missing from tx-bridge UF2'
+assert spk_cfg in payload, 'Speaker-only configuration descriptor missing from tx-bridge UF2'
 
 for s in re.findall(rb'[ -~]{4,}', payload):
     low = s.decode('ascii', 'ignore').lower()

@@ -66,7 +66,7 @@ uint32_t tx_core_selftest(void) {
     g_ring.active = true;
 
     uint8_t wire[128];
-    unsigned hb_len = bridge_mic_encode(wire, 2u, 0u, 1u, NULL, 0u);
+    unsigned hb_len = bridge_mic_encode(wire, 2u, BRIDGE_MIC_FLAG_CFG_VALID | BRIDGE_MIC_FLAG_USB_ENABLE, 1u, NULL, 0u);
     CHECK(hb_len == 20u);
     unsigned cb_count = 0;
     bridge_mic_feed(&g_parser, wire, hb_len, on_pkt, &cb_count);

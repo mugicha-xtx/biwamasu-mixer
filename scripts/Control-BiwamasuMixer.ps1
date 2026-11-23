@@ -6,6 +6,7 @@ param(
     [Nullable[double]]$MasterDb = $null,
     [Nullable[double]]$GameDb = $null,
     [Nullable[double]]$PcTrimDb = $null,
+    [ValidateSet('', 'On', 'Off')][string]$MicSend = '',
     [Nullable[double]]$MicSendDb = $null,
     [Nullable[double]]$PreampDb = $null,
     [ValidateSet('', 'On', 'Off')][string]$Eq = '',
@@ -460,6 +461,7 @@ if ($TargetTx) {
         FirmwareVersion = Format-UsbBcdVersion $txBcd
         TxSpeakerState = $txRaw[6]
         ReverseUartLinkOk = (($lbits -band 1) -ne 0)
+        Switch2UsbMicEnabled = (($lbits -band 4) -ne 0)
         Switch2MicStreaming = (($lbits -band 2) -ne 0)
         CallbackMaxUs = [BitConverter]::ToUInt32($txRaw, 9)
         LoopMaxUs = [BitConverter]::ToUInt32($txRaw, 13)
@@ -500,6 +502,12 @@ if ($null -ne $Slot) {
 if ($TestTone -ne '') {
     $m = if ($TestTone -eq 'On') { [byte]1 } else { [byte]0 }
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x20, $m), $false, $null)
+}
+
+if ($MicSend -ne '') {
+    $ms = if ($MicSend -eq 'On') { [byte]1 } else { [byte]0 }
+    [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x21, $ms), $false, $null)
+    Start-Sleep -Milliseconds 120
 }
 
 if ($PeaceFile -ne '') {
@@ -615,6 +623,7 @@ $slotByte = $p0[8]
 $extFlags = $p0[63]
 $rxBcd = [BitConverter]::ToUInt16($p0, 61)
 $txBcd = [BitConverter]::ToUInt16($p0, 27)
+$txSt  = [BitConverter]::ToUInt16($p0, 43)
 $uartLocked = (($stFlags -band 8) -ne 0)
 
 if ($PeaceFile -ne '' -and (($slotByte -band 0x80) -eq 0)) {
@@ -626,15 +635,17 @@ $outObj = [ordered]@{
     TxFirmwareVersion = if ($uartLocked -and $txBcd -ne 0) { Format-UsbBcdVersion $txBcd } else { 'Unreceived' }
     ActiveSlot        = ($slotByte -band 0x07) + 1
     ActiveProfileName = Decode-NullTermUtf8 $p1 9 32
+    MicSendEnabled    = ((($extFlags -shr 1) -band 1) -ne 0)
     UnsavedChanges    = (($stFlags -band 128) -ne 0)
     FlashLoaded       = (($stFlags -band 64) -ne 0)
     Links = [ordered]@{
-        Switch2ToMixerRxOk = $uartLocked
-        MixerToSwitch2TxOk = (($stFlags -band 16) -ne 0)
-        Switch2MicActive   = (($stFlags -band 32) -ne 0)
-        ObsCaptureActive   = (($stFlags -band 1) -ne 0)
-        PcMixSpeakerActive = (($stFlags -band 2) -ne 0)
-        PcMicToSw2Active   = (($stFlags -band 4) -ne 0)
+        Switch2ToMixerRxOk   = $uartLocked
+        MixerToSwitch2TxOk   = (($stFlags -band 16) -ne 0)
+        Switch2UsbMicEnabled = ($uartLocked -and (($txSt -band 0x0400) -ne 0))
+        Switch2MicActive     = (($stFlags -band 32) -ne 0)
+        ObsCaptureActive     = (($stFlags -band 1) -ne 0)
+        PcMixSpeakerActive   = (($stFlags -band 2) -ne 0)
+        PcMicToSw2Active     = (($stFlags -band 4) -ne 0)
     }
     Volumes = [ordered]@{
         MasterDb          = [Math]::Round([BitConverter]::ToInt16($p0, 9)  / 100.0, 2)

@@ -338,14 +338,14 @@ fieldset.grp-box > legend {
 /* Volume Balance Rows (Replica of AudioSliderControl) */
 .vol-row {
   display: grid;
-  grid-template-columns: 152px 1fr 70px 22px 66px;
+  grid-template-columns: 118px 1fr 70px 22px 66px;
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
 }
 @media (max-width: 600px) {
   .vol-row {
-    grid-template-columns: 132px 1fr 62px 18px 58px;
+    grid-template-columns: 102px 1fr 62px 18px 58px;
     gap: 5px;
   }
 }
@@ -768,16 +768,27 @@ fieldset.grp-box > legend {
           <label class="wf-chk"><input type="checkbox" id="muteGame" disabled><span data-i18n="lbl_mute">ミュート</span></label>
         </div>
 
-        <div class="vol-row">
+        <div class="vol-row" style="margin-bottom:0;">
           <span class="vol-lbl" data-i18n="lbl_pc">PC 音量:</span>
           <canvas id="cvsPc" class="slider-canvas disabled"></canvas>
           <input type="number" id="numPc" class="wf-num" step="0.5" min="-24" max="24" value="0.0" disabled>
           <span class="unit-lbl">dB</span>
           <label class="wf-chk"><input type="checkbox" id="mutePc" disabled><span data-i18n="lbl_mute">ミュート</span></label>
         </div>
+      </fieldset>
 
+      <!-- 3. Switch2へのマイク送信 -->
+      <fieldset class="grp-box">
+        <legend data-i18n="grp_mic_send">Switch2へのマイク送信</legend>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px;">
+          <label class="wf-chk">
+            <input type="checkbox" id="chkMicSendEn" disabled>
+            <span data-i18n="lbl_mic_en">有効にする（ゲームチャット用・ジャンパ線3本時）</span>
+          </label>
+          <span id="lblMicSendStatus" style="font-size:11.5px;color:var(--text-sec);">オフ（Switch2本体マイクをそのまま使えます）</span>
+        </div>
         <div class="vol-row" style="margin-bottom:0;">
-          <span class="vol-lbl" data-i18n="lbl_mic">Switch2へ送るマイク音量:</span>
+          <span class="vol-lbl" id="lblMicVolCap" data-i18n="lbl_mic">送信音量:</span>
           <canvas id="cvsMic" class="slider-canvas disabled"></canvas>
           <input type="number" id="numMic" class="wf-num" step="0.5" min="-60" max="24" value="0.0" disabled>
           <span class="unit-lbl">dB</span>
@@ -1157,7 +1168,7 @@ fieldset.grp-box > legend {
       },
       {
         title: '2. Windows・OBS・ゲームチャット',
-        body: `■ PCの再生先\nWindowsの音声出力先を「ヘッドホン (Biwamasu Mixer)」にします。Windowsの音量スライダーはPC音（Discordや動画など）だけに効く仕組みです。（※もう一つ出てくる「ライン (Biwamasu Mic to Switch2)」はSwitch2へマイクを送るとき専用の入り口なので、普段の再生先には選ばないでください）\n\n■ OBSでのSwitch2ゲーム音取り込み\nOBSの「音声入力キャプチャ」で「ライン (Biwamasu Mixer)」を選び、Windowsのサウンド設定で入力音量を「100」・オーディオの強化を「オフ」にしておけば、EQも音量調節もかかっていないSwitch2のゲーム音がそのままOBSに入ります。\n\n■ PCに繋いだマイクの声をSwitch2「ゲームチャット」に送るには（ジャンパ線3本時）\n・OBSを使う場合：OBSの「設定 → 音声 → 詳細 → モニタリングデバイス」で「ライン (Biwamasu Mic to Switch2)」を選び、自分のマイクの「オーディオの詳細プロパティ → 音声モニタリング」を「モニターと出力」にします。（※ゲーム音やデスクトップ音声のモニタリングは必ずオフのままにしてください）\n・OBSを使わない場合：Windowsキー＋R →「mmsys.cpl」→「録音」タブ → 自分のマイクのプロパティ →「聴く」タブで「このデバイスを聴く」にチェックを入れ、再生先に「ライン (Biwamasu Mic to Switch2)」を選びます。\n・Switch2本体側：Switch2の「設定 → オーディオ」やゲームチャット設定で、使うマイクをUSBマイク（Biwamasu Mixer TX）とSwitch2本体マイクの好きな方に切り替えられます。`
+        body: `■ PCの再生先\nWindowsの音声出力先を「ヘッドホン (Biwamasu Mixer)」にします。Windowsの音量スライダーはPC音（Discordや動画など）だけに効く仕組みです。（※もう一つ出てくる「ライン (Biwamasu Mic to Switch2)」はSwitch2へマイクを送るとき専用の入り口なので、普段の再生先には選ばないでください）\n\n■ OBSでのSwitch2ゲーム音取り込み\nOBSの「音声入力キャプチャ」で「ライン (Biwamasu Mixer)」を選び、Windowsのサウンド設定で入力音量を「100」・オーディオの強化を「オフ」にしておけば、EQも音量調節もかかっていないSwitch2のゲーム音がそのままOBSに入ります。\n\n■ PCに繋いだマイクの声をSwitch2「ゲームチャット」に送るには（ジャンパ線3本時）\n1. メイン画面の「Switch2へのマイク送信」で「有効にする」にチェックを入れます。（※初期状態はオフになっており、オフの間はSwitch2側のマイク設定を邪魔せずSwitch2本体マイクがそのまま使えます。オン・オフは切り替えた時点でミキサー本体とSwitch2側基板の両方に記憶されます）\n2. OBSを使う場合：OBSの「設定 → 音声 → 詳細 → モニタリングデバイス」で「ライン (Biwamasu Mic to Switch2)」を選び、自分のマイクの「オーディオの詳細プロパティ → 音声モニタリング」を「モニターと出力」にします。（※ゲーム音やデスクトップ音声のモニタリングは必ずオフのままにしてください）\n3. OBSを使わない場合：Windowsキー＋R →「mmsys.cpl」→「録音」タブ → 自分のマイクのプロパティ →「聴く」タブで「このデバイスを聴く」にチェックを入れ、再生先に「ライン (Biwamasu Mic to Switch2)」を選びます。`
       },
       {
         title: '3. イコライザー（EQ）の使い方',
@@ -1171,11 +1182,11 @@ fieldset.grp-box > legend {
     en: [
       {
         title: '1. Basic Usage',
-        body: `1. Click "Connect" at the top right and select "Biwamasu Mixer".\n\n2. Leave your headphones on your desk first and slowly raise Master Volume to find a comfortable level. (Default is -45.0 dB. Double-click any slider to return to its default.)\n\n3. Click "Save to Device" at the bottom right (or press Ctrl+S), pick a Profile slot (1-6) and name, and save. Your settings are stored inside the Pico 2 H board, so you can close this browser tab afterward. Audio never drops while saving, and settings automatically return after rebooting or replugging.`
+        body: `1. Click "Connect" at the top right and select "Biwamasu Mixer".\n\n2. Leave your headphones on your desk first and slowly raise Master Volume to find a comfortable level. (Default is -45.0 dB. Double-click any slider to return to its default.)\n\n3. Click "Save to Device" at the bottom right (or press Ctrl+S), pick a Profile slot (1-6) and name, and save. Your settings are stored inside the mixer, so you can close this browser tab afterward. Audio never drops while saving, and settings automatically return after rebooting or replugging.`
       },
       {
         title: '2. Windows, OBS & GameChat',
-        body: `PC Playback Device:\nSet Windows output to "Headphones (Biwamasu Mixer)". The Windows volume slider only changes PC audio (Discord, browser, etc.). Do not choose "Line (Biwamasu Mic to Switch2)" as your main Windows output.\n\nOBS Raw Game Capture:\nAdd an Audio Input Capture source in OBS and pick "Line (Biwamasu Mixer)". Set Windows input volume to 100 and disable Audio Enhancements to capture clean pre-EQ Switch 2 game audio.\n\nSending Your PC Mic to Switch 2 GameChat (3-wire jumper setup):\n- With OBS: Set OBS Monitoring Device to "Line (Biwamasu Mic to Switch2)" and set your mic's Audio Monitoring to "Monitor and Output" (keep game/desktop monitoring Off).\n- Without OBS: Press Win+R -> mmsys.cpl -> Recording tab -> your mic Properties -> Listen tab -> check "Listen to this device" and select "Line (Biwamasu Mic to Switch2)".`
+        body: `PC Playback Device:\nSet Windows output to "Headphones (Biwamasu Mixer)". The Windows volume slider only changes PC audio (Discord, browser, etc.). Do not choose "Line (Biwamasu Mic to Switch2)" as your main Windows output.\n\nOBS Raw Game Capture:\nAdd an Audio Input Capture source in OBS and pick "Line (Biwamasu Mixer)". Set Windows input volume to 100 and disable Audio Enhancements to capture clean pre-EQ Switch 2 game audio.\n\nSending Your PC Mic to Switch 2 GameChat (3-wire jumper setup):\n1. Check "Enable" under "Mic Send to Switch 2" on the main window. (Default is OFF so Switch 2's built-in console mic works untouched. Toggling saves immediately to the mixer and Switch 2 board.)\n2. With OBS: Set OBS Monitoring Device to "Line (Biwamasu Mic to Switch2)" and set your mic's Audio Monitoring to "Monitor and Output" (keep game/desktop monitoring Off).\n3. Without OBS: Press Win+R -> mmsys.cpl -> Recording tab -> your mic Properties -> Listen tab -> check "Listen to this device" and select "Line (Biwamasu Mic to Switch2)".`
       },
       {
         title: '3. Equalizer (EQ)',
@@ -1183,7 +1194,7 @@ fieldset.grp-box > legend {
       },
       {
         title: '4. Profiles (6 Slots) & Updates',
-        body: `Onboard Profiles (Up to 6):\nStore up to 6 named volume + EQ setups on the Pico 2 H hardware and switch between them anytime from the Profile dropdown.\n\nOne-Click Firmware Update:\nOpen "Pico Firmware Flasher" to update firmware directly from your browser without pressing physical BOOTSEL buttons or installing Zadig. All 6 saved Profiles on Pico 2 H stay intact across firmware updates. (See the GitHub README for wiring photos and hardware FAQ.)`
+        body: `Onboard Profiles (Up to 6):\nStore up to 6 named volume + EQ setups on the mixer hardware and switch between them anytime from the Profile dropdown.\n\nOne-Click Firmware Update:\nOpen "Pico Firmware Flasher" to update firmware directly from your browser without pressing physical BOOTSEL buttons or installing Zadig. All 6 saved Profiles on the mixer stay intact across firmware updates. (See the GitHub README for wiring photos and hardware FAQ.)`
       }
     ]
   };
@@ -1199,7 +1210,8 @@ fieldset.grp-box > legend {
       m_help: 'ヘルプ(H)', mi_guide: '使い方・ヘルプ (F1)...', mi_about: 'バージョン情報...',
       grp_conn: '接続状態', lbl_slot: 'プロファイル:', btn_connect: '接続する(C)', btn_reload: '再読込(R)',
       grp_vol: '音量バランス', lbl_master: 'マスター音量:', lbl_mute: 'ミュート',
-      lbl_game: 'Switch2 音量:', lbl_pc: 'PC 音量:', lbl_mic: 'Switch2へ送るマイク音量:',
+      lbl_game: 'Switch2 音量:', lbl_pc: 'PC 音量:',
+      grp_mic_send: 'Switch2へのマイク送信', lbl_mic_en: '有効にする（ゲームチャット用・ジャンパ線3本時）', lbl_mic: '送信音量:',
       grp_eq: 'イコライザー', lbl_eq_en: '有効にする(E)', lbl_eq_target: 'かける対象:',
       opt_target_all: 'Switch2 + PC 全体', opt_target_game: 'Switch2 のみ',
       btn_load_peace: 'ファイル読込(L)...', btn_open_ai: 'AI・テキスト貼付(P)...', btn_open_detail: '詳細設定(D)...',
@@ -1247,7 +1259,8 @@ fieldset.grp-box > legend {
       m_help: 'Help', mi_guide: 'User Guide & Help (F1)...', mi_about: 'About...',
       grp_conn: 'Connection Status', lbl_slot: 'Profile:', btn_connect: 'Connect', btn_reload: 'Reload',
       grp_vol: 'Volume Balance', lbl_master: 'Master Volume:', lbl_mute: 'Mute',
-      lbl_game: 'Switch 2 Volume:', lbl_pc: 'PC Volume:', lbl_mic: 'Mic to Switch 2:',
+      lbl_game: 'Switch 2 Volume:', lbl_pc: 'PC Volume:',
+      grp_mic_send: 'Mic Send to Switch 2', lbl_mic_en: 'Enable (For GameChat / 3-Wire Setup)', lbl_mic: 'Send Volume:',
       grp_eq: 'Equalizer', lbl_eq_en: 'Enable EQ', lbl_eq_target: 'Apply to:',
       opt_target_all: 'Switch 2 + PC Mix', opt_target_game: 'Switch 2 Only',
       btn_load_peace: 'Load File...', btn_open_ai: 'AI / Paste Text...', btn_open_detail: 'Detailed EQ...',
@@ -1316,6 +1329,7 @@ fieldset.grp-box > legend {
     eqSourceLabel: '',
     dirty: false,
     testTone: false,
+    micSendEnabled: false,
     eqEnabled: false,
     eqTarget: 0,
     masterDb: -45.0,
@@ -1329,7 +1343,7 @@ fieldset.grp-box > legend {
     winMuteFlags: 0,
     rxBcd: 0,
     txBcd: 0,
-    links: { rxOk: false, txOk: false, swMic: false, obs: false, spk: false, chat: false },
+    links: { rxOk: false, txOk: false, txMicEn: false, swMic: false, obs: false, spk: false, chat: false },
     clips: 0,
     saves: 0,
     lastSelftestLine: 0,
@@ -2161,20 +2175,25 @@ fieldset.grp-box > legend {
     const st = dv.getUint8(6);
     const sb = dv.getUint8(7);
     const ext = dv.getUint8(62);
+    const txSt = dv.getUint16(42, true);
 
-    state.links.obs   = (st & 1) !== 0;
-    state.links.spk   = (st & 2) !== 0;
-    state.links.chat  = (st & 4) !== 0;
-    state.links.rxOk  = (st & 8) !== 0;
-    state.links.txOk  = (st & 16) !== 0;
-    state.links.swMic = (st & 32) !== 0;
-    state.dirty       = (st & 128) !== 0;
+    state.links.obs     = (st & 1) !== 0;
+    state.links.spk     = (st & 2) !== 0;
+    state.links.chat    = (st & 4) !== 0;
+    state.links.rxOk    = (st & 8) !== 0;
+    state.links.txOk    = (st & 16) !== 0;
+    state.links.swMic   = (st & 32) !== 0;
+    state.links.txMicEn = state.links.rxOk && ((txSt & 0x0400) !== 0);
+    state.dirty         = (st & 128) !== 0;
 
-    state.activeSlot  = sb & 7;
-    state.testTone    = (sb & 64) !== 0;
-    state.eqEnabled   = (sb & 128) !== 0;
-    state.eqTarget    = ext & 1;
-    state.userMute    = (ext >> 2) & 0x0f;
+    state.activeSlot     = sb & 7;
+    state.testTone       = (sb & 64) !== 0;
+    state.eqEnabled      = (sb & 128) !== 0;
+    state.eqTarget       = ext & 1;
+    state.micSendEnabled = ((ext >> 1) & 1) !== 0;
+    state.userMute       = (ext >> 2) & 0x0f;
+    $('chkMicSendEn').checked = state.micSendEnabled;
+    syncMicRowEnabled();
 
     state.rxBcd       = dv.getUint16(60, true);
     state.txBcd       = dv.getUint16(26, true);
@@ -2241,8 +2260,11 @@ fieldset.grp-box > legend {
     const toneDict = I18N[state.lang];
     $('btnTestTone').textContent = state.testTone ? toneDict.tone_on : toneDict.tone_off;
 
+    const micSt = $('lblMicSendStatus');
     const pageVer = formatBcd(LATEST_FW_BCD);
     if (!connected) {
+      micSt.style.color = 'var(--text-sec)';
+      micSt.textContent = ja ? 'オフ（Switch2本体マイクをそのまま使えます）' : 'OFF (Switch 2 built-in mic remains active)';
       $('lblConnState').className = 'conn-state';
       $('lblConnState').textContent = ja
         ? '状態: 未接続（右の「接続する」を押してください）'
@@ -2268,9 +2290,24 @@ fieldset.grp-box > legend {
     $('lblConnState').textContent = ja ? '状態: 接続済み' : 'Status: Connected';
 
     const swTxt = state.links.rxOk ? (ja ? '受信中' : 'Receiving') : (ja ? '待機中' : 'Waiting');
-    const txTxt = state.links.swMic
-      ? (ja ? '送信中' : 'Sending')
-      : (state.links.txOk ? (ja ? '待機中' : 'Standby') : (ja ? '未接続（線2本のみ）' : '2-Wire Only'));
+    let txTxt;
+    if (!state.micSendEnabled) {
+      txTxt = ja ? 'オフ' : 'OFF';
+      micSt.style.color = 'var(--text-sec)';
+      micSt.textContent = ja ? 'オフ（Switch2本体マイクをそのまま使えます）' : 'OFF (Switch 2 built-in mic remains active)';
+    } else if (state.links.swMic) {
+      txTxt = ja ? '送信中' : 'Sending';
+      micSt.style.color = 'var(--green)';
+      micSt.textContent = ja ? 'Switch2へ音声送信中' : 'Sending audio to Switch 2';
+    } else if (state.links.txOk) {
+      txTxt = ja ? '待機中' : 'Standby';
+      micSt.style.color = 'var(--text-sec)';
+      micSt.textContent = ja ? '有効・待機中（設定保存済み）' : 'Enabled / Standby (Saved)';
+    } else {
+      txTxt = ja ? '線3本目が未接続' : 'Wire #3 Unconnected';
+      micSt.style.color = '#8a5a00';
+      micSt.textContent = ja ? '※ジャンパ線②（3本目）が繋がっていません' : 'Jumper wire #2 (3rd wire) is not connected';
+    }
     const obsTxt = state.links.obs ? (ja ? '動作中' : 'Active') : (ja ? '待機中' : 'Idle');
     $('lblLinkSummary').textContent = ja
       ? `Switch2: ${swTxt}  |  Switch2マイク送信: ${txTxt}  |  OBS: ${obsTxt}`
@@ -2408,21 +2445,34 @@ fieldset.grp-box > legend {
     }
   }
 
+  function syncMicRowEnabled() {
+    const micOn = !!(state.dev && state.dev.opened && state.micSendEnabled);
+    if (sldMic.enabled !== micOn) {
+      sldMic.enabled = micOn;
+      sldMic.cvs.classList.toggle('disabled', !micOn);
+      sldMic.draw();
+    }
+    $('numMic').disabled = !micOn;
+    $('muteMic').disabled = !micOn;
+    $('lblMicVolCap').style.color = micOn ? 'var(--text)' : 'var(--text-dis)';
+  }
+
   function setControlsEnabled(on) {
     const ids = [
       'miLoadPeace', 'miExportPeace', 'miSave', 'miDisconnect',
       'miTestTone', 'miDiag', 'miResetSlot', 'miFactoryReset', 'miRxBootsel',
       'selSlotQuick', 'numMaster', 'muteMaster',
-      'numGame', 'muteGame', 'numPc', 'mutePc', 'numMic', 'muteMic',
+      'numGame', 'muteGame', 'numPc', 'mutePc', 'chkMicSendEn',
       'chkEq', 'selEqTarget', 'btnLoadPeace', 'btnOpenAi', 'btnOpenEqDetail',
       'btnOpenProfiles', 'btnOpenDiag',
       'btnTestTone', 'btnClearClips', 'btnResetSlot', 'btnSave', 'btnRxBootsel'
     ];
     ids.forEach(id => { if ($(id)) $(id).disabled = !on; });
-    [sldMaster, sldGame, sldPc, sldMic].forEach(s => {
+    [sldMaster, sldGame, sldPc].forEach(s => {
       s.enabled = on;
       s.cvs.classList.toggle('disabled', !on);
     });
+    syncMicRowEnabled();
     redrawAllSliders();
     syncEqTableFromState();
     renderProfileSelectors();
@@ -2438,6 +2488,8 @@ fieldset.grp-box > legend {
     $('numPc').value = state.pcDb.toFixed(1);
     sldMic.value = clamp(state.micDb, -24, 24);
     $('numMic').value = state.micDb.toFixed(1);
+    $('chkMicSendEn').checked = state.micSendEnabled;
+    syncMicRowEnabled();
 
     $('muteMaster').checked = (state.userMute & 1) !== 0;
     $('muteGame').checked   = (state.userMute & 2) !== 0;
@@ -2626,6 +2678,16 @@ fieldset.grp-box > legend {
   bindNumBox('numGame', sldGame, 'gameDb', -60, 24);
   bindNumBox('numPc', sldPc, 'pcDb', -24, 24);
   bindNumBox('numMic', sldMic, 'micDb', -60, 24);
+
+  $('chkMicSendEn').addEventListener('change', async () => {
+    if (!state.dev) return;
+    state.micSendEnabled = $('chkMicSendEn').checked;
+    syncMicRowEnabled();
+    updateStatusUi();
+    await withHidLock(() => sendHidCmd([0x21, state.micSendEnabled ? 1 : 0]));
+    await new Promise(r => setTimeout(r, 90));
+    await syncFullDeviceState();
+  });
 
   [['muteMaster', 1], ['muteGame', 2], ['mutePc', 4], ['muteMic', 8]].forEach(([id, bit]) => {
     $(id).addEventListener('change', () => {

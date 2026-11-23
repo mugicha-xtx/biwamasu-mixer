@@ -29,6 +29,7 @@ target_link_libraries(switch2_usb_bridge
   pico_stdlib
   pico_unique_id
   pico_rand
+  hardware_flash
   hardware_uart
   hardware_dma
   tinyusb_device

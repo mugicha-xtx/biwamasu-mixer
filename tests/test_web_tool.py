@@ -132,7 +132,7 @@ def run_node_js_tests(js_code: str, html_ids: set) -> dict:
     export_snippet = """
   globalThis.__TEST_EXPORTS__ = {
     state, I18N, HID_USAGE_PAGE, RX_HID_USAGE, TX_HID_USAGE, isRxMixerHid, isTxBridgeHid,
-    POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang,
+    POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang, syncMicRowEnabled,
     formatBcd, computeBiquad, magDbForCoeffs,
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
     parseEqText, parseUf2ToSectors, makePicobootCmd
@@ -295,6 +295,32 @@ assert.strictEqual(T.displaySlotName('Profile 1', 0), 'Profile 1');
 assert.strictEqual(elements.get('aiTransBadge').style.display, 'inline-block');
 T.applyLang('ja');
 assert.strictEqual(elements.get('aiTransBadge').style.display, 'none');
+
+// Mic Send ON/OFF toggle + Page 0 bitfield decode + row enable/disable state
+assert.strictEqual(T.state.micSendEnabled, false);
+assert.strictEqual(elements.get('numMic').disabled, true);
+assert.strictEqual(elements.get('muteMic').disabled, true);
+T.state.dev = {{ opened: true }};
+const fakeP0 = new Uint8Array(64);
+const fakeDv = new DataView(fakeP0.buffer);
+fakeDv.setUint8(6, 0x08 | 0x10); // rxOk | txOk
+fakeDv.setUint16(42, 0x0400, true); // BRIDGE_LINK_BIT_MIC_ENABLED
+fakeDv.setUint8(62, 0x02); // micSendEnabled bit 1
+T.parsePage0(fakeDv, false);
+assert.strictEqual(T.state.micSendEnabled, true);
+assert.strictEqual(T.state.links.txMicEn, true);
+assert.strictEqual(elements.get('chkMicSendEn').checked, true);
+assert.strictEqual(elements.get('numMic').disabled, false);
+assert.strictEqual(elements.get('muteMic').disabled, false);
+fakeDv.setUint16(42, 0x0000, true);
+fakeDv.setUint8(62, 0x00);
+T.parsePage0(fakeDv, false);
+assert.strictEqual(T.state.micSendEnabled, false);
+assert.strictEqual(T.state.links.txMicEn, false);
+assert.strictEqual(elements.get('chkMicSendEn').checked, false);
+assert.strictEqual(elements.get('numMic').disabled, true);
+assert.strictEqual(elements.get('muteMic').disabled, true);
+T.state.dev = null;
 
 // Peace sample-peace.txt + .peace INI + AI markdown parsing
 const pSample = T.parseEqText({sample_peace_str}, false);

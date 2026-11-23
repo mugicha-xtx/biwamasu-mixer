@@ -80,6 +80,8 @@ static uint32_t hid_page = 0;
 static uint32_t boot_requested = 0;
 static uint32_t flash_saves = 0;
 static int16_t save_slot_requested = -1;
+static bool save_store_only_requested = false;
+static bool force_s2mic_hb_now = false;
 static bool revert_requested = false;
 static int8_t reset_mode_requested = -1;
 static bool spk_active = false;
@@ -400,13 +402,17 @@ static void uart_poll(void) {
 // - Zero 1ms audio packets when idle!
 // - Sends 1ms S2MIC001 audio packets ONLY when PC Chat Out is active, unmuted, AND Switch 2 opened Mic alt=1.
 // - Otherwise sends only a tiny 20-byte heartbeat once every 500 ms.
+#define S2MIC_FLAG_USB_ENABLE 0x0010u
+#define S2MIC_FLAG_CFG_VALID  0x0020u
+
 static void reverse_uart_poll(uint32_t now) {
     if (!tx_uart_pin_armed || uart_tx_dma_ch < 0) return;
 
+    uint16_t cfg_flags = S2MIC_FLAG_CFG_VALID | (profile_store.mic_send_enabled ? S2MIC_FLAG_USB_ENABLE : 0u);
     bool tx_mic_host_active = parser.locked && ((source_state & 0x0200u) != 0u);
     bool user_mic_unmuted = ((mixer.params.user_mute_mask & DSP_MUTE_MIC_SEND) == 0u) &&
                             ((mixer.params.chat_win_mute_mask & 1u) == 0u);
-    bool want_stream = chat_active && !suspended && user_mic_unmuted && tx_mic_host_active;
+    bool want_stream = profile_store.mic_send_enabled && chat_active && !suspended && user_mic_unmuted && tx_mic_host_active;
 
     if (prev_mic_stream_active && !want_stream) {
         pending_mic_end_pkt = true;
@@ -418,7 +424,7 @@ static void reverse_uart_poll(uint32_t now) {
 
     if (pending_mic_end_pkt) {
         pending_mic_end_pkt = false;
-        unsigned len = dsp_s2mic_encode(s2mic_wire, 2u, 2u, s2mic_seq++, NULL, 0u);
+        unsigned len = dsp_s2mic_encode(s2mic_wire, 2u, (uint16_t)(2u | cfg_flags), s2mic_seq++, NULL, 0u);
         dma_channel_set_read_addr((uint)uart_tx_dma_ch, s2mic_wire, false);
         dma_channel_set_trans_count((uint)uart_tx_dma_ch, len, true);
         s2mic_heartbeats++;
@@ -430,7 +436,7 @@ static void reverse_uart_poll(uint32_t now) {
         uint8_t mono_pcm[DSP_S2MIC_MAX_PCM];
         unsigned pcm_bytes = dsp_chat_pop_mono_packet(&mixer, mono_pcm);
         if (pcm_bytes > 0u) {
-            unsigned len = dsp_s2mic_encode(s2mic_wire, 1u, 1u, s2mic_seq++, mono_pcm, (uint16_t)pcm_bytes);
+            unsigned len = dsp_s2mic_encode(s2mic_wire, 1u, (uint16_t)(1u | cfg_flags), s2mic_seq++, mono_pcm, (uint16_t)pcm_bytes);
             dma_channel_set_read_addr((uint)uart_tx_dma_ch, s2mic_wire, false);
             dma_channel_set_trans_count((uint)uart_tx_dma_ch, len, true);
             s2mic_audio_pkts++;
@@ -439,9 +445,10 @@ static void reverse_uart_poll(uint32_t now) {
         }
     }
 
-    // Minimal 500 ms keepalive heartbeat (20 bytes = 66.7 us = 0.013% bus duty cycle)
-    if ((uint32_t)(now - last_s2mic_tx_us) >= 500000u) {
-        unsigned len = dsp_s2mic_encode(s2mic_wire, 2u, 0u, s2mic_seq++, NULL, 0u);
+    // Minimal 500 ms keepalive heartbeat (or immediate notification on toggle)
+    if (force_s2mic_hb_now || (uint32_t)(now - last_s2mic_tx_us) >= 500000u) {
+        force_s2mic_hb_now = false;
+        unsigned len = dsp_s2mic_encode(s2mic_wire, 2u, cfg_flags, s2mic_seq++, NULL, 0u);
         dma_channel_set_read_addr((uint)uart_tx_dma_ch, s2mic_wire, false);
         dma_channel_set_trans_count((uint)uart_tx_dma_ch, len, true);
         s2mic_heartbeats++;
@@ -507,7 +514,7 @@ bool tud_audio_rx_done_isr(uint8_t port, uint16_t n_bytes, uint8_t func_id, uint
         while (tud_audio_n_available(1) >= 4u) {
             uint16_t got = tud_audio_n_read(1, buf, sizeof(buf));
             unsigned frames = got / 4u;
-            if (frames && chat_active && !suspended) {
+            if (frames && chat_active && !suspended && profile_store.mic_send_enabled) {
                 dsp_chat_push_s16le(&mixer, buf, frames);
                 chat_usb_packets++;
             }
@@ -818,6 +825,7 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, 
                      (mixer.params.eq_enabled ? 128u : 0u));
     put_u16le(b + 60, pack_device_descriptor.bcdDevice);
     b[62] = (uint8_t)((mixer.params.eq_target & 1u) |
+                      ((profile_store.mic_send_enabled ? 1u : 0u) << 1) |
                       ((mixer.params.user_mute_mask & DSP_MUTE_ALL_MASK) << 2));
 
     if (hid_page == 0u) {
@@ -934,6 +942,16 @@ void tud_hid_set_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, cons
         hid_page = b[1];
     } else if (b[0] == 0x20u && b[1] <= 1u) {
         dsp_mixer_set_test_tone(&mixer, b[1] == 1u);
+    } else if (b[0] == 0x21u && len >= 2u && b[1] <= 1u) {
+        bool en = (b[1] == 1u);
+        if (profile_store.mic_send_enabled != en) {
+            profile_store.mic_send_enabled = en;
+            if (!en) {
+                dsp_chat_set_uart_stream_active(&mixer, false);
+            }
+            save_store_only_requested = true;
+        }
+        force_s2mic_hb_now = true;
     } else if (b[0] == 0x30u && b[1] < DSP_PROFILE_SLOTS) {
         staged_mask = 0;
         flash_cfg_apply_slot_to_mixer(&profile_store, b[1], &mixer, false);
@@ -1131,6 +1149,7 @@ int main(void) {
                 flash_cfg_init_defaults(&profile_store);
                 flash_cfg_apply_slot_to_mixer(&profile_store, 0u, &mixer, false);
                 if (flash_cfg_save_store(&profile_store)) flash_saves++;
+                force_s2mic_hb_now = true;
                 poll_last = time_us_32();
                 loop_last = poll_last;
             } else {
@@ -1148,6 +1167,15 @@ int main(void) {
                 np.user_mute_mask = 0u;
                 dsp_mixer_set_params(&mixer, &np);
             }
+        }
+
+        if (save_store_only_requested) {
+            save_store_only_requested = false;
+            if (flash_cfg_save_store(&profile_store)) {
+                flash_saves++;
+            }
+            poll_last = time_us_32();
+            loop_last = poll_last;
         }
 
         if (save_slot_requested >= 0) {
