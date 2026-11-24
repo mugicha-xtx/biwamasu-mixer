@@ -156,7 +156,8 @@ def run_node_js_tests(js_code: str, html_ids: set) -> dict:
     parseFiniteOr, truncateUtf8Bytes,
     formatBcd, formatFwVersionState, computeBiquad, magDbForCoeffs,
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
-    parseEqText, parseUf2Image, parseUf2ToSectors, makePicobootCmd
+    parseEqText, parseUf2Image, parseUf2ToSectors, makePicobootCmd,
+    askFlashConfirmation, rebootPicobootDeviceNormal
   };
 """
     instrumented_js = js_code.replace(hook_target, export_snippet + hook_target, 1)
@@ -450,7 +451,56 @@ assert.strictEqual(rDv.getUint8(9), 16);
 assert.strictEqual(rDv.getUint32(16, true), 0x14);
 assert.strictEqual(rDv.getUint32(24, true), 0x10000000);
 
-console.log(JSON.stringify({{ node_ran: true, missing_ids: missingIds.length, tested_sectors: secs.length }}));
+// Flash confirmation modal & non-destructive BOOTSEL exit (PC_REBOOT2 normal boot)
+let confirmRan = false;
+T.askFlashConfirmation({{
+  title: 'Test Title',
+  lead: 'Test Lead',
+  notes: 'Test Notes',
+  actionLabel: 'Go',
+  onConfirm: () => {{ confirmRan = true; }}
+}});
+assert.strictEqual(elements.get('modalFlashConfirm').classList.contains('open'), true);
+assert.strictEqual(elements.get('dlgFlashTitle').textContent, 'Test Title');
+assert.strictEqual(elements.get('flashConfirmLead').textContent, 'Test Lead');
+assert.strictEqual(confirmRan, false);
+
+// Mock WebUSB PICOBOOT device to verify rebootPicobootDeviceNormal sends 0x01 (EXCLUSIVE) + 0x0a (PC_REBOOT2 dFlags=0) and zero erase/write
+(async () => {{
+  const sentCmds = [];
+  const mockUsb = {{
+    productId: 0x000f,
+    configuration: {{
+      interfaces: [{{
+        interfaceNumber: 1,
+        alternates: [{{
+          interfaceClass: 0xff,
+          endpoints: [{{ direction: 'out', endpointNumber: 2 }}, {{ direction: 'in', endpointNumber: 3 }}]
+        }}]
+      }}]
+    }},
+    open: async () => {{}},
+    selectConfiguration: async () => {{}},
+    claimInterface: async () => {{}},
+    controlTransferOut: async () => ({{ status: 'ok' }}),
+    transferOut: async (_ep, buf) => {{
+      sentCmds.push(new Uint8Array(buf.slice ? buf.slice(0) : buf));
+      return {{ status: 'ok', bytesWritten: buf.byteLength }};
+    }},
+    transferIn: async () => ({{ status: 'ok', data: new DataView(new ArrayBuffer(0)) }}),
+    close: async () => {{}}
+  }};
+  await T.rebootPicobootDeviceNormal(mockUsb, 'TX');
+  assert.strictEqual(sentCmds.length, 2);
+  const c0 = new DataView(sentCmds[0].buffer);
+  const c1 = new DataView(sentCmds[1].buffer);
+  assert.strictEqual(c0.getUint8(8), 0x01); // PC_EXCLUSIVE_ACCESS
+  assert.strictEqual(c1.getUint8(8), 0x0a); // PC_REBOOT2
+  assert.strictEqual(c1.getUint32(16, true), 0x10); // REBOOT2_FLAG_REBOOT_TYPE_NORMAL | REBOOT2_FLAG_REBOOT_TO_ARM
+  assert.strictEqual(c1.getUint32(20, true), 150);
+  assert.strictEqual(c1.getUint32(24, true), 0);
+  console.log(JSON.stringify({{ node_ran: true, missing_ids: missingIds.length, tested_sectors: secs.length, normal_reboot_tested: true }}));
+}})().catch(e => {{ console.error(e); process.exit(1); }});
 """
     with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
         tf.write(harness)

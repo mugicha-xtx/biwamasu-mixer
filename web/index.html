@@ -906,8 +906,11 @@ details.wf-details[open] > summary {
 
       <!-- TAB 5: ファームウェア更新 -->
       <section id="pane-flash" class="tab-pane">
-        <div style="font-size:12px;color:var(--text-sec);margin-bottom:8px;" data-i18n="lbl_flash_intro">
+        <div style="font-size:12px;color:var(--text-sec);margin-bottom:4px;" data-i18n="lbl_flash_intro">
           基板のボタンを押さずに、ブラウザからファームウェアを更新できます。更新しても、ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。
+        </div>
+        <div style="font-size:11.5px;color:var(--text-sec);background:#f3f5f8;border:1px solid #d5dae2;padding:6px 8px;margin-bottom:8px;" data-i18n="lbl_flash_perm_hint">
+          手順: ボタンを押すと確認画面が出ます。初回のみ、ブラウザ上部に「RP2350 Boot」の接続許可が出るので選択して「接続」を押してください。（Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です。完了後に自動で閉じます）
         </div>
 
         <fieldset class="grp-box">
@@ -934,7 +937,10 @@ details.wf-details[open] > summary {
           <div class="progress-box"><div id="fwProgress" class="progress-bar"></div></div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-height:24px;">
             <div id="fwLog" style="font-size:12px;color:var(--text-sec);">待機中</div>
-            <button type="button" id="btnContinueWebUsb" class="wf-btn wf-btn-primary" style="display:none;" data-i18n="btn_continue_usb">手順の続き: 「RP2350 Boot」を選んで書き込み開始</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="btnContinueWebUsb" class="wf-btn wf-btn-primary" style="display:none;" data-i18n="btn_continue_usb">手順の続き: 「RP2350 Boot」を選んで書き込み開始</button>
+              <button type="button" id="btnExitBootsel" class="wf-btn" style="display:none;" data-i18n="btn_exit_bootsel">書き込まずに通常モードへ戻す</button>
+            </div>
           </div>
         </fieldset>
 
@@ -962,6 +968,11 @@ details.wf-details[open] > summary {
               <a href="./biwamasu-mixer-tx.uf2" download="biwamasu-mixer-tx.uf2" class="wf-btn" style="text-decoration:none;" data-i18n="btn_dl_tx">1. Switch2側用 .uf2 を保存</a>
               <button type="button" id="btnTxBootsel" class="wf-btn" data-i18n="btn_tx_drive">2. Pico① を書き込みモードにする</button>
             </div>
+          </div>
+          <hr class="vol-divider">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;">
+            <span data-i18n="lbl_manual_recover">書き込みモード（RP2350ドライブ表示）のまま戻したい場合:</span>
+            <button type="button" id="btnManualExitBootsel" class="wf-btn" data-i18n="btn_manual_exit_bootsel">書き込まずに通常モードへ戻す</button>
           </div>
         </details>
       </section>
@@ -1061,6 +1072,29 @@ details.wf-details[open] > summary {
   </div>
 </div>
 
+<!-- ======================================================================= -->
+<!-- DIALOG 3: ファームウェア書き込み・書き込みモード切替の確認              -->
+<!-- ======================================================================= -->
+<div id="modalFlashConfirm" class="modal-backdrop">
+  <div class="modal-win" style="max-width:500px;">
+    <div class="modal-titlebar">
+      <span id="dlgFlashTitle" data-i18n="dlg_flash_title">ファームウェア書き込みの確認</span>
+      <button type="button" class="modal-close-x" data-close="modalFlashConfirm">✕</button>
+    </div>
+    <div class="modal-content">
+      <div id="flashConfirmLead" style="font-weight:600;margin-bottom:8px;line-height:1.5;"></div>
+      <div id="flashConfirmNotes" style="font-size:12px;color:var(--text-sec);background:#f3f5f8;border:1px solid #d5dae2;padding:8px 10px;line-height:1.65;white-space:pre-line;"></div>
+    </div>
+    <div class="modal-footer">
+      <span></span>
+      <div style="display:flex;gap:6px;">
+        <button type="button" id="btnConfirmFlashGo" class="wf-btn wf-btn-primary" style="min-width:136px;" data-i18n="btn_flash_go">書き込みを開始する</button>
+        <button type="button" class="wf-btn" style="min-width:84px;" data-close="modalFlashConfirm" data-i18n="btn_cancel">キャンセル</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 (() => {
   'use strict';
@@ -1082,7 +1116,7 @@ details.wf-details[open] > summary {
       },
       {
         title: '2. Windows・OBS・ゲームチャット',
-        body: `■ PCの再生先\nWindowsの音声出力先を「ヘッドホン (Biwamasu Mixer)」にします。Windowsの音量スライダーはPC音（Discordや動画など）だけに効く仕組みです。（※もう一つ出てくる「ライン (Biwamasu Mic to Switch2)」はSwitch2へマイクを送るとき専用の入り口なので、普段の再生先には選ばないでください）\n\n■ OBSでのSwitch2ゲーム音取り込み\nOBSの「音声入力キャプチャ」で「ライン (Biwamasu Mixer)」を選び、Windowsのサウンド設定で入力音量を「100」・オーディオの強化を「オフ」にしておけば、EQも音量調節もかかっていないSwitch2のゲーム音がそのままOBSに入ります。\n\n■ PCに繋いだマイクの声をSwitch2「ゲームチャット」に送るには（ジャンパ線3本時）\n1. メイン画面の「Switch2へのマイク送信」で「有効にする」にチェックを入れます。（※初期状態はオフになっており、オフの間はSwitch2側のマイク設定を邪魔せずSwitch2本体マイクがそのまま使えます。オン・オフは切り替えた時点でミキサー本体とSwitch2側基板の両方に記憶されます）\n2. OBSを使う場合：OBSの「設定 → 音声 → 詳細 → モニタリングデバイス」で「ライン (Biwamasu Mic to Switch2)」を選び、自分のマイクの「オーディオの詳細プロパティ → 音声モニタリング」を「モニターと出力」にします。（※ゲーム音やデスクトップ音声のモニタリングは必ずオフのままにしてください）\n3. OBSを使わない場合：Windowsキー＋R →「mmsys.cpl」→「録音」タブ → 自分のマイクのプロパティ →「聴く」タブで「このデバイスを聴く」にチェックを入れ、再生先に「ライン (Biwamasu Mic to Switch2)」を選びます。`
+        body: `■ PCの再生先\nWindowsの音声出力先を「ヘッドホン (Biwamasu Mixer)」にします。Windowsの音量スライダーはPC音（Discordや動画など）だけに効く仕組みです。（※もう一つ出てくる「ライン (Biwamasu Mic to Switch2)」はSwitch2へマイクを送るとき専用の入り口なので、普段の再生先には選ばないでください）\n\n■ OBSでのSwitch2ゲーム音取り込み\nOBSの「音声入力キャプチャ」で「ライン (Biwamasu Mixer)」を選び、Windowsのサウンド設定で入力音量を「100」・オーディオの強化を「オフ」にしておけば、EQも音量調節もかかっていないSwitch2のゲーム音がそのままOBSに入ります。\n\n■ PCに繋いだマイクの声をSwitch2「ゲームチャット」に送るには（ジャンパ線3本時）\n1. メイン画面の「Switch2へのマイク送信」で「有効にする」にチェックを入れます。（※初期状態はオフになっており、オフの間はSwitch2本体マイクがそのまま使えます。切り替えた時点でミキサー本体に記憶され、PCの電源を切っているときは約2秒でSwitch2側基板が自動的にマイクオフへ戻ります）\n2. OBSを使う場合：OBSの「設定 → 音声 → 詳細 → モニタリングデバイス」で「ライン (Biwamasu Mic to Switch2)」を選び、自分のマイクの「オーディオの詳細プロパティ → 音声モニタリング」を「モニターと出力」にします。（※ゲーム音やデスクトップ音声のモニタリングは必ずオフのままにしてください）\n3. OBSを使わない場合：Windowsキー＋R →「mmsys.cpl」→「録音」タブ → 自分のマイクのプロパティ →「聴く」タブで「このデバイスを聴く」にチェックを入れ、再生先に「ライン (Biwamasu Mic to Switch2)」を選びます。`
       },
       {
         title: '3. イコライザー（EQ）の使い方',
@@ -1090,7 +1124,7 @@ details.wf-details[open] > summary {
       },
       {
         title: '4. プロファイル（6枠）と更新',
-        body: `■ プロファイル機能（最大6個）\nイヤホンごと・ゲームごとの音量バランスやEQ設定を、最大6個までミキサー本体に名前を付けて保存し、「プロファイル」欄から1クリックで切り替えられます。\n\n■ ファームウェアのアップデート\n左メニューの「ファームウェア更新」から、基板のボタンを押さずにそのまま新しいファームウェアへ更新できます。更新しても、ミキサー本体に保存したプロファイル 1〜6 の中身は消えずにそのまま残ります。（詳しい配線方法やノイズ対策などのFAQは、GitHubの README を見てください）`
+        body: `■ プロファイル機能（最大6個）\nイヤホンごと・ゲームごとの音量バランスやEQ設定を、最大6個までミキサー本体に名前を付けて保存し、「プロファイル」欄から1クリックで切り替えられます。\n\n■ ファームウェアのアップデート手順\n1. 左メニューの「ファームウェア更新」を開き、更新したい基板のボタンを押すと確認画面が出ます。\n2.「書き込みを開始する」を押すと基板が書き込みモードに切り替わります。初回のみブラウザ上部にデバイスの接続許可が出るので、「RP2350 Boot」を選んで「接続」を押してください。（Switch2側 Pico① の初回は先に「Biwamasu Mixer TX」の選択も出ます。また、Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です）\n3. 書き込みと照合が終わると自動で再起動します。途中でやめたくなった場合も、USBを抜かずに「書き込まずに通常モードへ戻す」ボタンで元に戻せます。ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。`
       }
     ],
     en: [
@@ -1100,7 +1134,7 @@ details.wf-details[open] > summary {
       },
       {
         title: '2. Windows, OBS & GameChat',
-        body: `PC Playback Device:\nSet Windows output to "Headphones (Biwamasu Mixer)". The Windows volume slider only changes PC audio (Discord, browser, etc.). Do not choose "Line (Biwamasu Mic to Switch2)" as your main Windows output.\n\nOBS Raw Game Capture:\nAdd an Audio Input Capture source in OBS and pick "Line (Biwamasu Mixer)". Set Windows input volume to 100 and disable Audio Enhancements to capture clean pre-EQ Switch 2 game audio.\n\nSending Your PC Mic to Switch 2 GameChat (3-wire jumper setup):\n1. Check "Enable" under "Mic Send to Switch 2" on the Mixer tab. (Default is OFF so Switch 2's built-in console mic works untouched. Toggling saves immediately to the mixer and Switch 2 board.)\n2. With OBS: Set OBS Monitoring Device to "Line (Biwamasu Mic to Switch2)" and set your mic's Audio Monitoring to "Monitor and Output" (keep game/desktop monitoring Off).\n3. Without OBS: Press Win+R -> mmsys.cpl -> Recording tab -> your mic Properties -> Listen tab -> check "Listen to this device" and select "Line (Biwamasu Mic to Switch2)".`
+        body: `PC Playback Device:\nSet Windows output to "Headphones (Biwamasu Mixer)". The Windows volume slider only changes PC audio (Discord, browser, etc.). Do not choose "Line (Biwamasu Mic to Switch2)" as your main Windows output.\n\nOBS Raw Game Capture:\nAdd an Audio Input Capture source in OBS and pick "Line (Biwamasu Mixer)". Set Windows input volume to 100 and disable Audio Enhancements to capture clean pre-EQ Switch 2 game audio.\n\nSending Your PC Mic to Switch 2 GameChat (3-wire jumper setup):\n1. Check "Enable" under "Mic Send to Switch 2" on the Mixer tab. (Default is OFF so Switch 2's built-in console mic works untouched. Toggling saves immediately to the mixer, and when your PC is powered off, the Switch 2 board automatically reverts to Speaker-Only within ~2 seconds.)\n2. With OBS: Set OBS Monitoring Device to "Line (Biwamasu Mic to Switch2)" and set your mic's Audio Monitoring to "Monitor and Output" (keep game/desktop monitoring Off).\n3. Without OBS: Press Win+R -> mmsys.cpl -> Recording tab -> your mic Properties -> Listen tab -> check "Listen to this device" and select "Line (Biwamasu Mic to Switch2)".`
       },
       {
         title: '3. Equalizer (EQ)',
@@ -1108,7 +1142,7 @@ details.wf-details[open] > summary {
       },
       {
         title: '4. Profiles (6 Slots) & Updates',
-        body: `Onboard Profiles (Up to 6):\nStore up to 6 named volume + EQ setups on the mixer hardware and switch between them anytime from the Profile dropdown.\n\nFirmware Updates:\nSelect "Firmware Update" on the left menu to update firmware directly from your browser without pressing buttons on the board. All 6 saved Profiles on the mixer stay intact across firmware updates. (See the GitHub README for wiring photos and hardware FAQ.)`
+        body: `Onboard Profiles (Up to 6):\nStore up to 6 named volume + EQ setups on the mixer hardware and switch between them anytime from the Profile dropdown.\n\nFirmware Update Steps:\n1. Open "Firmware Update" on the left menu and click the update button to review the confirmation dialog.\n2. Click "Start Write" to switch the board into flash mode. On the first update, your browser will prompt for device access — select "RP2350 Boot" and click Connect (for Switch 2 Pico 1, select "Biwamasu Mixer TX" first if prompted; you can ignore any "RP2350" Explorer folder that opens automatically).\n3. Once verified, the board reboots automatically. If you cancel midway, click "Cancel & Reboot to Normal Mode" without unplugging USB. All 6 saved Profiles stay intact.`
       }
     ]
   };
@@ -1142,17 +1176,23 @@ details.wf-details[open] > summary {
       lbl_save_name: '2. 保存するプロファイル名（日本語は約10文字まで）:',
       btn_do_save: '保存する', btn_cancel: 'キャンセル',
       lbl_flash_intro: '基板のボタンを押さずに、ブラウザからファームウェアを更新できます。更新しても、ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。',
+      lbl_flash_perm_hint: '手順: ボタンを押すと確認画面が出ます。初回のみ、ブラウザ上部に「RP2350 Boot」の接続許可が出るので選択して「接続」を押してください。（Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です。完了後に自動で閉じます）',
       grp_flash_rx: 'PC側（Pico② / ミキサー本体）',
       grp_flash_tx: 'Switch2側（Pico①）',
       lbl_tx_note: '※Pico① を書き換えるときだけ、Pico① のUSBケーブルをSwitch2ドックから抜いて一時的にPCへ繋いでください。',
       grp_flash_status: '書き込み状況',
       btn_continue_usb: '手順の続き: 「RP2350 Boot」を選んで書き込み開始',
+      btn_exit_bootsel: '書き込まずに通常モードへ戻す',
       sum_flash_manual: '手動で書き換える場合 ／ 手元の .uf2 ファイルを指定する場合',
       lbl_pick_uf2: '配布ZIPなどの .uf2 ファイルを指定して書き込む:',
       btn_pick_uf2: '.uf2 ファイルを選択して書き込む...',
       lbl_manual_drive_help: '自動書き込みが使えない場合は、先に .uf2 ファイルを保存してから基板を書き込みモード（RP2350ドライブ）に切り替えてコピーしてください。',
       lbl_manual_rx: 'PC側（Pico②）:', btn_dl_rx: '1. PC側用 .uf2 を保存', btn_rx_drive: '2. Pico② を書き込みモードにする',
       lbl_manual_tx: 'Switch2側（Pico①）:', btn_dl_tx: '1. Switch2側用 .uf2 を保存', btn_tx_drive: '2. Pico① を書き込みモードにする',
+      lbl_manual_recover: '書き込みモード（RP2350ドライブ表示）のまま戻したい場合:',
+      btn_manual_exit_bootsel: '書き込まずに通常モードへ戻す',
+      dlg_flash_title: 'ファームウェア書き込みの確認',
+      btn_flash_go: '書き込みを開始する',
       grp_diag_meter: '音の反応メーター（音が来ているか確認できます）',
       mtr_sw: 'Switch2の音 (L / R)', mtr_pc: 'PCの音 (L / R)', mtr_mic: 'Switch2へ送るマイク音', mtr_out: 'ヘッドホン出力 (L / R)',
       lbl_tone_desc: 'イヤホン左右の配線確認用（左: 低めの音 ／ 右: 高めの音）',
@@ -1191,17 +1231,23 @@ details.wf-details[open] > summary {
       lbl_save_name: '2. Profile Name (up to 31 UTF-8 bytes):',
       btn_do_save: 'Save', btn_cancel: 'Cancel',
       lbl_flash_intro: 'Update firmware directly from your browser without pressing buttons on the board. Saved Profiles 1-6 on the mixer stay intact.',
+      lbl_flash_perm_hint: 'Steps: Clicking a button opens a confirmation dialog first. On the first update only, select "RP2350 Boot" in the browser popup and click Connect. (If an "RP2350" Explorer folder opens automatically, leave it untouched — it closes when done.)',
       grp_flash_rx: 'PC Side (Pico 2 / Mixer)',
       grp_flash_tx: 'Switch 2 Side (Pico 1)',
       lbl_tx_note: '* Temporarily move Pico 1\'s USB cable from the Switch 2 dock to your PC only while updating Pico 1.',
       grp_flash_status: 'Write Status',
       btn_continue_usb: 'Continue: Select "RP2350 Boot" to Start',
+      btn_exit_bootsel: 'Cancel & Reboot to Normal Mode',
       sum_flash_manual: 'Manual Update / Write a Local .uf2 File',
       lbl_pick_uf2: 'Write a .uf2 file from disk (e.g. from release ZIP):',
       btn_pick_uf2: 'Choose .uf2 File...',
       lbl_manual_drive_help: 'If automatic writing is unavailable, save the .uf2 file first, then switch the board into flash mode (RP2350 USB drive).',
       lbl_manual_rx: 'PC Side (Pico 2):', btn_dl_rx: '1. Save PC .uf2', btn_rx_drive: '2. Enter Flash Mode (Pico 2)',
       lbl_manual_tx: 'Switch 2 Side (Pico 1):', btn_dl_tx: '1. Save Switch 2 .uf2', btn_tx_drive: '2. Enter Flash Mode (Pico 1)',
+      lbl_manual_recover: 'If a board is left in flash mode (RP2350 drive open):',
+      btn_manual_exit_bootsel: 'Cancel & Reboot to Normal Mode',
+      dlg_flash_title: 'Confirm Firmware Update',
+      btn_flash_go: 'Start Write',
       grp_diag_meter: 'Live Peak Meters (Check Incoming Audio)',
       mtr_sw: 'Switch 2 Audio (L / R)', mtr_pc: 'PC Audio (L / R)', mtr_mic: 'Mic Sent to Switch 2', mtr_out: 'Headphone Out (L / R)',
       lbl_tone_desc: 'Left/Right wiring check tone (Left: lower pitch / Right: higher pitch)',
@@ -3480,6 +3526,122 @@ details.wf-details[open] > summary {
     return devs.filter(d => d.vendorId === 0x2e8a && (d.productId === 0x000f || d.productId === 0x0003));
   }
 
+  let bootselRoleHint = null;
+  let pendingConfirmAction = null;
+
+  function findPicobootInterface(usb, ja) {
+    let pbItf = null, epOut = 0, epIn = 0;
+    for (const itf of usb.configuration.interfaces) {
+      const alt = itf.alternates[0];
+      if (alt && alt.interfaceClass === 0xff) {
+        pbItf = itf.interfaceNumber;
+        for (const ep of alt.endpoints) {
+          if (ep.direction === 'out') epOut = ep.endpointNumber;
+          if (ep.direction === 'in') epIn = ep.endpointNumber;
+        }
+        break;
+      }
+    }
+    if (pbItf === null || !epOut || !epIn) {
+      throw new Error(ja
+        ? '書き込み用インターフェースが見つかりませんでした。下の「手動で書き換える場合」から .uf2 ファイルを保存して RP2350 ドライブへコピーしてください。'
+        : 'PICOBOOT interface not found. Use "Manual Update" below to save the .uf2 file and copy it onto the RP2350 drive.');
+    }
+    return { pbItf, epOut, epIn };
+  }
+
+  async function tryAutoReconnectRx() {
+    if (!('hid' in navigator)) return;
+    for (let retry = 0; retry < 6; retry++) {
+      await new Promise(r => setTimeout(r, 700));
+      if (state.dev && state.dev.opened) break;
+      const devs = await navigator.hid.getDevices();
+      const rxD = devs.find(isRxMixerHid);
+      if (rxD) {
+        try { await connectMixer(rxD); break; } catch (_) {}
+      }
+    }
+  }
+
+  async function rebootPicobootDeviceNormal(usb, roleHint) {
+    const ja = state.lang === 'ja';
+    await usb.open();
+    try {
+      if (!usb.configuration) await usb.selectConfiguration(1);
+      const { pbItf, epOut, epIn } = findPicobootInterface(usb, ja);
+      await usb.claimInterface(pbItf);
+      await usb.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x41, value: 0, index: pbItf });
+      await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x01, 1, 0, dv => dv.setUint8(16, 2)));
+      if (usb.productId === 0x0003) {
+        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x02, 12, 0, dv => {
+          dv.setUint32(16, 0, true);
+          dv.setUint32(20, 0, true);
+          dv.setUint32(24, 150, true);
+        }));
+      } else {
+        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x0a, 16, 0, dv => {
+          dv.setUint32(16, 0x10, true);
+          dv.setUint32(20, 150, true);
+          dv.setUint32(24, 0, true);
+          dv.setUint32(28, 0, true);
+        }));
+      }
+    } finally {
+      try { await usb.close(); } catch (_) {}
+    }
+
+    pendingUsbFlash = null;
+    bootselRoleHint = null;
+    $('btnContinueWebUsb').style.display = 'none';
+    $('btnExitBootsel').style.display = 'none';
+    $('fwProgress').style.width = '0%';
+
+    if (roleHint === 'TX') {
+      logFw(ja
+        ? '書き込みを中止し、Switch2側（Pico①）を通常モードへ戻しました。必要であればSwitch2ドックへ繋ぎ直してください。'
+        : 'Canceled and rebooted Switch 2 side (Pico 1) back to normal mode.', false);
+    } else {
+      logFw(ja
+        ? '書き込みを中止し、通常モードへ戻しました。ミキサーへ自動で再接続します。'
+        : 'Canceled and rebooted back to normal mode. Reconnecting automatically...', false);
+      await tryAutoReconnectRx();
+    }
+  }
+
+  async function exitBootselInteractive() {
+    const ja = state.lang === 'ja';
+    if (isFramed || !('usb' in navigator)) {
+      logFw(ja
+        ? 'このブラウザでは自動再起動が使えません。USBケーブルを一度抜き差しすると通常モードに戻ります。'
+        : 'WebUSB is unavailable in this browser. Unplug and replug the USB cable to return to normal mode.', true);
+      return;
+    }
+    try {
+      const paired = await listPairedRp2350Boot();
+      let usb = paired.length === 1 ? paired[0] : null;
+      if (!usb) {
+        logFw(ja
+          ? '通常モードへ戻す「RP2350 Boot」を一覧から選んで「接続」を押してください...'
+          : 'Select "RP2350 Boot" in the browser popup to reboot back to normal mode...', false);
+        usb = await navigator.usb.requestDevice({
+          filters: [{ vendorId: 0x2e8a, productId: 0x000f }, { vendorId: 0x2e8a, productId: 0x0003 }]
+        });
+      }
+      await rebootPicobootDeviceNormal(usb, bootselRoleHint || (pendingUsbFlash && pendingUsbFlash.roleLabel));
+    } catch (err) {
+      if (err && err.name === 'NotFoundError') {
+        logFw(ja
+          ? '「RP2350 Boot」が見つからないか選択がキャンセルされました。（すでに通常モードに戻っている場合はそのまま使えます）'
+          : 'No "RP2350 Boot" device selected (if the board is already in normal mode, no action is needed).', false);
+        return;
+      }
+      logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true);
+    }
+  }
+
+  $('btnExitBootsel').addEventListener('click', exitBootselInteractive);
+  $('btnManualExitBootsel').addEventListener('click', exitBootselInteractive);
+
   async function executePicobootSectors(usb, sectors, roleLabel) {
     const ja = state.lang === 'ja';
     if (usb.productId === 0x0003) {
@@ -3488,28 +3650,14 @@ details.wf-details[open] > summary {
         : 'Original Raspberry Pi Pico (RP2040) detected. Biwamasu Mixer requires Pico 2 H (RP2350).');
     }
     $('btnContinueWebUsb').style.display = 'none';
+    $('btnExitBootsel').style.display = 'none';
     pendingUsbFlash = null;
+    bootselRoleHint = null;
 
     await usb.open();
     try {
       if (!usb.configuration) await usb.selectConfiguration(1);
-      let pbItf = null, epOut = 0, epIn = 0;
-      for (const itf of usb.configuration.interfaces) {
-        const alt = itf.alternates[0];
-        if (alt && alt.interfaceClass === 0xff) {
-          pbItf = itf.interfaceNumber;
-          for (const ep of alt.endpoints) {
-            if (ep.direction === 'out') epOut = ep.endpointNumber;
-            if (ep.direction === 'in') epIn = ep.endpointNumber;
-          }
-          break;
-        }
-      }
-      if (pbItf === null || !epOut || !epIn) {
-        throw new Error(ja
-          ? '書き込み用インターフェースが見つかりませんでした。下の「手動で書き換える場合」から .uf2 ファイルを保存して RP2350 ドライブへコピーしてください。'
-          : 'PICOBOOT interface not found. Use "Manual Update" below to save the .uf2 file and copy it onto the RP2350 drive.');
-      }
+      const { pbItf, epOut, epIn } = findPicobootInterface(usb, ja);
 
       await usb.claimInterface(pbItf);
       await usb.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x41, value: 0, index: pbItf });
@@ -3572,16 +3720,8 @@ details.wf-details[open] > summary {
         ? '書き込み・照合が完了しました。（ミキサー本体に保存したプロファイル 1〜6 はそのまま残っています）'
         : 'Firmware write & verification complete. (Saved Profiles 1-6 remain intact.)', false);
     }
-    if (roleLabel === 'RX' && ('hid' in navigator)) {
-      for (let retry = 0; retry < 6; retry++) {
-        await new Promise(r => setTimeout(r, 700));
-        if (state.dev && state.dev.opened) break;
-        const devs = await navigator.hid.getDevices();
-        const rxD = devs.find(isRxMixerHid);
-        if (rxD) {
-          try { await connectMixer(rxD); break; } catch (_) {}
-        }
-      }
+    if (roleLabel === 'RX') {
+      await tryAutoReconnectRx();
     }
   }
 
@@ -3604,17 +3744,43 @@ details.wf-details[open] > summary {
 
     $('fwProgress').style.width = '0%';
     $('btnContinueWebUsb').style.display = 'none';
+    $('btnExitBootsel').style.display = 'none';
 
     const beforeBoots = await listPairedRp2350Boot();
     let rebootedTarget = false;
 
     // Always transition the intended target board into BOOTSEL FIRST so we never accidentally flash a different idle board
-    if (effRole === 'RX' && state.dev && state.dev.opened) {
-      logFw(ja ? 'PC側（Pico②）を書き込みモードに切り替えています...' : 'Switching PC side (Pico 2) to flash mode...', false);
-      await withHidLock(() => sendHidCmd([0x7f, 0xa5]));
-      await disconnectMixer();
-      rebootedTarget = true;
-      await new Promise(r => setTimeout(r, 1500));
+    if (effRole === 'RX' && ('hid' in navigator)) {
+      if (state.dev && state.dev.opened) {
+        logFw(ja ? 'PC側（Pico②）を書き込みモードに切り替えています...' : 'Switching PC side (Pico 2) to flash mode...', false);
+        await withHidLock(() => sendHidCmd([0x7f, 0xa5]));
+        await disconnectMixer();
+        rebootedTarget = true;
+        bootselRoleHint = 'RX';
+        await new Promise(r => setTimeout(r, 1500));
+      } else {
+        const hidDevs = await navigator.hid.getDevices();
+        let rxHid = hidDevs.find(isRxMixerHid);
+        if (!rxHid && beforeBoots.length === 0) {
+          try {
+            logFw(ja ? '一覧が出てきたら「Biwamasu Mixer」を選んでください...' : 'If prompted, select "Biwamasu Mixer"...', false);
+            const picked = await navigator.hid.requestDevice({
+              filters: [{ usagePage: HID_USAGE_PAGE, usage: RX_HID_USAGE }]
+            });
+            if (picked && picked.length) rxHid = picked[0];
+          } catch (_) {}
+        }
+        if (rxHid) {
+          logFw(ja ? 'PC側（Pico②）を書き込みモードに切り替えています...' : 'Switching PC side (Pico 2) to flash mode...', false);
+          if (!rxHid.opened) await rxHid.open();
+          const cmd = new Uint8Array(63); cmd[0] = 0x7f; cmd[1] = 0xa5;
+          await rxHid.sendFeatureReport(0, cmd);
+          try { await rxHid.close(); } catch (_) {}
+          rebootedTarget = true;
+          bootselRoleHint = 'RX';
+          await new Promise(r => setTimeout(r, 1500));
+        }
+      }
     } else if (effRole === 'TX' && ('hid' in navigator)) {
       const hidDevs = await navigator.hid.getDevices();
       let txHid = hidDevs.find(isTxBridgeHid);
@@ -3634,6 +3800,7 @@ details.wf-details[open] > summary {
         await txHid.sendFeatureReport(0, cmd);
         try { await txHid.close(); } catch (_) {}
         rebootedTarget = true;
+        bootselRoleHint = 'TX';
         await new Promise(r => setTimeout(r, 1500));
       }
     }
@@ -3650,7 +3817,7 @@ details.wf-details[open] > summary {
 
     if (!usb) {
       try {
-        logFw(ja ? '出てきた一覧から書き込み先の「RP2350 Boot」を選んでください...' : 'Select the target "RP2350 Boot" in the browser popup...', false);
+        logFw(ja ? '出てきた一覧から書き込み先の「RP2350 Boot」を選んで「接続」を押してください...' : 'Select "RP2350 Boot" in the browser popup and click Connect...', false);
         usb = await navigator.usb.requestDevice({
           filters: [{ vendorId: 0x2e8a, productId: 0x000f }, { vendorId: 0x2e8a, productId: 0x0003 }]
         });
@@ -3658,9 +3825,25 @@ details.wf-details[open] > summary {
         if (err && (err.name === 'SecurityError' || err.name === 'InvalidAccessError')) {
           pendingUsbFlash = { sectors, roleLabel: effRole };
           $('btnContinueWebUsb').style.display = 'inline-flex';
+          $('btnExitBootsel').style.display = 'inline-flex';
           logFw(ja
-            ? '書き込みモードに切り替わりました。右側の「手順の続き: RP2350 Boot を選んで書き込み開始」ボタンを押してください。'
-            : 'Switched to flash mode. Click "Continue: Select RP2350 Boot to Start" on the right.', false);
+            ? '書き込みモードに切り替わりました。右側の「手順の続き: RP2350 Boot を選んで書き込み開始」を押してください。（やめる場合は「書き込まずに通常モードへ戻す」）'
+            : 'Switched to flash mode. Click "Continue: Select RP2350 Boot to Start" (or "Cancel & Reboot to Normal Mode").', false);
+          return;
+        }
+        if (err && err.name === 'NotFoundError') {
+          if (rebootedTarget) {
+            pendingUsbFlash = { sectors, roleLabel: effRole };
+            $('btnContinueWebUsb').style.display = 'inline-flex';
+            $('btnExitBootsel').style.display = 'inline-flex';
+            logFw(ja
+              ? '接続許可が閉じられました。書き込みを続ける場合は「手順の続き」を、やめて元に戻す場合は「書き込まずに通常モードへ戻す」を押してください。'
+              : 'Device prompt closed. Click "Continue" to finish writing, or "Cancel & Reboot to Normal Mode" to exit flash mode.', false);
+          } else {
+            logFw(ja
+              ? '書き込み先の「RP2350 Boot」が選ばれませんでした。（Switch2側を書き換える場合は、先にPico①のUSBをPCへ繋いでください）'
+              : 'No target device selected. (If updating Pico 1, connect Pico 1\'s USB cable to your PC first.)', false);
+          }
           return;
         }
         throw err;
@@ -3672,12 +3855,45 @@ details.wf-details[open] > summary {
 
   $('btnContinueWebUsb').addEventListener('click', async () => {
     if (!pendingUsbFlash) return;
+    const ja = state.lang === 'ja';
     try {
       const usb = await navigator.usb.requestDevice({
         filters: [{ vendorId: 0x2e8a, productId: 0x000f }, { vendorId: 0x2e8a, productId: 0x0003 }]
       });
       await executePicobootSectors(usb, pendingUsbFlash.sectors, pendingUsbFlash.roleLabel);
-    } catch (err) { logFw((state.lang === 'ja' ? 'エラー: ' : 'Error: ') + err.message, true); }
+    } catch (err) {
+      if (err && err.name === 'NotFoundError') {
+        $('btnContinueWebUsb').style.display = 'inline-flex';
+        $('btnExitBootsel').style.display = 'inline-flex';
+        logFw(ja
+          ? '接続許可がキャンセルされました。続ける場合は「手順の続き」を、やめて元に戻す場合は「書き込まずに通常モードへ戻す」を押してください。'
+          : 'Selection canceled. Click "Continue" to retry, or "Cancel & Reboot to Normal Mode" to exit flash mode.', false);
+        return;
+      }
+      logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true);
+    }
+  });
+
+  function askFlashConfirmation({ title, lead, notes, actionLabel, onConfirm }) {
+    $('dlgFlashTitle').textContent = title;
+    $('flashConfirmLead').textContent = lead;
+    $('flashConfirmNotes').textContent = notes;
+    $('btnConfirmFlashGo').textContent = actionLabel;
+    pendingConfirmAction = onConfirm;
+    openModal('modalFlashConfirm');
+  }
+
+  $('btnConfirmFlashGo').addEventListener('click', async () => {
+    const fn = pendingConfirmAction;
+    pendingConfirmAction = null;
+    closeModal('modalFlashConfirm');
+    if (fn) {
+      try {
+        await fn();
+      } catch (err) {
+        logFw((state.lang === 'ja' ? 'エラー: ' : 'Error: ') + err.message, true);
+      }
+    }
   });
 
   async function fetchSameOriginUf2(filename) {
@@ -3691,19 +3907,55 @@ details.wf-details[open] > summary {
   }
 
   $('btnFlashRxAuto').addEventListener('click', async () => {
+    const ja = state.lang === 'ja';
     try {
-      logFw(state.lang === 'ja' ? 'PC側ファームウェアを読み込んでいます...' : 'Loading PC-side firmware...', false);
       const buf = await fetchSameOriginUf2('biwamasu-mixer-rx.uf2');
-      await flashViaWebUsb(buf, 'RX');
-    } catch (err) { logFw((state.lang === 'ja' ? 'エラー: ' : 'Error: ') + err.message, true); }
+      parseUf2Image(buf);
+      const latestStr = formatBcd(LATEST_FW_BCD);
+      const connected = !!(state.dev && state.dev.opened);
+      const alreadyLatest = connected && state.rxBcd >= LATEST_FW_BCD;
+      askFlashConfirmation({
+        title: ja ? 'PC側（Pico②）ファームウェア書き込みの確認' : 'Confirm PC Side (Pico 2) Firmware Write',
+        lead: alreadyLatest
+          ? (ja
+              ? `現在のバージョンはすでに最新（${formatBcd(state.rxBcd)}）です。PC側（Pico②）に ${latestStr} を再書き込みしますか？`
+              : `PC side (Pico 2) is already up to date (${formatBcd(state.rxBcd)}). Reinstall ${latestStr}?`)
+          : (ja
+              ? `PC側（Pico② / ミキサー本体）にファームウェア ${latestStr} を書き込みますか？`
+              : `Write firmware ${latestStr} to PC side (Pico 2 / Mixer)?`),
+        notes: ja
+          ? '・書き込み中は数秒間だけ音が止まり、基板が書き込みモードに切り替わります。（Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です）\n・初回のみブラウザ上部にデバイスの接続許可が出ます。一覧から「RP2350 Boot」を選んで「接続」を押してください。\n・ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。途中でやめた場合も、USBを抜かずに画面のボタンで通常モードへ戻せます。'
+          : '- Audio pauses briefly while the board enters flash mode. (Ignore any "RP2350" folder window that opens automatically.)\n- On the first update, select "RP2350 Boot" in your browser\'s device popup and click Connect.\n- Saved Profiles 1-6 remain intact. If you cancel midway, you can reboot back to normal mode from this page without unplugging USB.',
+        actionLabel: alreadyLatest ? (ja ? '再書き込みを開始' : 'Reinstall Now') : (ja ? '書き込みを開始する' : 'Start Write'),
+        onConfirm: () => flashViaWebUsb(buf, 'RX')
+      });
+    } catch (err) { logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true); }
   });
 
   $('btnFlashTxAuto').addEventListener('click', async () => {
+    const ja = state.lang === 'ja';
     try {
-      logFw(state.lang === 'ja' ? 'Switch2側ファームウェアを読み込んでいます...' : 'Loading Switch 2-side firmware...', false);
       const buf = await fetchSameOriginUf2('biwamasu-mixer-tx.uf2');
-      await flashViaWebUsb(buf, 'TX');
-    } catch (err) { logFw((state.lang === 'ja' ? 'エラー: ' : 'Error: ') + err.message, true); }
+      parseUf2Image(buf);
+      const latestStr = formatBcd(LATEST_FW_BCD);
+      const connected = !!(state.dev && state.dev.opened);
+      const alreadyLatest = connected && state.txBcd >= LATEST_FW_BCD;
+      askFlashConfirmation({
+        title: ja ? 'Switch2側（Pico①）ファームウェア書き込みの確認' : 'Confirm Switch 2 Side (Pico 1) Firmware Write',
+        lead: alreadyLatest
+          ? (ja
+              ? `現在のバージョンはすでに最新（${formatBcd(state.txBcd)}）です。Switch2側（Pico①）に ${latestStr} を再書き込みしますか？`
+              : `Switch 2 side (Pico 1) is already up to date (${formatBcd(state.txBcd)}). Reinstall ${latestStr}?`)
+          : (ja
+              ? `Switch2側（Pico①）にファームウェア ${latestStr} を書き込みますか？`
+              : `Write firmware ${latestStr} to Switch 2 side (Pico 1)?`),
+        notes: ja
+          ? '・先に Switch2側（Pico①）のUSBケーブルをSwitch2ドックから抜いて、一時的にPCへ繋いでください。\n・初回のみブラウザ上部に「Biwamasu Mixer TX」と「RP2350 Boot」の接続許可が順に出るので、それぞれ選んで「接続」を押してください。（Windowsの「RP2350」フォルダが自動で開いてもそのままで大丈夫です）\n・書き込み完了後、Pico① のUSBケーブルをSwitch2ドックへ戻してください。'
+          : '- First move Pico 1\'s USB cable from the Switch 2 dock to your PC.\n- On the first update, select "Biwamasu Mixer TX" and then "RP2350 Boot" when prompted by the browser. (Ignore any "RP2350" folder window that opens.)\n- After completion, plug Pico 1 back into the Switch 2 dock.',
+        actionLabel: alreadyLatest ? (ja ? '再書き込みを開始' : 'Reinstall Now') : (ja ? '書き込みを開始する' : 'Start Write'),
+        onConfirm: () => flashViaWebUsb(buf, 'TX')
+      });
+    } catch (err) { logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true); }
   });
 
   $('btnPickLocalUf2').addEventListener('click', () => $('fileUf2In').click());
@@ -3711,34 +3963,68 @@ details.wf-details[open] > summary {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
+    const ja = state.lang === 'ja';
     try {
       const buf = await f.arrayBuffer();
-      await flashViaWebUsb(buf, 'AUTO');
-    } catch (err) { logFw((state.lang === 'ja' ? 'エラー: ' : 'Error: ') + err.message, true); }
+      const { detectedRole } = parseUf2Image(buf);
+      const roleDesc = detectedRole === 'TX'
+        ? (ja ? 'Switch2側（Pico①）用' : 'for Switch 2 side (Pico 1)')
+        : (detectedRole === 'RX'
+            ? (ja ? 'PC側（Pico②）用' : 'for PC side (Pico 2)')
+            : (ja ? 'RP2350用' : 'for RP2350'));
+      askFlashConfirmation({
+        title: ja ? '指定した .uf2 ファイルの書き込み確認' : 'Confirm Local .uf2 Write',
+        lead: ja
+          ? `選択したファイル「${f.name}」（${roleDesc}）を書き込みますか？`
+          : `Write selected file "${f.name}" (${roleDesc})?`,
+        notes: ja
+          ? '・書き込み中は数秒間だけ音が止まり、基板が書き込みモードに切り替わります。（Switch2側用の場合は先にPico①をPCへ繋いでください）\n・ブラウザ上部に接続許可が出たら「RP2350 Boot」を選んで「接続」を押してください。\n・途中でやめた場合も、USBを抜かずに「書き込まずに通常モードへ戻す」ボタンで復帰できます。'
+          : '- Audio pauses briefly while the target board switches to flash mode. (Connect Pico 1 to PC first if writing TX firmware.)\n- Select "RP2350 Boot" in the browser popup if prompted.\n- If canceled, click "Cancel & Reboot to Normal Mode" without unplugging USB.',
+        actionLabel: ja ? '書き込みを開始する' : 'Start Write',
+        onConfirm: () => flashViaWebUsb(buf, 'AUTO')
+      });
+    } catch (err) { logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true); }
   });
 
   async function enterRxBootselManual() {
     if (!state.dev) return;
     await withHidLock(() => sendHidCmd([0x7f, 0xa5]));
     await disconnectMixer();
+    bootselRoleHint = 'RX';
     switchTab('flash');
+    $('btnExitBootsel').style.display = 'inline-flex';
     logFw(state.lang === 'ja'
-      ? 'PC側（Pico②）が書き込みモードに切り替わりました。PCに開いた「RP2350」ドライブへ biwamasu-mixer-rx.uf2 をコピーしてください。'
-      : 'PC side (Pico 2) entered flash mode. Copy biwamasu-mixer-rx.uf2 onto the "RP2350" drive.', false);
+      ? 'PC側（Pico②）が書き込みモードに切り替わりました。開いた「RP2350」ドライブへ biwamasu-mixer-rx.uf2 をコピーしてください。（やめる場合は右の「書き込まずに通常モードへ戻す」）'
+      : 'PC side (Pico 2) entered flash mode. Copy biwamasu-mixer-rx.uf2 onto the "RP2350" drive (or click "Cancel & Reboot to Normal Mode").', false);
   }
-  $('btnRxBootsel').addEventListener('click', enterRxBootselManual);
+  $('btnRxBootsel').addEventListener('click', () => {
+    if (!state.dev) return;
+    const ja = state.lang === 'ja';
+    askFlashConfirmation({
+      title: ja ? '書き込みモード（手動コピー用）への切替確認' : 'Confirm Entering Manual Flash Mode',
+      lead: ja
+        ? 'PC側（Pico②）を手動コピー用の書き込みモード（RP2350ドライブ）に切り替えますか？'
+        : 'Switch PC side (Pico 2) into manual flash mode (RP2350 USB drive)?',
+      notes: ja
+        ? '・基板が書き込みモードに切り替わり、一時的に音が止まります。\n・開いた「RP2350」ドライブへ保存済みの biwamasu-mixer-rx.uf2 をコピーすると自動で再起動します。\n・もし間違えて切り替えた場合も、USBを抜かずに「書き込まずに通常モードへ戻す」ボタンで元に戻せます。'
+        : '- Audio pauses while the board switches to flash mode (RP2350 drive).\n- Copy biwamasu-mixer-rx.uf2 onto the RP2350 drive to update.\n- You can return to normal mode anytime without unplugging USB via "Cancel & Reboot to Normal Mode".',
+      actionLabel: ja ? '書き込みモードにする' : 'Enter Flash Mode',
+      onConfirm: enterRxBootselManual
+    });
+  });
 
   async function enterTxBootselManual() {
     switchTab('flash');
+    const ja = state.lang === 'ja';
     try {
-      logFw(state.lang === 'ja'
+      logFw(ja
         ? '出てきた一覧から「Biwamasu Mixer TX」を選んでください...'
         : 'Select "Biwamasu Mixer TX" in the browser popup...', false);
       const picked = await navigator.hid.requestDevice({
         filters: [{ usagePage: HID_USAGE_PAGE, usage: TX_HID_USAGE }]
       });
       if (!picked || !picked.length) {
-        logFw(state.lang === 'ja' ? '待機中' : 'Ready', false);
+        logFw(ja ? '待機中' : 'Ready', false);
         return;
       }
       const d = picked[0];
@@ -3746,12 +4032,27 @@ details.wf-details[open] > summary {
       const cmd = new Uint8Array(63); cmd[0] = 0x7f; cmd[1] = 0xa5;
       await d.sendFeatureReport(0, cmd);
       await d.close();
-      logFw(state.lang === 'ja'
-        ? 'Switch2側（Pico①）が書き込みモードに切り替わりました。PCに開いた「RP2350」ドライブへ biwamasu-mixer-tx.uf2 をコピーしてください。'
-        : 'Switch 2 side (Pico 1) entered flash mode. Copy biwamasu-mixer-tx.uf2 onto the "RP2350" drive.', false);
-    } catch (err) { logFw((state.lang === 'ja' ? 'エラー: ' : 'Error: ') + err.message, true); }
+      bootselRoleHint = 'TX';
+      $('btnExitBootsel').style.display = 'inline-flex';
+      logFw(ja
+        ? 'Switch2側（Pico①）が書き込みモードに切り替わりました。開いた「RP2350」ドライブへ biwamasu-mixer-tx.uf2 をコピーしてください。（やめる場合は右の「書き込まずに通常モードへ戻す」）'
+        : 'Switch 2 side (Pico 1) entered flash mode. Copy biwamasu-mixer-tx.uf2 onto the "RP2350" drive (or click "Cancel & Reboot to Normal Mode").', false);
+    } catch (err) { logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true); }
   }
-  $('btnTxBootsel').addEventListener('click', enterTxBootselManual);
+  $('btnTxBootsel').addEventListener('click', () => {
+    const ja = state.lang === 'ja';
+    askFlashConfirmation({
+      title: ja ? '書き込みモード（手動コピー用）への切替確認' : 'Confirm Entering Manual Flash Mode',
+      lead: ja
+        ? 'Switch2側（Pico①）を手動コピー用の書き込みモード（RP2350ドライブ）に切り替えますか？'
+        : 'Switch Switch 2 side (Pico 1) into manual flash mode (RP2350 USB drive)?',
+      notes: ja
+        ? '・先に Switch2側（Pico①）のUSBケーブルをPCへ繋いでおいてください。\n・一覧が出たら「Biwamasu Mixer TX」を選んで「接続」を押すと書き込みモードに切り替わります。\n・もし間違えて切り替えた場合も、USBを抜かずに「書き込まずに通常モードへ戻す」ボタンで元に戻せます。'
+        : '- Connect Pico 1\'s USB cable to your PC first.\n- Select "Biwamasu Mixer TX" when prompted to enter flash mode.\n- You can return to normal mode anytime via "Cancel & Reboot to Normal Mode" without unplugging USB.',
+      actionLabel: ja ? '書き込みモードにする' : 'Enter Flash Mode',
+      onConfirm: enterTxBootselManual
+    });
+  });
 
   // Initial render
   buildEqTable();
