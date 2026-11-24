@@ -46,39 +46,31 @@ input, select, textarea, button {
   color: inherit;
 }
 
-/* Top Flat Menu / Tool Strip */
-.top-strip-wrap {
-  background: var(--bar-bg);
-  border-bottom: 1px solid #d4d4d4;
-}
-.menustrip {
-  max-width: 684px;
+/* Layout Frame (Flat 2-Column Left-Tab Shell, Zero Shadow, Zero Radius) */
+.app-shell {
+  max-width: 860px;
   margin: 0 auto;
+  background: var(--form-bg);
+  border-left: 1px solid #cccccc;
+  border-right: 1px solid #cccccc;
+  border-bottom: 1px solid #cccccc;
+}
+.title-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 29px;
+  min-height: 28px;
   padding: 2px 12px;
-  gap: 6px;
-  flex-wrap: wrap;
-  position: relative;
-  z-index: 20;
-}
-.menustrip-left {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-wrap: wrap;
+  background: var(--bar-bg);
+  border-bottom: 1px solid #d4d4d4;
+  gap: 8px;
 }
 .app-caption {
   font-size: 12px;
   color: #333333;
-  padding-right: 8px;
-  margin-right: 4px;
-  border-right: 1px solid #d4d4d4;
   white-space: nowrap;
 }
-.menustrip-right {
+.title-strip-right {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -112,94 +104,124 @@ input, select, textarea, button {
   color: var(--text);
 }
 
-.menu-item {
-  position: relative;
-}
-.menu-trigger, .strip-btn {
-  height: 23px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  background: transparent;
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.menu-trigger:hover:not(:disabled),
-.strip-btn:hover:not(:disabled),
-.menu-item.open .menu-trigger {
-  background: var(--blue-soft);
-  border-color: var(--blue);
-}
-.strip-btn:active:not(:disabled) {
-  background: #cce4f7;
-  border-color: var(--blue-dark);
-}
-.strip-btn:disabled {
-  color: var(--text-dis);
-  cursor: default;
-}
-.menu-dropdown {
-  display: none;
-  position: absolute;
-  top: 23px;
-  left: 0;
-  min-width: 220px;
-  background: #f9f9f9;
-  border: 1px solid #a0a0a0;
-  padding: 2px 0;
-  z-index: 40;
-}
-.menu-item.open .menu-dropdown {
-  display: block;
-}
-.menu-cmd {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 4px 14px;
-  border: none;
-  background: transparent;
-  text-align: left;
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.menu-cmd:hover:not(:disabled) {
-  background: #e5f1fb;
-}
-.menu-cmd:disabled {
-  color: var(--text-dis);
-  cursor: default;
-}
-.menu-sep {
-  height: 1px;
-  background: #dcdcdc;
-  margin: 2px 4px;
-}
-
 /* Warning Banner (only if browser lacks WebHID or file://) */
 .warn-strip {
   display: none;
-  max-width: 684px;
-  margin: 8px auto 0;
   background: #fff4ce;
-  border: 1px solid #d6b656;
+  border-bottom: 1px solid #d6b656;
   color: #4d3b00;
-  padding: 6px 10px;
+  padding: 6px 12px;
   font-size: 12px;
 }
 .warn-strip.show { display: block; }
 
-/* Main Form Container (Flat, Zero Shadow, Zero Radius) */
-.win-form {
-  width: 100%;
-  max-width: 684px;
-  margin: 0 auto;
-  background: var(--form-bg);
+/* Persistent Connection & Profile Bar */
+.conn-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  background: #f5f5f5;
+  border-bottom: 1px solid #d0d0d0;
+  flex-wrap: wrap;
 }
-.win-body {
-  padding: 10px 12px 6px;
+.conn-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.conn-state {
+  font-weight: 400;
+  color: var(--text);
+}
+.conn-sub {
+  font-size: 11.8px;
+  color: var(--text-sec);
+}
+.conn-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+/* 2-Column Workspace: Left Vertical Tab List + Right Settings Pane */
+.workspace-grid {
+  display: grid;
+  grid-template-columns: 174px 1fr;
+  min-height: 438px;
+}
+.side-tabs {
+  background: #e6e6e6;
+  border-right: 1px solid #cfcfcf;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.side-tab-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 31px;
+  padding: 0 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.side-tab-btn:hover:not(.active) {
+  background: #f2f2f2;
+  border-color: #c6c6c6;
+  border-left-color: #999999;
+}
+.side-tab-btn.active {
+  background: #ffffff;
+  border-color: #b5b5b5;
+  border-left: 3px solid var(--blue);
+  color: var(--text);
+}
+@media (max-width: 680px) {
+  .workspace-grid {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .side-tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: none;
+    border-bottom: 1px solid #cfcfcf;
+  }
+  .side-tab-btn {
+    width: auto;
+    height: 28px;
+    border-left-width: 1px;
+    border-bottom: 2px solid transparent;
+  }
+  .side-tab-btn.active {
+    border-left: 1px solid #b5b5b5;
+    border-bottom: 2px solid var(--blue);
+  }
+}
+
+.main-pane {
+  background: var(--form-bg);
+  padding: 10px 12px;
+  min-width: 0;
+}
+.tab-pane {
+  display: none;
+}
+.tab-pane.active {
+  display: block;
 }
 
 /* Classic Win32 / WinForms GroupBox */
@@ -209,6 +231,9 @@ fieldset.grp-box {
   border: 1px solid var(--border-grp);
   border-radius: 0;
   background: var(--form-bg);
+}
+fieldset.grp-box:last-child {
+  margin-bottom: 0;
 }
 fieldset.grp-box > legend {
   padding: 0 4px;
@@ -377,37 +402,30 @@ fieldset.grp-box > legend {
   color: var(--text-sec);
 }
 
-/* Bottom Action Row */
-.bottom-actions {
+/* Persistent Bottom Action + Status Bar */
+.bottom-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 2px 0 8px;
+  gap: 10px;
+  padding: 6px 12px;
+  background: #e8e8e8;
+  border-top: 1px solid #d0d0d0;
   flex-wrap: wrap;
 }
 .bottom-left, .bottom-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-
-/* Bottom Status Strip */
-.status-strip {
-  max-width: 684px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 23px;
-  padding: 2px 12px;
-  border-top: 1px solid #d4d4d4;
-  font-size: 11.5px;
+.status-inline {
+  font-size: 11.8px;
   color: var(--text-sec);
 }
 
 /* Drag-and-Drop Overlay */
-.win-form.drag-over {
+.app-shell.drag-over {
   outline: 1px dashed var(--blue);
   outline-offset: -3px;
 }
@@ -615,219 +633,317 @@ fieldset.grp-box > legend {
 </head>
 <body>
 
-<div class="top-strip-wrap">
-  <nav class="menustrip" id="menuBar">
-    <div class="menustrip-left">
-      <span class="app-caption">Biwamasu-Mixer Setting tool</span>
-      <div class="menu-item">
-        <button type="button" class="menu-trigger" data-i18n="m_file">ファイル</button>
-        <div class="menu-dropdown">
-          <button type="button" class="menu-cmd" id="miLoadPeace" disabled data-i18n="mi_load_peace">EQファイル読込 (.peace / .txt)...</button>
-          <button type="button" class="menu-cmd" id="miExportPeace" disabled data-i18n="mi_export_peace">今のEQをファイルに保存 (.txt)...</button>
-          <div class="menu-sep"></div>
-          <button type="button" class="menu-cmd" id="miSave" disabled data-i18n="mi_save">本体に保存 (Ctrl+S)...</button>
-          <button type="button" class="menu-cmd" id="miResetSlot" disabled data-i18n="mi_reset_slot">今のプロファイルを初期値に戻す</button>
-          <button type="button" class="menu-cmd" id="miFactoryReset" disabled data-i18n="mi_factory">プロファイル 1〜6 をすべて初期化...</button>
-          <div class="menu-sep"></div>
-          <button type="button" class="menu-cmd" id="miDisconnect" disabled data-i18n="mi_disconnect">切断</button>
-        </div>
-      </div>
-      <button type="button" class="strip-btn" id="btnOpenProfiles" disabled data-i18n="btn_manage_prof">プロファイル管理</button>
-      <button type="button" class="strip-btn" id="btnOpenDiag" disabled data-i18n="btn_open_diag">動作チェック</button>
-      <button type="button" class="strip-btn" id="btnOpenFlash" data-i18n="btn_open_flash">Pico書込・更新</button>
-      <button type="button" class="strip-btn" id="btnOpenHelp" data-i18n="btn_open_help">ヘルプ</button>
-    </div>
-    <div class="menustrip-right">
+<div class="app-shell" id="mainWinForm">
+  <!-- Top Title & Language Strip -->
+  <div class="title-strip">
+    <span class="app-caption">Biwamasu-Mixer Setting tool</span>
+    <div class="title-strip-right">
       <span id="aiTransBadge" class="ai-trans-badge" style="display:none;">Translated using AI（AIを利用して翻訳）</span>
       <div class="lang-toggle">
         <button type="button" class="lang-btn active" id="langJa">JP</button>
         <button type="button" class="lang-btn" id="langEn">EN</button>
       </div>
     </div>
-  </nav>
-</div>
+  </div>
 
-<div id="browserWarn" class="warn-strip"></div>
+  <div id="browserWarn" class="warn-strip"></div>
 
-<div class="win-form" id="mainWinForm">
-  <div class="win-body">
-    <!-- 1. 接続状態 -->
-    <fieldset class="grp-box">
-      <legend data-i18n="grp_conn">接続状態</legend>
-      <div class="conn-row">
-        <div class="conn-info">
-          <div id="lblConnState" class="conn-state">状態: 未接続</div>
-          <div id="lblLinkSummary" class="conn-sub">Switch2: --  |  マイク送信: --  |  OBS: --</div>
+  <!-- Persistent Connection & Profile Bar -->
+  <div class="conn-strip">
+    <div class="conn-info">
+      <div id="lblConnState" class="conn-state">状態: 未接続</div>
+      <div id="lblLinkSummary" class="conn-sub">Switch2: --  |  マイク送信: --  |  OBS: --</div>
+    </div>
+    <div class="conn-btns">
+      <span style="display:inline-flex;align-items:center;gap:4px;">
+        <label for="selSlotQuick" style="font-size:12px;color:var(--text-sec);" data-i18n="lbl_slot">プロファイル:</label>
+        <select id="selSlotQuick" class="wf-select" style="width:162px;" disabled></select>
+      </span>
+      <button type="button" id="btnConnect" class="wf-btn wf-btn-primary" style="min-width:86px;" data-i18n="btn_connect">接続する</button>
+      <button type="button" id="btnReload" class="wf-btn" style="min-width:74px;display:none;" data-i18n="btn_reload">再読込</button>
+      <button type="button" id="miDisconnect" class="wf-btn" style="min-width:62px;display:none;" disabled data-i18n="mi_disconnect">切断</button>
+    </div>
+  </div>
+
+  <!-- 2-Column Main Workspace -->
+  <div class="workspace-grid">
+    <!-- Left Vertical Settings Tab List -->
+    <nav class="side-tabs" id="sideTabNav">
+      <button type="button" class="side-tab-btn active" id="tabBtnMixer" data-tab="mixer" data-i18n="tab_mixer">音量・ミキサー</button>
+      <button type="button" class="side-tab-btn" id="tabBtnEq" data-tab="eq" data-i18n="tab_eq">イコライザー</button>
+      <button type="button" class="side-tab-btn" id="tabBtnProfiles" data-tab="profiles" data-i18n="tab_profiles">プロファイル管理</button>
+      <button type="button" class="side-tab-btn" id="tabBtnDiag" data-tab="diag" data-i18n="tab_diag">動作チェック</button>
+      <button type="button" class="side-tab-btn" id="tabBtnFlash" data-tab="flash" data-i18n="tab_flash">Pico書込・更新</button>
+      <button type="button" class="side-tab-btn" id="tabBtnHelp" data-tab="help" data-i18n="tab_help">使い方・ヘルプ</button>
+    </nav>
+
+    <!-- Right Tab Content Area -->
+    <main class="main-pane">
+      <!-- TAB 1: 音量・ミキサー -->
+      <section id="pane-mixer" class="tab-pane active">
+        <fieldset class="grp-box">
+          <legend data-i18n="grp_vol">音量バランス</legend>
+
+          <div class="vol-row">
+            <span class="vol-lbl" data-i18n="lbl_master">マスター音量:</span>
+            <canvas id="cvsMaster" class="slider-canvas disabled"></canvas>
+            <input type="number" id="numMaster" class="wf-num" step="0.5" min="-80" max="6" value="-45.0" disabled>
+            <span class="unit-lbl">dB</span>
+            <label class="wf-chk"><input type="checkbox" id="muteMaster" disabled><span data-i18n="lbl_mute">ミュート</span></label>
+          </div>
+
+          <hr class="vol-divider">
+
+          <div class="vol-row">
+            <span class="vol-lbl" data-i18n="lbl_game">Switch2 音量:</span>
+            <canvas id="cvsGame" class="slider-canvas disabled"></canvas>
+            <input type="number" id="numGame" class="wf-num" step="0.5" min="-60" max="24" value="0.0" disabled>
+            <span class="unit-lbl">dB</span>
+            <label class="wf-chk"><input type="checkbox" id="muteGame" disabled><span data-i18n="lbl_mute">ミュート</span></label>
+          </div>
+
+          <div class="vol-row" style="margin-bottom:0;">
+            <span class="vol-lbl" data-i18n="lbl_pc">PC 音量:</span>
+            <canvas id="cvsPc" class="slider-canvas disabled"></canvas>
+            <input type="number" id="numPc" class="wf-num" step="0.5" min="-24" max="24" value="0.0" disabled>
+            <span class="unit-lbl">dB</span>
+            <label class="wf-chk"><input type="checkbox" id="mutePc" disabled><span data-i18n="lbl_mute">ミュート</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="grp-box">
+          <legend data-i18n="grp_mic_send">Switch2へのマイク送信</legend>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <label class="wf-chk">
+              <input type="checkbox" id="chkMicSendEn" disabled>
+              <span data-i18n="lbl_mic_en">有効にする</span>
+            </label>
+            <span id="lblMicSendStatus" style="font-size:11.8px;color:var(--text-sec);">状態: オフ</span>
+          </div>
+          <div class="vol-row" style="margin-bottom:0;">
+            <span class="vol-lbl" id="lblMicVolCap" data-i18n="lbl_mic">送信音量:</span>
+            <canvas id="cvsMic" class="slider-canvas disabled"></canvas>
+            <input type="number" id="numMic" class="wf-num" step="0.5" min="-60" max="24" value="0.0" disabled>
+            <span class="unit-lbl">dB</span>
+            <label class="wf-chk"><input type="checkbox" id="muteMic" disabled><span data-i18n="lbl_mute">ミュート</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="grp-box">
+          <legend data-i18n="grp_eq">イコライザー</legend>
+          <div class="eq-top-row">
+            <div class="eq-left-opts">
+              <label class="wf-chk">
+                <input type="checkbox" id="chkEq" disabled>
+                <span data-i18n="lbl_eq_en">有効にする</span>
+              </label>
+              <span style="display:inline-flex;align-items:center;gap:4px;">
+                <label for="selEqTarget" style="font-size:12px;color:var(--text-sec);" data-i18n="lbl_eq_target">かける対象:</label>
+                <select id="selEqTarget" class="wf-select" disabled>
+                  <option value="0" data-i18n="opt_target_all">Switch2 + PC 全体</option>
+                  <option value="1" data-i18n="opt_target_game">Switch2 のみ</option>
+                </select>
+              </span>
+            </div>
+            <div class="eq-btn-grp">
+              <button type="button" id="btnLoadPeace" class="wf-btn" disabled data-i18n="btn_load_peace">ファイル読込...</button>
+              <button type="button" id="btnOpenAi" class="wf-btn" disabled data-i18n="btn_open_ai">AI・テキスト貼付...</button>
+              <button type="button" id="btnOpenEqDetail" class="wf-btn" data-i18n="btn_open_detail">詳細編集...</button>
+              <input type="file" id="filePeaceIn" accept=".txt,.peace" style="display:none;">
+            </div>
+          </div>
+          <div id="lblEqSummary" class="eq-summary">設定: プロファイル 1 (11バンド / Preamp 0.0 dB / ピーク +0.0 dB)</div>
+        </fieldset>
+      </section>
+
+      <!-- TAB 2: イコライザー詳細 -->
+      <section id="pane-eq" class="tab-pane">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <label class="wf-chk"><input type="checkbox" id="chkEqModal" disabled><span data-i18n="lbl_eq_en">有効にする</span></label>
+            <span style="display:inline-flex;align-items:center;gap:4px;">
+              <label for="selEqTargetEq" style="font-size:12px;color:var(--text-sec);" data-i18n="lbl_eq_target">かける対象:</label>
+              <select id="selEqTargetEq" class="wf-select" disabled>
+                <option value="0" data-i18n="opt_target_all">Switch2 + PC 全体</option>
+                <option value="1" data-i18n="opt_target_game">Switch2 のみ</option>
+              </select>
+            </span>
+            <span style="display:inline-flex;align-items:center;gap:4px;">
+              <span>Preamp:</span>
+              <input type="number" id="numPreamp" class="wf-num" style="width:64px;" step="0.1" min="-36" max="12" value="0.0" disabled>
+              <span>dB</span>
+            </span>
+            <button type="button" id="btnAutoPreamp" class="wf-btn" disabled>自動調整 (0.0)</button>
+          </div>
+          <div>
+            <button type="button" id="btnFlatEq" class="wf-btn" disabled data-i18n="btn_flat_eq">フラットに戻す (0 dB)</button>
+          </div>
         </div>
-        <div class="conn-btns">
-          <span style="display:inline-flex;align-items:center;gap:4px;">
-            <label for="selSlotQuick" style="font-size:12px;color:var(--text-sec);" data-i18n="lbl_slot">プロファイル:</label>
-            <select id="selSlotQuick" class="wf-select" style="width:158px;" disabled></select>
-          </span>
-          <button type="button" id="btnConnect" class="wf-btn wf-btn-primary" style="min-width:86px;" data-i18n="btn_connect">接続する</button>
-          <button type="button" id="btnReload" class="wf-btn" style="min-width:86px;display:none;" data-i18n="btn_reload">再読込</button>
+
+        <div class="eq-graph-box">
+          <canvas id="eqCanvas"></canvas>
         </div>
-      </div>
-    </fieldset>
-
-    <!-- 2. 音量バランス -->
-    <fieldset class="grp-box">
-      <legend data-i18n="grp_vol">音量バランス</legend>
-
-      <div class="vol-row">
-        <span class="vol-lbl" data-i18n="lbl_master">マスター音量:</span>
-        <canvas id="cvsMaster" class="slider-canvas disabled"></canvas>
-        <input type="number" id="numMaster" class="wf-num" step="0.5" min="-80" max="6" value="-45.0" disabled>
-        <span class="unit-lbl">dB</span>
-        <label class="wf-chk"><input type="checkbox" id="muteMaster" disabled><span data-i18n="lbl_mute">ミュート</span></label>
-      </div>
-
-      <hr class="vol-divider">
-
-      <div class="vol-row">
-        <span class="vol-lbl" data-i18n="lbl_game">Switch2 音量:</span>
-        <canvas id="cvsGame" class="slider-canvas disabled"></canvas>
-        <input type="number" id="numGame" class="wf-num" step="0.5" min="-60" max="24" value="0.0" disabled>
-        <span class="unit-lbl">dB</span>
-        <label class="wf-chk"><input type="checkbox" id="muteGame" disabled><span data-i18n="lbl_mute">ミュート</span></label>
-      </div>
-
-      <div class="vol-row" style="margin-bottom:0;">
-        <span class="vol-lbl" data-i18n="lbl_pc">PC 音量:</span>
-        <canvas id="cvsPc" class="slider-canvas disabled"></canvas>
-        <input type="number" id="numPc" class="wf-num" step="0.5" min="-24" max="24" value="0.0" disabled>
-        <span class="unit-lbl">dB</span>
-        <label class="wf-chk"><input type="checkbox" id="mutePc" disabled><span data-i18n="lbl_mute">ミュート</span></label>
-      </div>
-    </fieldset>
-
-    <!-- 3. Switch2へのマイク送信 -->
-    <fieldset class="grp-box">
-      <legend data-i18n="grp_mic_send">Switch2へのマイク送信</legend>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-        <label class="wf-chk">
-          <input type="checkbox" id="chkMicSendEn" disabled>
-          <span data-i18n="lbl_mic_en">有効にする</span>
-        </label>
-        <span id="lblMicSendStatus" style="font-size:11.8px;color:var(--text-sec);">状態: オフ</span>
-      </div>
-      <div class="vol-row" style="margin-bottom:0;">
-        <span class="vol-lbl" id="lblMicVolCap" data-i18n="lbl_mic">送信音量:</span>
-        <canvas id="cvsMic" class="slider-canvas disabled"></canvas>
-        <input type="number" id="numMic" class="wf-num" step="0.5" min="-60" max="24" value="0.0" disabled>
-        <span class="unit-lbl">dB</span>
-        <label class="wf-chk"><input type="checkbox" id="muteMic" disabled><span data-i18n="lbl_mute">ミュート</span></label>
-      </div>
-    </fieldset>
-
-    <!-- 4. イコライザー -->
-    <fieldset class="grp-box">
-      <legend data-i18n="grp_eq">イコライザー</legend>
-      <div class="eq-top-row">
-        <div class="eq-left-opts">
-          <label class="wf-chk">
-            <input type="checkbox" id="chkEq" disabled>
-            <span data-i18n="lbl_eq_en">有効にする</span>
-          </label>
-          <span style="display:inline-flex;align-items:center;gap:4px;">
-            <label for="selEqTarget" style="font-size:12px;color:var(--text-sec);" data-i18n="lbl_eq_target">かける対象:</label>
-            <select id="selEqTarget" class="wf-select" disabled>
-              <option value="0" data-i18n="opt_target_all">Switch2 + PC 全体</option>
-              <option value="1" data-i18n="opt_target_game">Switch2 のみ</option>
-            </select>
-          </span>
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-sec);margin-bottom:6px;">
+          <span data-i18n="lbl_eq_hint">丸印をドラッグして周波数・ゲイン変更 ／ マウスホイールでQ値変更 ／ ダブルクリックで 0.0 dB に戻す</span>
+          <span id="lblModalPeak" style="font-family:var(--font-mono);">ピーク: +0.0 dB</span>
         </div>
-        <div class="eq-btn-grp">
-          <button type="button" id="btnLoadPeace" class="wf-btn" disabled data-i18n="btn_load_peace">ファイル読込...</button>
-          <button type="button" id="btnOpenAi" class="wf-btn" disabled data-i18n="btn_open_ai">AI・テキスト貼付...</button>
-          <button type="button" id="btnOpenEqDetail" class="wf-btn" disabled data-i18n="btn_open_detail">詳細設定...</button>
-          <input type="file" id="filePeaceIn" accept=".txt,.peace" style="display:none;">
-        </div>
-      </div>
-      <div id="lblEqSummary" class="eq-summary">設定: プロファイル 1 (11バンド / Preamp 0.0 dB / ピーク +0.0 dB)</div>
-    </fieldset>
 
-    <!-- 5. Bottom Action Row -->
-    <div class="bottom-actions">
-      <div class="bottom-left">
-        <button type="button" id="btnResetSlot" class="wf-btn" disabled data-i18n="btn_reset_slot">初期値に戻す</button>
-        <button type="button" id="btnRevert" class="wf-btn" disabled data-i18n="btn_revert">変更前に戻す</button>
-      </div>
-      <div class="bottom-right">
-        <button type="button" id="btnSave" class="wf-btn wf-btn-primary" style="min-width:128px;" disabled data-i18n="btn_save">本体に保存...</button>
-      </div>
+        <div style="max-height:248px;overflow-y:auto;margin-bottom:8px;">
+          <table class="eq-band-table">
+            <thead>
+              <tr>
+                <th style="width:38px;">#</th>
+                <th style="width:44px;" data-i18n="th_en">有効</th>
+                <th style="width:74px;" data-i18n="th_type">種類</th>
+                <th style="width:92px;" data-i18n="th_fc">周波数 (Hz)</th>
+                <th data-i18n="th_gain">ゲイン (dB)</th>
+                <th style="width:78px;" data-i18n="th_q">Q値</th>
+              </tr>
+            </thead>
+            <tbody id="eqTableBody"></tbody>
+          </table>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" id="btnModalLoadPeace" class="wf-btn" disabled data-i18n="mi_load_peace">EQファイル読込 (.peace / .txt)...</button>
+          <button type="button" id="btnModalExportPeace" class="wf-btn" disabled data-i18n="mi_export_peace">今のEQをファイルに保存 (.txt)...</button>
+          <button type="button" id="btnModalAi" class="wf-btn" disabled data-i18n="btn_open_ai">AI・テキスト貼付...</button>
+        </div>
+      </section>
+
+      <!-- TAB 3: プロファイル管理 -->
+      <section id="pane-profiles" class="tab-pane">
+        <fieldset class="grp-box">
+          <legend data-i18n="dlg_prof_title">プロファイルの選択・管理（ミキサー本体に6個まで保存）</legend>
+          <div style="display:grid;grid-template-columns:1fr 182px;gap:10px;">
+            <div id="profListBox" class="prof-listbox"></div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <button type="button" id="btnProfSwitch" class="wf-btn wf-btn-primary" disabled data-i18n="btn_prof_switch">選んだ枠に切り替え</button>
+              <button type="button" id="btnProfSaveHere" class="wf-btn" disabled data-i18n="btn_prof_save">今の設定をこの枠に保存...</button>
+              <button type="button" id="btnProfRename" class="wf-btn" disabled data-i18n="btn_prof_rename">名前を変える...</button>
+              <button type="button" id="btnProfFactory" class="wf-btn" style="margin-top:auto;" disabled data-i18n="btn_prof_factory">6個すべて初期化...</button>
+            </div>
+          </div>
+          <div style="margin-top:8px;font-size:11.5px;color:var(--text-sec);" data-i18n="lbl_prof_note">
+            ※プロファイル 1〜6 はすべてミキサー本体のメモリに保存されます。あとでファームウェアを更新しても消えずにそのまま残ります。
+          </div>
+        </fieldset>
+      </section>
+
+      <!-- TAB 4: 動作チェック -->
+      <section id="pane-diag" class="tab-pane">
+        <fieldset class="grp-box">
+          <legend data-i18n="grp_diag_meter">音の反応メーター（音が来ているか確認できます）</legend>
+          <div class="diag-meter-row"><span data-i18n="mtr_sw">Switch2の音 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrSwL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrSwR" class="diag-meter-fill"></div></div></div><span id="dbSw" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
+          <div class="diag-meter-row"><span data-i18n="mtr_pc">PCの音 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrPcL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrPcR" class="diag-meter-fill"></div></div></div><span id="dbPc" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
+          <div class="diag-meter-row"><span data-i18n="mtr_mic">Switch2へ送るマイク音</span><div class="diag-meter-bg"><div id="mtrChat" class="diag-meter-fill"></div></div><span id="dbChat" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
+          <div class="diag-meter-row"><span data-i18n="mtr_out">ヘッドホン出力 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrOutL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrOutR" class="diag-meter-fill"></div></div></div><span id="dbOut" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:6px;border-top:1px solid #dcdfe4;flex-wrap:wrap;">
+            <span data-i18n="dg_clip">音割れした回数（0 dBFS超過）:</span>
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <strong id="diagClips" style="font-family:var(--font-mono);">0 回</strong>
+              <button type="button" id="btnClearClips" class="wf-btn" style="height:22px;padding:0 8px;font-size:11.5px;" disabled data-i18n="btn_clear_clips">リセット</button>
+            </span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid #dcdfe4;flex-wrap:wrap;">
+            <span style="font-size:11.5px;color:var(--text-sec);" data-i18n="lbl_tone_desc">イヤホン左右の配線確認用（左: 低めの音 ／ 右: 高めの音）</span>
+            <button type="button" id="btnTestTone" class="wf-btn" style="min-width:136px;" disabled>左右テスト音: OFF</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="grp-box">
+          <legend data-i18n="grp_diag_hw">通信・動作の状態（トラブル確認用）</legend>
+          <table class="eq-band-table">
+            <tbody>
+              <tr><td data-i18n="dg_self">本体の動作チェック</td><td id="diagSelftest" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+              <tr><td data-i18n="dg_win">Windows側の音量設定</td><td id="diagWinVols" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+              <tr><td data-i18n="dg_rx">Switch2からの音声受信</td><td id="diagUartRx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+              <tr><td data-i18n="dg_tx">Switch2へのマイク送信</td><td id="diagUartTx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+              <tr><td data-i18n="dg_under">音途切れカウント</td><td id="diagUnder" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+              <tr><td data-i18n="dg_time">マイコン処理時間</td><td id="diagTiming" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+              <tr><td data-i18n="dg_saves">ミキサー本体への保存回数（接続中）</td><td id="diagSaves" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
+            </tbody>
+          </table>
+        </fieldset>
+      </section>
+
+      <!-- TAB 5: Pico書込・更新 -->
+      <section id="pane-flash" class="tab-pane">
+        <div style="font-size:12px;color:var(--text-sec);margin-bottom:8px;" data-i18n="lbl_flash_intro">
+          基板の白い BOOTSEL ボタンを押したり、専用ドライバ（Zadigなど）を入れたりしなくても、このままブラウザから書き換えられます。（ミキサー本体に保存したプロファイル 1〜6 も消えずにそのまま残ります）
+        </div>
+
+        <fieldset class="grp-box">
+          <legend data-i18n="grp_flash_rx">PC側（Pico② / Biwamasu Mixer）</legend>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;">
+            <span id="sysRxVer">今のバージョン: -- / このページのバージョン: v1.0.0</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btnFlashRxAuto" class="wf-btn wf-btn-primary" data-i18n="btn_flash_rx">ブラウザからワンクリック更新 (PC側)</button>
+            <button type="button" id="btnRxBootsel" class="wf-btn" disabled data-i18n="btn_rx_drive">手動用ドライブを開く</button>
+            <a href="./biwamasu-mixer-rx.uf2" download="biwamasu-mixer-rx.uf2" class="wf-btn" style="text-decoration:none;" data-i18n="btn_dl_rx">PC側 .uf2 を保存</a>
+          </div>
+        </fieldset>
+
+        <fieldset class="grp-box">
+          <legend data-i18n="grp_flash_tx">Switch2側（Pico① / Biwamasu Mixer TX）</legend>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:12px;">
+            <span id="sysTxVer">今のバージョン: -- / このページのバージョン: v1.0.0</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--text-sec);margin-bottom:6px;" data-i18n="lbl_tx_note">
+            ※Pico① を更新するときだけ、Pico① のUSBケーブルを一時的にPCへ繋いでから押してください。
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btnFlashTxAuto" class="wf-btn wf-btn-primary" data-i18n="btn_flash_tx">ブラウザからワンクリック更新 (Switch2側)</button>
+            <button type="button" id="btnTxBootsel" class="wf-btn" data-i18n="btn_tx_drive">手動用ドライブを開く</button>
+            <a href="./biwamasu-mixer-tx.uf2" download="biwamasu-mixer-tx.uf2" class="wf-btn" style="text-decoration:none;" data-i18n="btn_dl_tx">Switch2側 .uf2 を保存</a>
+          </div>
+        </fieldset>
+
+        <fieldset class="grp-box">
+          <legend data-i18n="grp_flash_file">手元の .uf2 ファイルを選んで書き込む場合</legend>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:12px;" data-i18n="lbl_pick_uf2">配布ZIPなどの .uf2 ファイルを指定して書き込むとき:</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="btnContinueWebUsb" class="wf-btn wf-btn-primary" style="display:none;" data-i18n="btn_continue_usb">準備完了: RP2350 Boot を選んで書き込み開始</button>
+              <button type="button" id="btnPickLocalUf2" class="wf-btn" data-i18n="btn_pick_uf2">.uf2 ファイルを選んで書き込む...</button>
+            </div>
+            <input type="file" id="fileUf2In" accept=".uf2" style="display:none;">
+          </div>
+          <div class="progress-box"><div id="fwProgress" class="progress-bar"></div></div>
+          <div id="fwLog" style="font-size:12px;color:var(--text-sec);min-height:20px;">待機中。</div>
+        </fieldset>
+      </section>
+
+      <!-- TAB 6: 使い方・ヘルプ -->
+      <section id="pane-help" class="tab-pane">
+        <div class="help-split">
+          <div id="helpTopicList" class="help-topics"></div>
+          <div id="helpTopicBody" class="help-body"></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+          <button type="button" id="miAbout" class="wf-btn" data-i18n="mi_about">バージョン情報...</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Persistent Bottom Action + Status Bar -->
+  <div id="statusStrip" class="bottom-bar">
+    <div class="bottom-left">
+      <button type="button" id="btnResetSlot" class="wf-btn" disabled data-i18n="btn_reset_slot">初期値に戻す</button>
+      <button type="button" id="btnRevert" class="wf-btn" disabled data-i18n="btn_revert">変更前に戻す</button>
+      <span id="txtStatusLeft" class="status-inline">未接続</span>
+    </div>
+    <div class="bottom-right">
+      <span id="txtVerMini" class="status-inline" style="font-family:var(--font-mono);"></span>
+      <button type="button" id="btnSave" class="wf-btn wf-btn-primary" style="min-width:128px;" disabled data-i18n="btn_save">本体に保存...</button>
     </div>
   </div>
 </div>
 
-<!-- Bottom Status Strip -->
-<div id="statusStrip" class="status-strip">
-  <span id="txtStatusLeft">未接続</span>
-  <span id="txtVerMini" style="font-family:var(--font-mono);"></span>
-</div>
-
 <!-- ======================================================================= -->
-<!-- MODAL 1: イコライザー詳細設定                                             -->
-<!-- ======================================================================= -->
-<div id="modalEqDetail" class="modal-backdrop">
-  <div class="modal-win" style="max-width:760px;">
-    <div class="modal-titlebar">
-      <span data-i18n="dlg_eq_title">イコライザー詳細設定（11バンド・パラメトリックEQ）</span>
-      <button type="button" class="modal-close-x" data-close="modalEqDetail">✕</button>
-    </div>
-    <div class="modal-content">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <label class="wf-chk"><input type="checkbox" id="chkEqModal"><span data-i18n="lbl_eq_en">有効にする</span></label>
-          <span style="display:inline-flex;align-items:center;gap:4px;">
-            <span>Preamp:</span>
-            <input type="number" id="numPreamp" class="wf-num" style="width:64px;" step="0.1" min="-36" max="12" value="0.0">
-            <span>dB</span>
-          </span>
-          <button type="button" id="btnAutoPreamp" class="wf-btn">自動調整 (0.0)</button>
-        </div>
-        <div>
-          <button type="button" id="btnFlatEq" class="wf-btn" data-i18n="btn_flat_eq">フラットに戻す (0 dB)</button>
-        </div>
-      </div>
-
-      <div class="eq-graph-box">
-        <canvas id="eqCanvas"></canvas>
-      </div>
-      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-sec);margin-bottom:6px;">
-        <span data-i18n="lbl_eq_hint">丸印をドラッグして周波数・ゲイン変更 ／ マウスホイールでQ値変更 ／ ダブルクリックで 0.0 dB に戻す</span>
-        <span id="lblModalPeak" style="font-family:var(--font-mono);">ピーク: +0.0 dB</span>
-      </div>
-
-      <div style="max-height:275px;overflow-y:auto;">
-        <table class="eq-band-table">
-          <thead>
-            <tr>
-              <th style="width:42px;">#</th>
-              <th style="width:46px;" data-i18n="th_en">有効</th>
-              <th style="width:78px;" data-i18n="th_type">種類</th>
-              <th style="width:95px;" data-i18n="th_fc">周波数 (Hz)</th>
-              <th data-i18n="th_gain">ゲイン (dB)</th>
-              <th style="width:82px;" data-i18n="th_q">Q値</th>
-            </tr>
-          </thead>
-          <tbody id="eqTableBody"></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" id="btnModalLoadPeace" class="wf-btn" data-i18n="mi_load_peace">EQファイル読込 (.peace / .txt)...</button>
-        <button type="button" id="btnModalExportPeace" class="wf-btn" data-i18n="mi_export_peace">今のEQをファイルに保存 (.txt)...</button>
-        <button type="button" id="btnModalAi" class="wf-btn" data-i18n="btn_open_ai">AI・テキスト貼付...</button>
-      </div>
-      <button type="button" class="wf-btn wf-btn-primary" style="min-width:96px;" data-close="modalEqDetail" data-i18n="btn_close">閉じる</button>
-    </div>
-  </div>
-</div>
-
-<!-- ======================================================================= -->
-<!-- MODAL 2: AI・テキスト貼付                                                 -->
+<!-- DIALOG 1: AI・テキスト貼付                                                -->
 <!-- ======================================================================= -->
 <div id="modalAi" class="modal-backdrop">
   <div class="modal-win" style="max-width:620px;">
@@ -867,37 +983,7 @@ fieldset.grp-box > legend {
 </div>
 
 <!-- ======================================================================= -->
-<!-- MODAL 3: プロファイル選択・管理 (ミキサー本体保存・最大6個)                 -->
-<!-- ======================================================================= -->
-<div id="modalProfiles" class="modal-backdrop">
-  <div class="modal-win" style="max-width:560px;">
-    <div class="modal-titlebar">
-      <span data-i18n="dlg_prof_title">プロファイルの選択・管理（ミキサー本体に6個まで保存）</span>
-      <button type="button" class="modal-close-x" data-close="modalProfiles">✕</button>
-    </div>
-    <div class="modal-content">
-      <div style="display:grid;grid-template-columns:1fr 176px;gap:10px;">
-        <div id="profListBox" class="prof-listbox"></div>
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          <button type="button" id="btnProfSwitch" class="wf-btn wf-btn-primary" data-i18n="btn_prof_switch">選んだ枠に切り替え</button>
-          <button type="button" id="btnProfSaveHere" class="wf-btn" data-i18n="btn_prof_save">今の設定をこの枠に保存...</button>
-          <button type="button" id="btnProfRename" class="wf-btn" data-i18n="btn_prof_rename">名前を変える...</button>
-          <button type="button" id="btnProfFactory" class="wf-btn" style="margin-top:auto;" data-i18n="btn_prof_factory">6個すべて初期化...</button>
-        </div>
-      </div>
-      <div style="margin-top:8px;font-size:11.5px;color:var(--text-sec);" data-i18n="lbl_prof_note">
-        ※プロファイル 1〜6 はすべてミキサー本体のメモリに保存されます。あとでファームウェアを更新しても消えずにそのまま残ります。
-      </div>
-    </div>
-    <div class="modal-footer">
-      <span></span>
-      <button type="button" class="wf-btn" style="min-width:88px;" data-close="modalProfiles" data-i18n="btn_close">閉じる</button>
-    </div>
-  </div>
-</div>
-
-<!-- ======================================================================= -->
-<!-- MODAL 3B: ミキサー本体にプロファイルを保存 (保存先スロット + 名前指定)    -->
+<!-- DIALOG 2: ミキサー本体にプロファイルを保存 (保存先スロット + 名前指定)    -->
 <!-- ======================================================================= -->
 <div id="modalSave" class="modal-backdrop">
   <div class="modal-win" style="max-width:480px;">
@@ -920,141 +1006,6 @@ fieldset.grp-box > legend {
         <button type="button" id="btnConfirmSave" class="wf-btn wf-btn-primary" style="min-width:108px;" data-i18n="btn_do_save">保存する</button>
         <button type="button" class="wf-btn" style="min-width:84px;" data-close="modalSave" data-i18n="btn_cancel">キャンセル</button>
       </div>
-    </div>
-  </div>
-</div>
-
-<!-- ======================================================================= -->
-<!-- MODAL 4: Pico書込ツール                                                   -->
-<!-- ======================================================================= -->
-<div id="modalFlash" class="modal-backdrop">
-  <div class="modal-win" style="max-width:610px;">
-    <div class="modal-titlebar">
-      <span data-i18n="dlg_flash_title">Pico 2 H ファームウェア書き込み（組み立て・アップデート）</span>
-      <button type="button" class="modal-close-x" data-close="modalFlash">✕</button>
-    </div>
-    <div class="modal-content">
-      <div style="font-size:12px;color:var(--text-sec);margin-bottom:8px;" data-i18n="lbl_flash_intro">
-        基板の白い BOOTSEL ボタンを押したり、専用ドライバ（Zadigなど）を入れたりしなくても、このままブラウザから書き換えられます。（ミキサー本体に保存したプロファイル 1〜6 も消えずにそのまま残ります）
-      </div>
-
-      <fieldset class="grp-box">
-        <legend data-i18n="grp_flash_rx">PC側（Pico② / Biwamasu Mixer）</legend>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;">
-          <span id="sysRxVer">今のバージョン: -- / このページのバージョン: v1.0.0</span>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" id="btnFlashRxAuto" class="wf-btn wf-btn-primary" data-i18n="btn_flash_rx">ブラウザからワンクリック更新 (PC側)</button>
-          <button type="button" id="btnRxBootsel" class="wf-btn" disabled data-i18n="btn_rx_drive">手動用ドライブを開く</button>
-          <a href="./biwamasu-mixer-rx.uf2" download="biwamasu-mixer-rx.uf2" class="wf-btn" style="text-decoration:none;" data-i18n="btn_dl_rx">PC側 .uf2 を保存</a>
-        </div>
-      </fieldset>
-
-      <fieldset class="grp-box">
-        <legend data-i18n="grp_flash_tx">Switch2側（Pico① / Biwamasu Mixer TX）</legend>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:12px;">
-          <span id="sysTxVer">今のバージョン: -- / このページのバージョン: v1.0.0</span>
-        </div>
-        <div style="font-size:11.5px;color:var(--text-sec);margin-bottom:6px;" data-i18n="lbl_tx_note">
-          ※Pico① を更新するときだけ、Pico① のUSBケーブルを一時的にPCへ繋いでから押してください。
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" id="btnFlashTxAuto" class="wf-btn wf-btn-primary" data-i18n="btn_flash_tx">ブラウザからワンクリック更新 (Switch2側)</button>
-          <button type="button" id="btnTxBootsel" class="wf-btn" data-i18n="btn_tx_drive">手動用ドライブを開く</button>
-          <a href="./biwamasu-mixer-tx.uf2" download="biwamasu-mixer-tx.uf2" class="wf-btn" style="text-decoration:none;" data-i18n="btn_dl_tx">Switch2側 .uf2 を保存</a>
-        </div>
-      </fieldset>
-
-      <fieldset class="grp-box" style="margin-bottom:0;">
-        <legend data-i18n="grp_flash_file">手元の .uf2 ファイルを選んで書き込む場合</legend>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-          <span style="font-size:12px;" data-i18n="lbl_pick_uf2">配布ZIPなどの .uf2 ファイルを指定して書き込むとき:</span>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" id="btnContinueWebUsb" class="wf-btn wf-btn-primary" style="display:none;" data-i18n="btn_continue_usb">準備完了: RP2350 Boot を選んで書き込み開始</button>
-            <button type="button" id="btnPickLocalUf2" class="wf-btn" data-i18n="btn_pick_uf2">.uf2 ファイルを選んで書き込む...</button>
-          </div>
-          <input type="file" id="fileUf2In" accept=".uf2" style="display:none;">
-        </div>
-        <div class="progress-box"><div id="fwProgress" class="progress-bar"></div></div>
-        <div id="fwLog" style="font-size:12px;color:var(--text-sec);min-height:20px;">待機中。</div>
-      </fieldset>
-    </div>
-    <div class="modal-footer">
-      <span></span>
-      <button type="button" class="wf-btn" style="min-width:88px;" data-close="modalFlash" data-i18n="btn_close">閉じる</button>
-    </div>
-  </div>
-</div>
-
-<!-- ======================================================================= -->
-<!-- MODAL 5: 音の反応・動作チェック                                           -->
-<!-- ======================================================================= -->
-<div id="modalDiag" class="modal-backdrop">
-  <div class="modal-win" style="max-width:580px;">
-    <div class="modal-titlebar">
-      <span data-i18n="dlg_diag_title">音の反応・動作チェック</span>
-      <button type="button" class="modal-close-x" data-close="modalDiag">✕</button>
-    </div>
-    <div class="modal-content">
-      <fieldset class="grp-box">
-        <legend data-i18n="grp_diag_meter">音の反応メーター（音が来ているか確認できます）</legend>
-        <div class="diag-meter-row"><span data-i18n="mtr_sw">Switch2の音 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrSwL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrSwR" class="diag-meter-fill"></div></div></div><span id="dbSw" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
-        <div class="diag-meter-row"><span data-i18n="mtr_pc">PCの音 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrPcL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrPcR" class="diag-meter-fill"></div></div></div><span id="dbPc" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
-        <div class="diag-meter-row"><span data-i18n="mtr_mic">Switch2へ送るマイク音</span><div class="diag-meter-bg"><div id="mtrChat" class="diag-meter-fill"></div></div><span id="dbChat" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
-        <div class="diag-meter-row"><span data-i18n="mtr_out">ヘッドホン出力 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrOutL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrOutR" class="diag-meter-fill"></div></div></div><span id="dbOut" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:6px;border-top:1px solid #dcdfe4;flex-wrap:wrap;">
-          <span data-i18n="dg_clip">音割れした回数（0 dBFS超過）:</span>
-          <span style="display:inline-flex;align-items:center;gap:8px;">
-            <strong id="diagClips" style="font-family:var(--font-mono);">0 回</strong>
-            <button type="button" id="btnClearClips" class="wf-btn" style="height:22px;padding:0 8px;font-size:11.5px;" disabled data-i18n="btn_clear_clips">リセット</button>
-          </span>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid #dcdfe4;flex-wrap:wrap;">
-          <span style="font-size:11.5px;color:var(--text-sec);" data-i18n="lbl_tone_desc">イヤホン左右の配線確認用（左: 低めの音 ／ 右: 高めの音）</span>
-          <button type="button" id="btnTestTone" class="wf-btn" style="min-width:136px;" disabled>左右テスト音: OFF</button>
-        </div>
-      </fieldset>
-
-      <fieldset class="grp-box" style="margin-bottom:0;">
-        <legend data-i18n="grp_diag_hw">通信・動作の状態（トラブル確認用）</legend>
-        <table class="eq-band-table">
-          <tbody>
-            <tr><td data-i18n="dg_self">本体の動作チェック</td><td id="diagSelftest" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            <tr><td data-i18n="dg_win">Windows側の音量設定</td><td id="diagWinVols" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            <tr><td data-i18n="dg_rx">Switch2からの音声受信</td><td id="diagUartRx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            <tr><td data-i18n="dg_tx">Switch2へのマイク送信</td><td id="diagUartTx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            <tr><td data-i18n="dg_under">音途切れカウント</td><td id="diagUnder" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            <tr><td data-i18n="dg_time">マイコン処理時間</td><td id="diagTiming" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            <tr><td data-i18n="dg_saves">ミキサー本体への保存回数（接続中）</td><td id="diagSaves" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-          </tbody>
-        </table>
-      </fieldset>
-    </div>
-    <div class="modal-footer">
-      <span></span>
-      <button type="button" class="wf-btn" style="min-width:88px;" data-close="modalDiag" data-i18n="btn_close">閉じる</button>
-    </div>
-  </div>
-</div>
-
-<!-- ======================================================================= -->
-<!-- MODAL 6: 使い方・ヘルプ                                                   -->
-<!-- ======================================================================= -->
-<div id="modalHelp" class="modal-backdrop">
-  <div class="modal-win" style="max-width:670px;">
-    <div class="modal-titlebar">
-      <span data-i18n="dlg_help_title">使い方・設定ヘルプ</span>
-      <button type="button" class="modal-close-x" data-close="modalHelp">✕</button>
-    </div>
-    <div class="modal-content">
-      <div class="help-split">
-        <div id="helpTopicList" class="help-topics"></div>
-        <div id="helpTopicBody" class="help-body"></div>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button type="button" id="miAbout" class="wf-btn" data-i18n="mi_about">バージョン情報...</button>
-      <button type="button" class="wf-btn" style="min-width:88px;" data-close="modalHelp" data-i18n="btn_close">閉じる</button>
     </div>
   </div>
 </div>
@@ -1088,17 +1039,17 @@ fieldset.grp-box > legend {
       },
       {
         title: '4. プロファイル（6枠）と更新',
-        body: `■ プロファイル機能（最大6個）\nイヤホンごと・ゲームごとの音量バランスやEQ設定を、最大6個までミキサー本体に名前を付けて保存し、「プロファイル」欄から1クリックで切り替えられます。\n\n■ ファームウェアのアップデート\n上部バーの「Pico書込・更新」から、基板のボタンを押さずにワンクリックで新しいファームウェアへ書き換えられます。書き換えても、ミキサー本体に保存したプロファイル 1〜6 の中身は消えずにそのまま残ります。（詳しい配線方法やノイズ対策などのFAQは、GitHubの README を見てください）`
+        body: `■ プロファイル機能（最大6個）\nイヤホンごと・ゲームごとの音量バランスやEQ設定を、最大6個までミキサー本体に名前を付けて保存し、「プロファイル」欄から1クリックで切り替えられます。\n\n■ ファームウェアのアップデート\n左メニューの「Pico書込・更新」から、基板のボタンを押さずにワンクリックで新しいファームウェアへ書き換えられます。書き換えても、ミキサー本体に保存したプロファイル 1〜6 の中身は消えずにそのまま残ります。（詳しい配線方法やノイズ対策などのFAQは、GitHubの README を見てください）`
       }
     ],
     en: [
       {
         title: '1. Basic Usage',
-        body: `1. Click "Connect" at the top right and select "Biwamasu Mixer".\n\n2. Leave your headphones on your desk first and slowly raise Master Volume to find a comfortable level. (Default is -45.0 dB. Double-click any slider to return to its default.)\n\n3. Click "Save to Device" at the bottom right (or press Ctrl+S), pick a Profile slot (1-6) and name, and save. Your settings are stored inside the mixer, so you can close this browser tab afterward. Audio never drops while saving, and settings automatically return after rebooting or replugging.`
+        body: `1. Click "Connect" at the top right and select "Biwamasu Mixer".\n\n2. Leave your headphones on your desk first and slowly raise Master Volume to find a comfortable level. (Default is -45.0 dB. Double-click any slider to return to its default.)\n\n3. Click "Save to Device..." at the bottom right (or press Ctrl+S), pick a Profile slot (1-6) and name, and save. Your settings are stored inside the mixer, so you can close this browser tab afterward. Audio never drops while saving, and settings automatically return after rebooting or replugging.`
       },
       {
         title: '2. Windows, OBS & GameChat',
-        body: `PC Playback Device:\nSet Windows output to "Headphones (Biwamasu Mixer)". The Windows volume slider only changes PC audio (Discord, browser, etc.). Do not choose "Line (Biwamasu Mic to Switch2)" as your main Windows output.\n\nOBS Raw Game Capture:\nAdd an Audio Input Capture source in OBS and pick "Line (Biwamasu Mixer)". Set Windows input volume to 100 and disable Audio Enhancements to capture clean pre-EQ Switch 2 game audio.\n\nSending Your PC Mic to Switch 2 GameChat (3-wire jumper setup):\n1. Check "Enable" under "Mic Send to Switch 2" on the main window. (Default is OFF so Switch 2's built-in console mic works untouched. Toggling saves immediately to the mixer and Switch 2 board.)\n2. With OBS: Set OBS Monitoring Device to "Line (Biwamasu Mic to Switch2)" and set your mic's Audio Monitoring to "Monitor and Output" (keep game/desktop monitoring Off).\n3. Without OBS: Press Win+R -> mmsys.cpl -> Recording tab -> your mic Properties -> Listen tab -> check "Listen to this device" and select "Line (Biwamasu Mic to Switch2)".`
+        body: `PC Playback Device:\nSet Windows output to "Headphones (Biwamasu Mixer)". The Windows volume slider only changes PC audio (Discord, browser, etc.). Do not choose "Line (Biwamasu Mic to Switch2)" as your main Windows output.\n\nOBS Raw Game Capture:\nAdd an Audio Input Capture source in OBS and pick "Line (Biwamasu Mixer)". Set Windows input volume to 100 and disable Audio Enhancements to capture clean pre-EQ Switch 2 game audio.\n\nSending Your PC Mic to Switch 2 GameChat (3-wire jumper setup):\n1. Check "Enable" under "Mic Send to Switch 2" on the Mixer tab. (Default is OFF so Switch 2's built-in console mic works untouched. Toggling saves immediately to the mixer and Switch 2 board.)\n2. With OBS: Set OBS Monitoring Device to "Line (Biwamasu Mic to Switch2)" and set your mic's Audio Monitoring to "Monitor and Output" (keep game/desktop monitoring Off).\n3. Without OBS: Press Win+R -> mmsys.cpl -> Recording tab -> your mic Properties -> Listen tab -> check "Listen to this device" and select "Line (Biwamasu Mic to Switch2)".`
       },
       {
         title: '3. Equalizer (EQ)',
@@ -1106,28 +1057,26 @@ fieldset.grp-box > legend {
       },
       {
         title: '4. Profiles (6 Slots) & Updates',
-        body: `Onboard Profiles (Up to 6):\nStore up to 6 named volume + EQ setups on the mixer hardware and switch between them anytime from the Profile dropdown.\n\nOne-Click Firmware Update:\nOpen "Pico Firmware Flasher" to update firmware directly from your browser without pressing physical BOOTSEL buttons or installing Zadig. All 6 saved Profiles on the mixer stay intact across firmware updates. (See the GitHub README for wiring photos and hardware FAQ.)`
+        body: `Onboard Profiles (Up to 6):\nStore up to 6 named volume + EQ setups on the mixer hardware and switch between them anytime from the Profile dropdown.\n\nOne-Click Firmware Update:\nSelect "Firmware" on the left menu to update firmware directly from your browser without pressing physical BOOTSEL buttons or installing Zadig. All 6 saved Profiles on the mixer stay intact across firmware updates. (See the GitHub README for wiring photos and hardware FAQ.)`
       }
     ]
   };
 
   const I18N = {
     ja: {
-      m_file: 'ファイル', mi_load_peace: 'EQファイル読込 (.peace / .txt)...', mi_export_peace: '今のEQをファイルに保存 (.txt)...',
-      mi_save: '本体に保存 (Ctrl+S)...', mi_disconnect: '切断',
-      mi_reset_slot: '今のプロファイルを初期値に戻す', mi_factory: 'プロファイル 1〜6 をすべて初期化...',
-      mi_about: 'バージョン情報...',
-      grp_conn: '接続状態', lbl_slot: 'プロファイル:', btn_connect: '接続する', btn_reload: '再読込',
+      tab_mixer: '音量・ミキサー', tab_eq: 'イコライザー', tab_profiles: 'プロファイル管理',
+      tab_diag: '動作チェック', tab_flash: 'Pico書込・更新', tab_help: '使い方・ヘルプ',
+      mi_load_peace: 'EQファイル読込 (.peace / .txt)...', mi_export_peace: '今のEQをファイルに保存 (.txt)...',
+      mi_disconnect: '切断', mi_about: 'バージョン情報...',
+      lbl_slot: 'プロファイル:', btn_connect: '接続する', btn_reload: '再読込',
       grp_vol: '音量バランス', lbl_master: 'マスター音量:', lbl_mute: 'ミュート',
       lbl_game: 'Switch2 音量:', lbl_pc: 'PC 音量:',
       grp_mic_send: 'Switch2へのマイク送信', lbl_mic_en: '有効にする', lbl_mic: '送信音量:',
       grp_eq: 'イコライザー', lbl_eq_en: '有効にする', lbl_eq_target: 'かける対象:',
       opt_target_all: 'Switch2 + PC 全体', opt_target_game: 'Switch2 のみ',
-      btn_load_peace: 'ファイル読込...', btn_open_ai: 'AI・テキスト貼付...', btn_open_detail: '詳細設定...',
-      btn_manage_prof: 'プロファイル管理',
-      btn_open_flash: 'Pico書込・更新', btn_open_diag: '動作チェック', btn_open_help: 'ヘルプ',
+      btn_load_peace: 'ファイル読込...', btn_open_ai: 'AI・テキスト貼付...', btn_open_detail: '詳細編集...',
       btn_reset_slot: '初期値に戻す', btn_revert: '変更前に戻す', btn_save: '本体に保存...', btn_save_dirty: '本体に保存... *',
-      dlg_eq_title: 'イコライザー詳細設定（11バンド・パラメトリックEQ）', btn_flat_eq: 'フラットに戻す (0 dB)',
+      btn_flat_eq: 'フラットに戻す (0 dB)',
       lbl_eq_hint: '丸印をドラッグして周波数・ゲイン変更 ／ マウスホイールでQ値変更 ／ ダブルクリックで 0.0 dB に戻す',
       th_en: '有効', th_type: '種類', th_fc: '周波数 (Hz)', th_gain: 'ゲイン (dB)', th_q: 'Q値',
       dlg_ai_title: 'AIでイコライザー作成 & テキスト貼り付け',
@@ -1141,39 +1090,36 @@ fieldset.grp-box > legend {
       lbl_save_slot: '1. 保存先のプロファイル枠を選ぶ（1〜6）:',
       lbl_save_name: '2. 保存するプロファイル名（日本語は約10文字まで）:',
       btn_do_save: '保存する', btn_cancel: 'キャンセル',
-      dlg_flash_title: 'Pico 2 H ファームウェア書き込み（組み立て・アップデート）',
       lbl_flash_intro: '基板の白い BOOTSEL ボタンを押したり、専用ドライバ（Zadigなど）を入れたりしなくても、このままブラウザから書き換えられます。（ミキサー本体に保存したプロファイル 1〜6 も消えずにそのまま残ります）',
       grp_flash_rx: 'PC側（Pico② / Biwamasu Mixer）', btn_flash_rx: 'ブラウザからワンクリック更新 (PC側)', btn_rx_drive: '手動用ドライブを開く', btn_dl_rx: 'PC側 .uf2 を保存',
       grp_flash_tx: 'Switch2側（Pico① / Biwamasu Mixer TX）', lbl_tx_note: '※Pico① を更新するときだけ、Pico① のUSBケーブルを一時的にPCへ繋いでから押してください。',
       btn_flash_tx: 'ブラウザからワンクリック更新 (Switch2側)', btn_tx_drive: '手動用ドライブを開く', btn_dl_tx: 'Switch2側 .uf2 を保存',
       grp_flash_file: '手元の .uf2 ファイルを選んで書き込む場合', lbl_pick_uf2: '配布ZIPなどの .uf2 ファイルを指定して書き込むとき:',
       btn_continue_usb: '準備完了: RP2350 Boot を選んで書き込み開始', btn_pick_uf2: '.uf2 ファイルを選んで書き込む...',
-      dlg_diag_title: '音の反応・動作チェック', grp_diag_meter: '音の反応メーター（音が来ているか確認できます）',
+      grp_diag_meter: '音の反応メーター（音が来ているか確認できます）',
       mtr_sw: 'Switch2の音 (L / R)', mtr_pc: 'PCの音 (L / R)', mtr_mic: 'Switch2へ送るマイク音', mtr_out: 'ヘッドホン出力 (L / R)',
       lbl_tone_desc: 'イヤホン左右の配線確認用（左: 低めの音 ／ 右: 高めの音）',
       grp_diag_hw: '通信・動作の状態（トラブル確認用）',
       dg_self: '本体の動作チェック', dg_win: 'Windows側の音量設定', dg_rx: 'Switch2からの音声受信',
       dg_tx: 'Switch2へのマイク送信', dg_under: '音途切れカウント',
       dg_time: 'マイコン処理時間', dg_clip: '音割れした回数（0 dBFS超過）:', dg_saves: 'ミキサー本体への保存回数（接続中）', btn_clear_clips: 'リセット',
-      dlg_help_title: '使い方・設定ヘルプ', btn_close: '閉じる',
+      btn_close: '閉じる',
       tone_off: '左右テスト音: OFF', tone_on: '左右テスト音: ON'
     },
     en: {
-      m_file: 'File', mi_load_peace: 'Load EQ File (.peace / .txt)...', mi_export_peace: 'Save Current EQ (.txt)...',
-      mi_save: 'Save to Device (Ctrl+S)...', mi_disconnect: 'Disconnect',
-      mi_reset_slot: 'Reset Current Profile', mi_factory: 'Initialize All 6 Profiles...',
-      mi_about: 'About...',
-      grp_conn: 'Connection Status', lbl_slot: 'Profile:', btn_connect: 'Connect', btn_reload: 'Reload',
+      tab_mixer: 'Mixer', tab_eq: 'Equalizer', tab_profiles: 'Profiles',
+      tab_diag: 'Audio Check', tab_flash: 'Firmware', tab_help: 'Help',
+      mi_load_peace: 'Load EQ File (.peace / .txt)...', mi_export_peace: 'Save Current EQ (.txt)...',
+      mi_disconnect: 'Disconnect', mi_about: 'About...',
+      lbl_slot: 'Profile:', btn_connect: 'Connect', btn_reload: 'Reload',
       grp_vol: 'Volume Balance', lbl_master: 'Master Volume:', lbl_mute: 'Mute',
       lbl_game: 'Switch 2 Volume:', lbl_pc: 'PC Volume:',
       grp_mic_send: 'Mic Send to Switch 2', lbl_mic_en: 'Enable', lbl_mic: 'Send Volume:',
       grp_eq: 'Equalizer', lbl_eq_en: 'Enable', lbl_eq_target: 'Apply to:',
       opt_target_all: 'Switch 2 + PC Mix', opt_target_game: 'Switch 2 Only',
-      btn_load_peace: 'Load File...', btn_open_ai: 'AI / Paste Text...', btn_open_detail: 'Detailed EQ...',
-      btn_manage_prof: 'Profiles',
-      btn_open_flash: 'Firmware', btn_open_diag: 'Audio Check', btn_open_help: 'Help',
+      btn_load_peace: 'Load File...', btn_open_ai: 'AI / Paste Text...', btn_open_detail: 'Edit Curve...',
       btn_reset_slot: 'Reset to Default', btn_revert: 'Undo Unsaved', btn_save: 'Save to Device...', btn_save_dirty: 'Save to Device... *',
-      dlg_eq_title: 'Equalizer Details (11-Band Parametric EQ)', btn_flat_eq: 'Reset to Flat (0 dB)',
+      btn_flat_eq: 'Reset to Flat (0 dB)',
       lbl_eq_hint: 'Drag nodes to adjust Freq/Gain  |  Scroll wheel for Q  |  Double-click node for 0.0 dB',
       th_en: 'On', th_type: 'Type', th_fc: 'Freq (Hz)', th_gain: 'Gain (dB)', th_q: 'Q',
       dlg_ai_title: 'Create EQ with AI / Paste Equalizer APO Text',
@@ -1187,21 +1133,20 @@ fieldset.grp-box > legend {
       lbl_save_slot: '1. Choose Target Profile Slot (1-6):',
       lbl_save_name: '2. Profile Name (up to 31 UTF-8 bytes):',
       btn_do_save: 'Save', btn_cancel: 'Cancel',
-      dlg_flash_title: 'Pico 2 H Firmware Flasher (Setup & 1-Click Update)',
       lbl_flash_intro: 'Update directly from your browser without pressing BOOTSEL buttons or installing Zadig. Your 6 saved Profiles on the mixer stay intact.',
       grp_flash_rx: 'PC Side (Pico 2 / Biwamasu Mixer)', btn_flash_rx: '1-Click Browser Update (PC Side)', btn_rx_drive: 'Open Manual Drive', btn_dl_rx: 'Download PC .uf2',
       grp_flash_tx: 'Switch 2 Side (Pico 1 / Biwamasu Mixer TX)', lbl_tx_note: 'Temporarily plug Pico 1 into your PC via USB only while updating Pico 1.',
       btn_flash_tx: '1-Click Browser Update (Switch 2 Side)', btn_tx_drive: 'Open Manual Drive', btn_dl_tx: 'Download Switch 2 .uf2',
       grp_flash_file: 'Flash a Local .uf2 File', lbl_pick_uf2: 'Choose a .uf2 file from disk:',
       btn_continue_usb: 'Ready: Select RP2350 Boot to Start', btn_pick_uf2: 'Choose .uf2 File...',
-      dlg_diag_title: 'Audio Meters & Hardware Check', grp_diag_meter: 'Live Peak Meters (Check Incoming Audio)',
+      grp_diag_meter: 'Live Peak Meters (Check Incoming Audio)',
       mtr_sw: 'Switch 2 Audio (L / R)', mtr_pc: 'PC Audio (L / R)', mtr_mic: 'Mic Sent to Switch 2', mtr_out: 'Headphone Out (L / R)',
       lbl_tone_desc: 'Left/Right wiring check tone (Left: lower pitch / Right: higher pitch)',
       grp_diag_hw: 'Link & Hardware Status (Troubleshooting)',
       dg_self: 'Hardware Self-Test', dg_win: 'Windows Volume Levels', dg_rx: 'Switch 2 Audio Link',
       dg_tx: 'Mic Link to Switch 2', dg_under: 'Buffer Underflows',
       dg_time: 'MCU Peak Processing Time', dg_clip: 'Clipped Samples (Over 0 dBFS):', dg_saves: 'Mixer Saves (This Session)', btn_clear_clips: 'Reset',
-      dlg_help_title: 'User Guide & Setup Help', btn_close: 'Close',
+      btn_close: 'Close',
       tone_off: 'L/R Test Tone: OFF', tone_on: 'L/R Test Tone: ON'
     }
   };
@@ -1218,6 +1163,7 @@ fieldset.grp-box > legend {
 
   const state = {
     lang: 'ja',
+    activeTab: 'mixer',
     dev: null,
     ioBusy: false,
     pollTimer: null,
@@ -1296,53 +1242,62 @@ fieldset.grp-box > legend {
   }
   refreshBrowserWarning();
 
-  // Menu bar dropdown handling
-  document.querySelectorAll('.menu-item').forEach(item => {
-    const trig = item.querySelector('.menu-trigger');
-    trig.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const wasOpen = item.classList.contains('open');
-      document.querySelectorAll('.menu-item.open').forEach(x => x.classList.remove('open'));
-      if (!wasOpen) item.classList.add('open');
-    });
-  });
-  window.addEventListener('click', () => {
-    document.querySelectorAll('.menu-item.open').forEach(x => x.classList.remove('open'));
-  });
-
-  // Adaptive Polling: calm 750ms on main window, fast 60ms only while modalDiag is open
+  // Adaptive Polling: calm 750ms normally, fast 60ms only while Audio Check ('diag') tab is active
   function reschedulePoll() {
     if (!state.dev || !state.dev.opened) {
       if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
       state.pollIntervalMs = 0;
       return;
     }
-    const diagOpen = $('modalDiag').classList.contains('open');
-    const targetMs = diagOpen ? POLL_FAST_MS : POLL_SLOW_MS;
+    const targetMs = state.activeTab === 'diag' ? POLL_FAST_MS : POLL_SLOW_MS;
     if (state.pollTimer && state.pollIntervalMs === targetMs) return;
     if (state.pollTimer) clearInterval(state.pollTimer);
     state.pollIntervalMs = targetMs;
     state.pollTimer = setInterval(pollLoop, targetMs);
   }
 
-  // Modal helpers
-  function openModal(id) {
-    $(id).classList.add('open');
-    if (id === 'modalEqDetail') {
+  const TAB_DEFS = [
+    ['mixer', 'tabBtnMixer', 'pane-mixer'],
+    ['eq', 'tabBtnEq', 'pane-eq'],
+    ['profiles', 'tabBtnProfiles', 'pane-profiles'],
+    ['diag', 'tabBtnDiag', 'pane-diag'],
+    ['flash', 'tabBtnFlash', 'pane-flash'],
+    ['help', 'tabBtnHelp', 'pane-help']
+  ];
+
+  function switchTab(tabId) {
+    if (!TAB_DEFS.some(([id]) => id === tabId)) return;
+    state.activeTab = tabId;
+    TAB_DEFS.forEach(([id, btnId, paneId]) => {
+      $(btnId).classList.toggle('active', id === tabId);
+      $(paneId).classList.toggle('active', id === tabId);
+    });
+    reschedulePoll();
+    if (tabId === 'mixer') {
+      redrawAllSliders();
+    } else if (tabId === 'eq') {
       syncEqTableFromState();
       drawEqGraph();
-    } else if (id === 'modalProfiles') {
+    } else if (tabId === 'profiles') {
       state.selectedModalSlot = state.activeSlot;
       renderProfileModalList();
-    } else if (id === 'modalDiag') {
+    } else if (tabId === 'diag') {
       state.diagTick = 0;
-      reschedulePoll();
       if (state.dev && state.dev.opened) pollLoop();
+    } else if (tabId === 'help') {
+      selectHelpTopic(state.activeHelpIdx);
     }
+  }
+  TAB_DEFS.forEach(([id, btnId]) => {
+    $(btnId).addEventListener('click', () => switchTab(id));
+  });
+
+  // Modal helpers (Save slot+name dialog & AI Paste dialog)
+  function openModal(id) {
+    $(id).classList.add('open');
   }
   function closeModal(id) {
     $(id).classList.remove('open');
-    if (id === 'modalDiag') reschedulePoll();
   }
   document.querySelectorAll('[data-close]').forEach(btn => {
     btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close')));
@@ -1582,8 +1537,8 @@ fieldset.grp-box > legend {
     sldMic.draw();
   }
   window.addEventListener('resize', () => {
-    redrawAllSliders();
-    if ($('modalEqDetail').classList.contains('open')) drawEqGraph();
+    if (state.activeTab === 'mixer') redrawAllSliders();
+    if (state.activeTab === 'eq') drawEqGraph();
   });
 
   // ===========================================================================
@@ -2061,7 +2016,7 @@ fieldset.grp-box > legend {
     syncEqTableFromState();
     renderProfileSelectors();
     updateEqSummaryLabel();
-    if ($('modalEqDetail').classList.contains('open')) drawEqGraph();
+    if (state.activeTab === 'eq') drawEqGraph();
   }
 
   function peakToPct(pk) {
@@ -2126,7 +2081,7 @@ fieldset.grp-box > legend {
       outR: dv.getUint16(40, true)
     };
 
-    if ($('modalDiag').classList.contains('open')) {
+    if (state.activeTab === 'diag') {
       const setBar = (id, pk) => {
         const p = peakToPct(pk);
         const el = $(id);
@@ -2157,6 +2112,7 @@ fieldset.grp-box > legend {
 
     $('btnConnect').style.display = connected ? 'none' : 'inline-flex';
     $('btnReload').style.display = connected ? 'inline-flex' : 'none';
+    $('miDisconnect').style.display = connected ? 'inline-flex' : 'none';
     $('btnRevert').disabled = !connected || !state.dirty;
     $('btnSave').disabled = !connected;
     $('btnSave').textContent = (connected && state.dirty) ? dict.btn_save_dirty : dict.btn_save;
@@ -2229,7 +2185,7 @@ fieldset.grp-box > legend {
     try {
       const p0 = await readHidPage(0);
       parsePage0(p0, false);
-      if ($('modalDiag').classList.contains('open')) {
+      if (state.activeTab === 'diag') {
         if (state.diagTick === 0) {
           const p1 = await readHidPage(1);
           const p11 = await readHidPage(11);
@@ -2275,7 +2231,7 @@ fieldset.grp-box > legend {
     }
     sel.value = String(state.activeSlot);
 
-    if ($('modalProfiles').classList.contains('open')) renderProfileModalList();
+    if (state.activeTab === 'profiles') renderProfileModalList();
     if ($('modalSave').classList.contains('open')) renderSaveSlotList();
   }
 
@@ -2319,12 +2275,13 @@ fieldset.grp-box > legend {
 
   function setControlsEnabled(on) {
     const ids = [
-      'miLoadPeace', 'miExportPeace', 'miSave', 'miDisconnect',
-      'miResetSlot', 'miFactoryReset',
+      'miDisconnect',
       'selSlotQuick', 'numMaster', 'muteMaster',
       'numGame', 'muteGame', 'numPc', 'mutePc', 'chkMicSendEn',
-      'chkEq', 'selEqTarget', 'btnLoadPeace', 'btnOpenAi', 'btnOpenEqDetail',
-      'btnOpenProfiles', 'btnOpenDiag',
+      'chkEq', 'selEqTarget', 'btnLoadPeace', 'btnOpenAi',
+      'chkEqModal', 'selEqTargetEq', 'numPreamp', 'btnAutoPreamp', 'btnFlatEq',
+      'btnModalLoadPeace', 'btnModalExportPeace', 'btnModalAi',
+      'btnProfSwitch', 'btnProfSaveHere', 'btnProfRename', 'btnProfFactory',
       'btnTestTone', 'btnClearClips', 'btnResetSlot', 'btnSave', 'btnRxBootsel'
     ];
     ids.forEach(id => { if ($(id)) $(id).disabled = !on; });
@@ -2359,6 +2316,7 @@ fieldset.grp-box > legend {
     $('chkEq').checked = state.eqEnabled;
     $('chkEqModal').checked = state.eqEnabled;
     $('selEqTarget').value = String(state.eqTarget);
+    $('selEqTargetEq').value = String(state.eqTarget);
     $('numPreamp').value = state.preampDb.toFixed(1);
 
     redrawAllSliders();
@@ -2571,6 +2529,13 @@ fieldset.grp-box > legend {
   });
   $('selEqTarget').addEventListener('change', () => {
     state.eqTarget = parseInt($('selEqTarget').value, 10) === 1 ? 1 : 0;
+    $('selEqTargetEq').value = String(state.eqTarget);
+    updateEqSummaryLabel();
+    scheduleParamsSend();
+  });
+  $('selEqTargetEq').addEventListener('change', () => {
+    state.eqTarget = parseInt($('selEqTargetEq').value, 10) === 1 ? 1 : 0;
+    $('selEqTarget').value = String(state.eqTarget);
     updateEqSummaryLabel();
     scheduleParamsSend();
   });
@@ -2711,7 +2676,6 @@ fieldset.grp-box > legend {
 
   $('btnConfirmSave').addEventListener('click', confirmSaveDialog);
   $('btnSave').addEventListener('click', () => openSaveDialog(state.activeSlot));
-  $('miSave').addEventListener('click', () => openSaveDialog(state.activeSlot));
 
   $('btnRevert').addEventListener('click', async () => {
     if (!state.dev) return;
@@ -2724,26 +2688,24 @@ fieldset.grp-box > legend {
     if (!state.dev) return;
     const ok = confirm(state.lang === 'ja'
       ? '今開いているプロファイルを初期状態（EQオフ / マスター音量 -45.0 dB）に戻しますか？\n（※右下の「本体に保存」を押すまでは、ミキサー本体のメモリには上書きされません）'
-      : 'Reset the current Profile to default settings (EQ Off / Master -45.0 dB)?\n(Pico 2 H flash memory is not overwritten until you save.)');
+      : 'Reset the current Profile to default settings (EQ Off / Master -45.0 dB)?\n(Mixer flash memory is not overwritten until you save.)');
     if (!ok) return;
     await withHidLock(() => sendHidCmd([0x52, 0xa5, 0x00]));
     await new Promise(r => setTimeout(r, 30));
     await syncFullDeviceState();
   }
   $('btnResetSlot').addEventListener('click', resetCurrentSlot);
-  $('miResetSlot').addEventListener('click', resetCurrentSlot);
 
   async function factoryResetAll() {
     if (!state.dev) return;
     const ok = confirm(state.lang === 'ja'
       ? 'プロファイル 1〜6 の中身をすべて初期状態に戻して、ミキサー本体に上書き保存します。本当に初期化していいですか？'
-      : 'Initialize all Profiles 1-6 back to factory defaults and overwrite Pico 2 H memory?');
+      : 'Initialize all Profiles 1-6 back to factory defaults and overwrite mixer memory?');
     if (!ok) return;
     await withHidLock(() => sendHidCmd([0x52, 0xa5, 0x01]));
     await new Promise(r => setTimeout(r, 180));
     await syncFullDeviceState();
   }
-  $('miFactoryReset').addEventListener('click', factoryResetAll);
   $('btnProfFactory').addEventListener('click', factoryResetAll);
 
   // Slot Switching & Renaming
@@ -2752,7 +2714,7 @@ fieldset.grp-box > legend {
     if (state.dirty) {
       const ok = confirm(state.lang === 'ja'
         ? '今の設定がまだミキサー本体に保存されていません。保存せずに別のプロファイルへ切り替えますか？'
-        : 'Current changes are not saved to Pico 2 H yet. Switch Profiles without saving?');
+        : 'Current changes are not saved to the mixer yet. Switch Profiles without saving?');
       if (!ok) {
         $('selSlotQuick').value = String(state.activeSlot);
         return;
@@ -2766,7 +2728,6 @@ fieldset.grp-box > legend {
   $('btnProfSwitch').addEventListener('click', () => switchSlot(state.selectedModalSlot));
   $('btnProfSaveHere').addEventListener('click', () => {
     if (!state.dev) return;
-    closeModal('modalProfiles');
     openSaveDialog(state.selectedModalSlot);
   });
 
@@ -2804,14 +2765,10 @@ fieldset.grp-box > legend {
   }
   $('btnProfRename').addEventListener('click', () => promptRenameSlot(state.selectedModalSlot));
 
-  // Open Modals & Shortcuts
-  $('btnOpenEqDetail').addEventListener('click', () => openModal('modalEqDetail'));
+  // Tab & Dialog Navigation Shortcuts
+  $('btnOpenEqDetail').addEventListener('click', () => switchTab('eq'));
   $('btnOpenAi').addEventListener('click', () => { $('lblAiMsg').textContent = ''; openModal('modalAi'); });
   $('btnModalAi').addEventListener('click', () => { $('lblAiMsg').textContent = ''; openModal('modalAi'); });
-  $('btnOpenProfiles').addEventListener('click', () => openModal('modalProfiles'));
-  $('btnOpenFlash').addEventListener('click', () => openModal('modalFlash'));
-  $('btnOpenDiag').addEventListener('click', () => openModal('modalDiag'));
-  $('btnOpenHelp').addEventListener('click', () => { selectHelpTopic(0); openModal('modalHelp'); });
   $('miAbout').addEventListener('click', () => {
     const ja = state.lang === 'ja';
     const rxV = state.dev ? formatBcd(state.rxBcd) : (ja ? '未接続' : 'Disconnected');
@@ -2822,7 +2779,7 @@ fieldset.grp-box > legend {
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'F1') { e.preventDefault(); selectHelpTopic(0); openModal('modalHelp'); }
+    if (e.key === 'F1') { e.preventDefault(); switchTab('help'); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       if (state.dev) {
         e.preventDefault();
@@ -2990,14 +2947,13 @@ fieldset.grp-box > legend {
     syncControlsFromState();
     syncEqTableFromState();
     renderProfileSelectors();
-    if ($('modalEqDetail').classList.contains('open')) drawEqGraph();
+    if (state.activeTab === 'eq') drawEqGraph();
     await sendAllBandsBatch();
     await withHidLock(() => sendHidCmd(buildParamsCmd()));
   }
 
   const triggerPeaceOpen = () => $('filePeaceIn').click();
   $('btnLoadPeace').addEventListener('click', triggerPeaceOpen);
-  $('miLoadPeace').addEventListener('click', triggerPeaceOpen);
   $('btnModalLoadPeace').addEventListener('click', triggerPeaceOpen);
 
   $('filePeaceIn').addEventListener('change', async (e) => {
@@ -3026,7 +2982,6 @@ fieldset.grp-box > legend {
     });
     downloadBlob(`${dispName || 'biwamasu-eq'}.txt`, lines.join('\r\n') + '\r\n', 'text/plain;charset=utf-8');
   }
-  $('miExportPeace').addEventListener('click', exportPeaceFile);
   $('btnModalExportPeace').addEventListener('click', exportPeaceFile);
 
   // Drag & Drop .peace / .txt onto main window
@@ -3383,7 +3338,7 @@ fieldset.grp-box > legend {
     if (!state.dev) return;
     await withHidLock(() => sendHidCmd([0x7f, 0x00]));
     await disconnectMixer();
-    openModal('modalFlash');
+    switchTab('flash');
     logFw(state.lang === 'ja'
       ? 'PC側 (Pico②) が書き込みモードに切り替わりました。PCに開いた「RP2350」ドライブへ biwamasu-mixer-rx.uf2 を入れてください。'
       : 'PC side (Pico 2) entered flash mode. Copy biwamasu-mixer-rx.uf2 onto the "RP2350" drive.', false);
@@ -3391,7 +3346,7 @@ fieldset.grp-box > legend {
   $('btnRxBootsel').addEventListener('click', enterRxBootselManual);
 
   async function enterTxBootselManual() {
-    openModal('modalFlash');
+    switchTab('flash');
     try {
       const picked = await navigator.hid.requestDevice({
         filters: [{ usagePage: HID_USAGE_PAGE, usage: TX_HID_USAGE }]

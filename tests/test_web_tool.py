@@ -132,7 +132,7 @@ def run_node_js_tests(js_code: str, html_ids: set) -> dict:
     export_snippet = """
   globalThis.__TEST_EXPORTS__ = {
     state, I18N, HID_USAGE_PAGE, RX_HID_USAGE, TX_HID_USAGE, isRxMixerHid, isTxBridgeHid,
-    POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang, syncMicRowEnabled,
+    POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang, syncMicRowEnabled, switchTab,
     formatBcd, computeBiquad, magDbForCoeffs,
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
     parseEqText, parseUf2ToSectors, makePicobootCmd
@@ -321,6 +321,19 @@ assert.strictEqual(elements.get('chkMicSendEn').checked, false);
 assert.strictEqual(elements.get('numMic').disabled, true);
 assert.strictEqual(elements.get('muteMic').disabled, true);
 T.state.dev = null;
+
+// Left-sidebar tab navigation switching check
+assert.strictEqual(T.state.activeTab, 'mixer');
+T.switchTab('eq');
+assert.strictEqual(T.state.activeTab, 'eq');
+assert.strictEqual(elements.get('tabBtnEq').classList.contains('active'), true);
+assert.strictEqual(elements.get('pane-eq').classList.contains('active'), true);
+assert.strictEqual(elements.get('pane-mixer').classList.contains('active'), false);
+T.switchTab('diag');
+assert.strictEqual(T.state.activeTab, 'diag');
+T.switchTab('mixer');
+assert.strictEqual(T.state.activeTab, 'mixer');
+assert.strictEqual(elements.get('pane-mixer').classList.contains('active'), true);
 
 // Peace sample-peace.txt + .peace INI + AI markdown parsing
 const pSample = T.parseEqText({sample_peace_str}, false);

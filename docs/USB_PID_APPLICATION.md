@@ -58,7 +58,7 @@
 .\scripts\Control-BiwamasuMixer.ps1 -DevTestIds
 ```
 
-手元の開発機（`0xCAFE` 版）から正規 ID 版の `.uf2` へ移行する際は、Web 設定ページ上部バーの「Pico書込・更新」（WebUSB ワンクリック更新／手動用ドライブを開く）または `.\scripts\Control-BiwamasuMixer.ps1 -DevTestIds -Bootsel` を実行すると、基板のボタンを押さずに更新できます。（ミキサー本体の全 6 プロファイルは `.uf2` を書き換えてもそのまま維持されます）
+手元の開発機（`0xCAFE` 版）から正規 ID 版の `.uf2` へ移行する際は、Web 設定ページ左メニューの「Pico書込・更新」（WebUSB ワンクリック更新／手動用ドライブを開く）または `.\scripts\Control-BiwamasuMixer.ps1 -DevTestIds -Bootsel` を実行すると、基板のボタンを押さずに更新できます。（ミキサー本体の全 6 プロファイルは `.uf2` を書き換えてもそのまま維持されます）
 
 ---
 
