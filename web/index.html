@@ -620,7 +620,7 @@ fieldset.grp-box > legend {
   height: 14px;
   background: #e6e6e6;
   border: 1px solid #adadad;
-  margin: 6px 0;
+  margin: 4px 0 6px;
   overflow: hidden;
 }
 .progress-bar {
@@ -628,6 +628,43 @@ fieldset.grp-box > legend {
   width: 0%;
   background: #06b025;
   transition: width 0.08s linear;
+}
+.flash-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+details.wf-details {
+  border: 1px solid var(--border-grp);
+  background: var(--form-bg);
+  padding: 6px 12px;
+}
+details.wf-details > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-sec);
+  user-select: none;
+}
+details.wf-details > summary:hover {
+  color: var(--text);
+}
+details.wf-details[open] > summary {
+  color: var(--text);
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #dcdcdc;
+}
+.manual-grid-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 12px;
 }
 </style>
 </head>
@@ -673,7 +710,7 @@ fieldset.grp-box > legend {
       <button type="button" class="side-tab-btn" id="tabBtnEq" data-tab="eq" data-i18n="tab_eq">イコライザー</button>
       <button type="button" class="side-tab-btn" id="tabBtnProfiles" data-tab="profiles" data-i18n="tab_profiles">プロファイル管理</button>
       <button type="button" class="side-tab-btn" id="tabBtnDiag" data-tab="diag" data-i18n="tab_diag">動作チェック</button>
-      <button type="button" class="side-tab-btn" id="tabBtnFlash" data-tab="flash" data-i18n="tab_flash">Pico書込・更新</button>
+      <button type="button" class="side-tab-btn" id="tabBtnFlash" data-tab="flash" data-i18n="tab_flash">ファームウェア更新</button>
       <button type="button" class="side-tab-btn" id="tabBtnHelp" data-tab="help" data-i18n="tab_help">使い方・ヘルプ</button>
     </nav>
 
@@ -867,52 +904,66 @@ fieldset.grp-box > legend {
         </fieldset>
       </section>
 
-      <!-- TAB 5: Pico書込・更新 -->
+      <!-- TAB 5: ファームウェア更新 -->
       <section id="pane-flash" class="tab-pane">
         <div style="font-size:12px;color:var(--text-sec);margin-bottom:8px;" data-i18n="lbl_flash_intro">
-          基板の白い BOOTSEL ボタンを押したり、専用ドライバ（Zadigなど）を入れたりしなくても、このままブラウザから書き換えられます。（ミキサー本体に保存したプロファイル 1〜6 も消えずにそのまま残ります）
+          基板のボタンを押さずに、ブラウザからファームウェアを更新できます。更新しても、ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。
         </div>
 
         <fieldset class="grp-box">
-          <legend data-i18n="grp_flash_rx">PC側（Pico② / Biwamasu Mixer）</legend>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;">
-            <span id="sysRxVer">今のバージョン: -- / このページのバージョン: v1.0.0</span>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" id="btnFlashRxAuto" class="wf-btn wf-btn-primary" data-i18n="btn_flash_rx">ブラウザからワンクリック更新 (PC側)</button>
-            <button type="button" id="btnRxBootsel" class="wf-btn" disabled data-i18n="btn_rx_drive">手動用ドライブを開く</button>
-            <a href="./biwamasu-mixer-rx.uf2" download="biwamasu-mixer-rx.uf2" class="wf-btn" style="text-decoration:none;" data-i18n="btn_dl_rx">PC側 .uf2 を保存</a>
+          <legend data-i18n="grp_flash_rx">PC側（Pico② / ミキサー本体）</legend>
+          <div class="flash-card-row">
+            <span id="sysRxVer">最新バージョン: v1.0.0 ／ 現在のバージョン: 未接続</span>
+            <button type="button" id="btnFlashRxAuto" class="wf-btn wf-btn-primary" style="min-width:168px;">最新バージョンを書き込む</button>
           </div>
         </fieldset>
 
         <fieldset class="grp-box">
-          <legend data-i18n="grp_flash_tx">Switch2側（Pico① / Biwamasu Mixer TX）</legend>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:12px;">
-            <span id="sysTxVer">今のバージョン: -- / このページのバージョン: v1.0.0</span>
+          <legend data-i18n="grp_flash_tx">Switch2側（Pico①）</legend>
+          <div class="flash-card-row">
+            <span id="sysTxVer">最新バージョン: v1.0.0 ／ 現在のバージョン: 未接続</span>
+            <button type="button" id="btnFlashTxAuto" class="wf-btn wf-btn-primary" style="min-width:168px;">最新バージョンを書き込む</button>
           </div>
-          <div style="font-size:11.5px;color:var(--text-sec);margin-bottom:6px;" data-i18n="lbl_tx_note">
-            ※Pico① を更新するときだけ、Pico① のUSBケーブルを一時的にPCへ繋いでから押してください。
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" id="btnFlashTxAuto" class="wf-btn wf-btn-primary" data-i18n="btn_flash_tx">ブラウザからワンクリック更新 (Switch2側)</button>
-            <button type="button" id="btnTxBootsel" class="wf-btn" data-i18n="btn_tx_drive">手動用ドライブを開く</button>
-            <a href="./biwamasu-mixer-tx.uf2" download="biwamasu-mixer-tx.uf2" class="wf-btn" style="text-decoration:none;" data-i18n="btn_dl_tx">Switch2側 .uf2 を保存</a>
+          <div style="font-size:11.5px;color:var(--text-sec);margin-top:6px;" data-i18n="lbl_tx_note">
+            ※Pico① を書き換えるときだけ、Pico① のUSBケーブルをSwitch2ドックから抜いて一時的にPCへ繋いでください。
           </div>
         </fieldset>
 
         <fieldset class="grp-box">
-          <legend data-i18n="grp_flash_file">手元の .uf2 ファイルを選んで書き込む場合</legend>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-            <span style="font-size:12px;" data-i18n="lbl_pick_uf2">配布ZIPなどの .uf2 ファイルを指定して書き込むとき:</span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" id="btnContinueWebUsb" class="wf-btn wf-btn-primary" style="display:none;" data-i18n="btn_continue_usb">準備完了: RP2350 Boot を選んで書き込み開始</button>
-              <button type="button" id="btnPickLocalUf2" class="wf-btn" data-i18n="btn_pick_uf2">.uf2 ファイルを選んで書き込む...</button>
-            </div>
+          <legend data-i18n="grp_flash_status">書き込み状況</legend>
+          <div class="progress-box"><div id="fwProgress" class="progress-bar"></div></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-height:24px;">
+            <div id="fwLog" style="font-size:12px;color:var(--text-sec);">待機中</div>
+            <button type="button" id="btnContinueWebUsb" class="wf-btn wf-btn-primary" style="display:none;" data-i18n="btn_continue_usb">手順の続き: 「RP2350 Boot」を選んで書き込み開始</button>
+          </div>
+        </fieldset>
+
+        <details class="wf-details">
+          <summary data-i18n="sum_flash_manual">手動で書き換える場合 ／ 手元の .uf2 ファイルを指定する場合</summary>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;">
+            <span data-i18n="lbl_pick_uf2">配布ZIPなどの .uf2 ファイルを指定して書き込む:</span>
+            <button type="button" id="btnPickLocalUf2" class="wf-btn" data-i18n="btn_pick_uf2">.uf2 ファイルを選択して書き込む...</button>
             <input type="file" id="fileUf2In" accept=".uf2" style="display:none;">
           </div>
-          <div class="progress-box"><div id="fwProgress" class="progress-bar"></div></div>
-          <div id="fwLog" style="font-size:12px;color:var(--text-sec);min-height:20px;">待機中。</div>
-        </fieldset>
+          <hr class="vol-divider">
+          <div style="font-size:11.5px;color:var(--text-sec);" data-i18n="lbl_manual_drive_help">
+            自動書き込みが使えない場合は、先に .uf2 ファイルを保存してから基板を書き込みモード（RP2350ドライブ）に切り替えてコピーしてください。
+          </div>
+          <div class="manual-grid-row">
+            <span data-i18n="lbl_manual_rx">PC側（Pico②）:</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <a href="./biwamasu-mixer-rx.uf2" download="biwamasu-mixer-rx.uf2" class="wf-btn" style="text-decoration:none;" data-i18n="btn_dl_rx">1. PC側用 .uf2 を保存</a>
+              <button type="button" id="btnRxBootsel" class="wf-btn" disabled data-i18n="btn_rx_drive">2. Pico② を書き込みモードにする</button>
+            </div>
+          </div>
+          <div class="manual-grid-row">
+            <span data-i18n="lbl_manual_tx">Switch2側（Pico①）:</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <a href="./biwamasu-mixer-tx.uf2" download="biwamasu-mixer-tx.uf2" class="wf-btn" style="text-decoration:none;" data-i18n="btn_dl_tx">1. Switch2側用 .uf2 を保存</a>
+              <button type="button" id="btnTxBootsel" class="wf-btn" data-i18n="btn_tx_drive">2. Pico① を書き込みモードにする</button>
+            </div>
+          </div>
+        </details>
       </section>
 
       <!-- TAB 6: 使い方・ヘルプ -->
@@ -1039,7 +1090,7 @@ fieldset.grp-box > legend {
       },
       {
         title: '4. プロファイル（6枠）と更新',
-        body: `■ プロファイル機能（最大6個）\nイヤホンごと・ゲームごとの音量バランスやEQ設定を、最大6個までミキサー本体に名前を付けて保存し、「プロファイル」欄から1クリックで切り替えられます。\n\n■ ファームウェアのアップデート\n左メニューの「Pico書込・更新」から、基板のボタンを押さずにワンクリックで新しいファームウェアへ書き換えられます。書き換えても、ミキサー本体に保存したプロファイル 1〜6 の中身は消えずにそのまま残ります。（詳しい配線方法やノイズ対策などのFAQは、GitHubの README を見てください）`
+        body: `■ プロファイル機能（最大6個）\nイヤホンごと・ゲームごとの音量バランスやEQ設定を、最大6個までミキサー本体に名前を付けて保存し、「プロファイル」欄から1クリックで切り替えられます。\n\n■ ファームウェアのアップデート\n左メニューの「ファームウェア更新」から、基板のボタンを押さずにそのまま新しいファームウェアへ更新できます。更新しても、ミキサー本体に保存したプロファイル 1〜6 の中身は消えずにそのまま残ります。（詳しい配線方法やノイズ対策などのFAQは、GitHubの README を見てください）`
       }
     ],
     en: [
@@ -1057,7 +1108,7 @@ fieldset.grp-box > legend {
       },
       {
         title: '4. Profiles (6 Slots) & Updates',
-        body: `Onboard Profiles (Up to 6):\nStore up to 6 named volume + EQ setups on the mixer hardware and switch between them anytime from the Profile dropdown.\n\nOne-Click Firmware Update:\nSelect "Firmware" on the left menu to update firmware directly from your browser without pressing physical BOOTSEL buttons or installing Zadig. All 6 saved Profiles on the mixer stay intact across firmware updates. (See the GitHub README for wiring photos and hardware FAQ.)`
+        body: `Onboard Profiles (Up to 6):\nStore up to 6 named volume + EQ setups on the mixer hardware and switch between them anytime from the Profile dropdown.\n\nFirmware Updates:\nSelect "Firmware Update" on the left menu to update firmware directly from your browser without pressing buttons on the board. All 6 saved Profiles on the mixer stay intact across firmware updates. (See the GitHub README for wiring photos and hardware FAQ.)`
       }
     ]
   };
@@ -1065,7 +1116,7 @@ fieldset.grp-box > legend {
   const I18N = {
     ja: {
       tab_mixer: '音量・ミキサー', tab_eq: 'イコライザー', tab_profiles: 'プロファイル管理',
-      tab_diag: '動作チェック', tab_flash: 'Pico書込・更新', tab_help: '使い方・ヘルプ',
+      tab_diag: '動作チェック', tab_flash: 'ファームウェア更新', tab_help: '使い方・ヘルプ',
       mi_load_peace: 'EQファイル読込 (.peace / .txt)...', mi_export_peace: '今のEQをファイルに保存 (.txt)...',
       mi_disconnect: '切断', mi_about: 'バージョン情報...',
       lbl_slot: 'プロファイル:', btn_connect: '接続する', btn_reload: '再読込',
@@ -1090,12 +1141,18 @@ fieldset.grp-box > legend {
       lbl_save_slot: '1. 保存先のプロファイル枠を選ぶ（1〜6）:',
       lbl_save_name: '2. 保存するプロファイル名（日本語は約10文字まで）:',
       btn_do_save: '保存する', btn_cancel: 'キャンセル',
-      lbl_flash_intro: '基板の白い BOOTSEL ボタンを押したり、専用ドライバ（Zadigなど）を入れたりしなくても、このままブラウザから書き換えられます。（ミキサー本体に保存したプロファイル 1〜6 も消えずにそのまま残ります）',
-      grp_flash_rx: 'PC側（Pico② / Biwamasu Mixer）', btn_flash_rx: 'ブラウザからワンクリック更新 (PC側)', btn_rx_drive: '手動用ドライブを開く', btn_dl_rx: 'PC側 .uf2 を保存',
-      grp_flash_tx: 'Switch2側（Pico① / Biwamasu Mixer TX）', lbl_tx_note: '※Pico① を更新するときだけ、Pico① のUSBケーブルを一時的にPCへ繋いでから押してください。',
-      btn_flash_tx: 'ブラウザからワンクリック更新 (Switch2側)', btn_tx_drive: '手動用ドライブを開く', btn_dl_tx: 'Switch2側 .uf2 を保存',
-      grp_flash_file: '手元の .uf2 ファイルを選んで書き込む場合', lbl_pick_uf2: '配布ZIPなどの .uf2 ファイルを指定して書き込むとき:',
-      btn_continue_usb: '準備完了: RP2350 Boot を選んで書き込み開始', btn_pick_uf2: '.uf2 ファイルを選んで書き込む...',
+      lbl_flash_intro: '基板のボタンを押さずに、ブラウザからファームウェアを更新できます。更新しても、ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。',
+      grp_flash_rx: 'PC側（Pico② / ミキサー本体）',
+      grp_flash_tx: 'Switch2側（Pico①）',
+      lbl_tx_note: '※Pico① を書き換えるときだけ、Pico① のUSBケーブルをSwitch2ドックから抜いて一時的にPCへ繋いでください。',
+      grp_flash_status: '書き込み状況',
+      btn_continue_usb: '手順の続き: 「RP2350 Boot」を選んで書き込み開始',
+      sum_flash_manual: '手動で書き換える場合 ／ 手元の .uf2 ファイルを指定する場合',
+      lbl_pick_uf2: '配布ZIPなどの .uf2 ファイルを指定して書き込む:',
+      btn_pick_uf2: '.uf2 ファイルを選択して書き込む...',
+      lbl_manual_drive_help: '自動書き込みが使えない場合は、先に .uf2 ファイルを保存してから基板を書き込みモード（RP2350ドライブ）に切り替えてコピーしてください。',
+      lbl_manual_rx: 'PC側（Pico②）:', btn_dl_rx: '1. PC側用 .uf2 を保存', btn_rx_drive: '2. Pico② を書き込みモードにする',
+      lbl_manual_tx: 'Switch2側（Pico①）:', btn_dl_tx: '1. Switch2側用 .uf2 を保存', btn_tx_drive: '2. Pico① を書き込みモードにする',
       grp_diag_meter: '音の反応メーター（音が来ているか確認できます）',
       mtr_sw: 'Switch2の音 (L / R)', mtr_pc: 'PCの音 (L / R)', mtr_mic: 'Switch2へ送るマイク音', mtr_out: 'ヘッドホン出力 (L / R)',
       lbl_tone_desc: 'イヤホン左右の配線確認用（左: 低めの音 ／ 右: 高めの音）',
@@ -1108,7 +1165,7 @@ fieldset.grp-box > legend {
     },
     en: {
       tab_mixer: 'Mixer', tab_eq: 'Equalizer', tab_profiles: 'Profiles',
-      tab_diag: 'Audio Check', tab_flash: 'Firmware', tab_help: 'Help',
+      tab_diag: 'Audio Check', tab_flash: 'Firmware Update', tab_help: 'Help',
       mi_load_peace: 'Load EQ File (.peace / .txt)...', mi_export_peace: 'Save Current EQ (.txt)...',
       mi_disconnect: 'Disconnect', mi_about: 'About...',
       lbl_slot: 'Profile:', btn_connect: 'Connect', btn_reload: 'Reload',
@@ -1133,12 +1190,18 @@ fieldset.grp-box > legend {
       lbl_save_slot: '1. Choose Target Profile Slot (1-6):',
       lbl_save_name: '2. Profile Name (up to 31 UTF-8 bytes):',
       btn_do_save: 'Save', btn_cancel: 'Cancel',
-      lbl_flash_intro: 'Update directly from your browser without pressing BOOTSEL buttons or installing Zadig. Your 6 saved Profiles on the mixer stay intact.',
-      grp_flash_rx: 'PC Side (Pico 2 / Biwamasu Mixer)', btn_flash_rx: '1-Click Browser Update (PC Side)', btn_rx_drive: 'Open Manual Drive', btn_dl_rx: 'Download PC .uf2',
-      grp_flash_tx: 'Switch 2 Side (Pico 1 / Biwamasu Mixer TX)', lbl_tx_note: 'Temporarily plug Pico 1 into your PC via USB only while updating Pico 1.',
-      btn_flash_tx: '1-Click Browser Update (Switch 2 Side)', btn_tx_drive: 'Open Manual Drive', btn_dl_tx: 'Download Switch 2 .uf2',
-      grp_flash_file: 'Flash a Local .uf2 File', lbl_pick_uf2: 'Choose a .uf2 file from disk:',
-      btn_continue_usb: 'Ready: Select RP2350 Boot to Start', btn_pick_uf2: 'Choose .uf2 File...',
+      lbl_flash_intro: 'Update firmware directly from your browser without pressing buttons on the board. Saved Profiles 1-6 on the mixer stay intact.',
+      grp_flash_rx: 'PC Side (Pico 2 / Mixer)',
+      grp_flash_tx: 'Switch 2 Side (Pico 1)',
+      lbl_tx_note: '* Temporarily move Pico 1\'s USB cable from the Switch 2 dock to your PC only while updating Pico 1.',
+      grp_flash_status: 'Write Status',
+      btn_continue_usb: 'Continue: Select "RP2350 Boot" to Start',
+      sum_flash_manual: 'Manual Update / Write a Local .uf2 File',
+      lbl_pick_uf2: 'Write a .uf2 file from disk (e.g. from release ZIP):',
+      btn_pick_uf2: 'Choose .uf2 File...',
+      lbl_manual_drive_help: 'If automatic writing is unavailable, save the .uf2 file first, then switch the board into flash mode (RP2350 USB drive).',
+      lbl_manual_rx: 'PC Side (Pico 2):', btn_dl_rx: '1. Save PC .uf2', btn_rx_drive: '2. Enter Flash Mode (Pico 2)',
+      lbl_manual_tx: 'Switch 2 Side (Pico 1):', btn_dl_tx: '1. Save Switch 2 .uf2', btn_tx_drive: '2. Enter Flash Mode (Pico 1)',
       grp_diag_meter: 'Live Peak Meters (Check Incoming Audio)',
       mtr_sw: 'Switch 2 Audio (L / R)', mtr_pc: 'PC Audio (L / R)', mtr_mic: 'Mic Sent to Switch 2', mtr_out: 'Headphone Out (L / R)',
       lbl_tone_desc: 'Left/Right wiring check tone (Left: lower pitch / Right: higher pitch)',
@@ -2105,6 +2168,52 @@ fieldset.grp-box > legend {
     updateStatusUi();
   }
 
+  function formatFwVersionState(installedBcd, latestBcd, connected, isTx, ja) {
+    const latestStr = formatBcd(latestBcd);
+    if (!connected || !installedBcd) {
+      const curStr = !connected
+        ? (ja ? '未接続' : 'Not connected')
+        : (isTx
+            ? (ja ? '確認待ち（Pico① 通電時に表示）' : 'Waiting for Pico 1 power')
+            : (ja ? '不明' : 'Unknown'));
+      return {
+        verText: ja
+          ? `最新バージョン: ${latestStr} ／ 現在のバージョン: ${curStr}`
+          : `Latest: ${latestStr}  /  Current: ${curStr}`,
+        btnText: ja ? '最新バージョンを書き込む' : 'Install Latest',
+        isPrimary: true,
+        hasUpdate: false
+      };
+    }
+    const curStr = formatBcd(installedBcd);
+    if (installedBcd < latestBcd) {
+      return {
+        verText: ja
+          ? `最新バージョン: ${latestStr} ／ 現在のバージョン: ${curStr}（更新あり）`
+          : `Latest: ${latestStr}  /  Current: ${curStr} (Update available)`,
+        btnText: ja ? '最新バージョンに更新する' : 'Update to Latest',
+        isPrimary: true,
+        hasUpdate: true
+      };
+    }
+    return {
+      verText: ja
+        ? `最新バージョン: ${latestStr} ／ 現在のバージョン: ${curStr}（最新）`
+        : `Latest: ${latestStr}  /  Current: ${curStr} (Up to date)`,
+      btnText: ja ? '再書き込み' : 'Reinstall',
+      isPrimary: false,
+      hasUpdate: false
+    };
+  }
+
+  function applyFwCardUi(verEl, btnEl, info) {
+    verEl.textContent = info.verText;
+    verEl.style.color = info.hasUpdate ? 'var(--blue)' : 'var(--text)';
+    verEl.style.fontWeight = info.hasUpdate ? '600' : '400';
+    btnEl.textContent = info.btnText;
+    btnEl.classList.toggle('wf-btn-primary', info.isPrimary);
+  }
+
   function updateStatusUi() {
     const connected = !!(state.dev && state.dev.opened);
     const ja = state.lang === 'ja';
@@ -2119,7 +2228,6 @@ fieldset.grp-box > legend {
     $('btnTestTone').textContent = state.testTone ? dict.tone_on : dict.tone_off;
 
     const micSt = $('lblMicSendStatus');
-    const pageVer = formatBcd(LATEST_FW_BCD);
     if (!connected) {
       micSt.style.color = 'var(--text-sec)';
       micSt.textContent = ja ? '状態: オフ' : 'Status: OFF';
@@ -2129,12 +2237,8 @@ fieldset.grp-box > legend {
         : 'Switch 2: --  |  Mic Send: --  |  OBS: --';
       $('txtStatusLeft').textContent = ja ? '未接続' : 'Disconnected';
       $('txtVerMini').textContent = '';
-      $('sysRxVer').textContent = ja
-        ? `今のバージョン: -- / このページのバージョン: ${pageVer}`
-        : `Installed: -- / Bundled on page: ${pageVer}`;
-      $('sysTxVer').textContent = ja
-        ? `今のバージョン: -- / このページのバージョン: ${pageVer}`
-        : `Installed: -- / Bundled on page: ${pageVer}`;
+      applyFwCardUi($('sysRxVer'), $('btnFlashRxAuto'), formatFwVersionState(0, LATEST_FW_BCD, false, false, ja));
+      applyFwCardUi($('sysTxVer'), $('btnFlashTxAuto'), formatFwVersionState(0, LATEST_FW_BCD, false, true, ja));
       return;
     }
 
@@ -2165,14 +2269,12 @@ fieldset.grp-box > legend {
       : `Switch 2: ${swTxt}  |  Mic Send: ${txTxt}  |  OBS: ${obsTxt}`;
 
     const rxV = formatBcd(state.rxBcd);
-    const txV = state.links.rxOk && state.txBcd ? formatBcd(state.txBcd) : (ja ? '未受信' : 'N/A');
-    $('txtVerMini').textContent = `RX ${rxV} / TX ${txV}`;
-    $('sysRxVer').textContent = ja
-      ? `今のバージョン: ${rxV} / このページのバージョン: ${pageVer}`
-      : `Installed: ${rxV} / Bundled on page: ${pageVer}`;
-    $('sysTxVer').textContent = ja
-      ? `今のバージョン: ${txV} / このページのバージョン: ${pageVer}`
-      : `Installed: ${txV} / Bundled on page: ${pageVer}`;
+    const txKnownBcd = (state.links.rxOk && state.txBcd) ? state.txBcd : 0;
+    $('txtVerMini').textContent = txKnownBcd
+      ? (ja ? `PC側 ${rxV} / Switch2側 ${formatBcd(txKnownBcd)}` : `PC ${rxV} / Switch 2 ${formatBcd(txKnownBcd)}`)
+      : (ja ? `PC側 ${rxV}` : `PC ${rxV}`);
+    applyFwCardUi($('sysRxVer'), $('btnFlashRxAuto'), formatFwVersionState(state.rxBcd, LATEST_FW_BCD, true, false, ja));
+    applyFwCardUi($('sysTxVer'), $('btnFlashTxAuto'), formatFwVersionState(txKnownBcd, LATEST_FW_BCD, true, true, ja));
 
     const dispName = displaySlotName(state.liveName, state.activeSlot);
     $('txtStatusLeft').textContent = state.dirty
@@ -3048,8 +3150,8 @@ fieldset.grp-box > legend {
     $('inpSaveName').placeholder = lang === 'ja'
       ? '例: EarPods用 / FPS足音用 など'
       : 'e.g. EarPods / FPS Footsteps';
-    if ($('fwLog').textContent === '待機中。' || $('fwLog').textContent === 'Ready.') {
-      $('fwLog').textContent = lang === 'ja' ? '待機中。' : 'Ready.';
+    if ($('fwLog').textContent === '待機中' || $('fwLog').textContent === 'Ready') {
+      $('fwLog').textContent = lang === 'ja' ? '待機中' : 'Ready';
     }
     refreshBrowserWarning();
     selectHelpTopic(state.activeHelpIdx);
@@ -3174,8 +3276,8 @@ fieldset.grp-box > legend {
       }
       if (pbItf === null || !epOut || !epIn) {
         throw new Error(ja
-          ? '書き込み用インターフェースが見つかりませんでした。「手動用ドライブを開く」から .uf2 ファイルを入れて更新してください。'
-          : 'PICOBOOT interface not found. Use "Open Manual Drive" and drag-and-drop the .uf2 file.');
+          ? '書き込み用インターフェースが見つかりませんでした。下の「手動で書き換える場合」から .uf2 ファイルを保存して RP2350 ドライブへコピーしてください。'
+          : 'PICOBOOT interface not found. Use "Manual Update" below to save the .uf2 file and copy it onto the RP2350 drive.');
       }
 
       await usb.claimInterface(pbItf);
@@ -3198,7 +3300,7 @@ fieldset.grp-box > legend {
       }
 
       await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x07, 0, 0));
-      logFw(ja ? '書き込みが終わりました。Pico 2 H を再起動しています...' : 'Write complete. Rebooting Pico 2 H...', false);
+      logFw(ja ? '書き込みが終わりました。基板を再起動しています...' : 'Write complete. Rebooting board...', false);
       await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x0a, 16, 0, dv => {
         dv.setUint32(16, 0x14, true);
         dv.setUint32(20, 150, true);
@@ -3209,9 +3311,19 @@ fieldset.grp-box > legend {
       try { await usb.close(); } catch (_) {}
     }
 
-    logFw(ja
-      ? '更新が完了しました！ミキサー本体に保存したプロファイル 1〜6 もそのまま残っています。'
-      : 'Update complete! Your 6 saved Profiles on Pico 2 H remain intact.', false);
+    if (roleLabel === 'TX') {
+      logFw(ja
+        ? 'Switch2側（Pico①）の書き込みが完了しました。Pico① のUSBケーブルをSwitch2ドックに繋ぎ直してください。'
+        : 'Switch 2 side (Pico 1) update complete. Reconnect Pico 1\'s USB cable back to the Switch 2 dock.', false);
+    } else if (roleLabel === 'RX') {
+      logFw(ja
+        ? 'PC側（Pico②）の書き込みが完了しました。自動で再接続します。（保存済みプロファイル 1〜6 はそのまま残っています）'
+        : 'PC side (Pico 2) update complete. Reconnecting automatically. (Saved Profiles 1-6 remain intact.)', false);
+    } else {
+      logFw(ja
+        ? '書き込みが完了しました。（ミキサー本体に保存したプロファイル 1〜6 はそのまま残っています）'
+        : 'Firmware write complete. (Saved Profiles 1-6 remain intact.)', false);
+    }
     if (roleLabel === 'RX' && ('hid' in navigator)) {
       setTimeout(async () => {
         const devs = await navigator.hid.getDevices();
@@ -3228,8 +3340,8 @@ fieldset.grp-box > legend {
     const ja = state.lang === 'ja';
     if (!('usb' in navigator)) {
       throw new Error(ja
-        ? 'このブラウザはワンクリック書込 (WebUSB) に対応していません。「手動用ドライブを開く」と「.uf2 を保存」から書き換えてください。'
-        : 'WebUSB is not supported in this browser. Use "Open Manual Drive" + "Download .uf2" instead.');
+        ? 'このブラウザは自動書き込み (WebUSB) に対応していません。下の「手動で書き換える場合」から書き換えてください。'
+        : 'WebUSB is not supported in this browser. Use "Manual Update" below instead.');
     }
     const sectors = parseUf2ToSectors(uf2ArrayBuffer);
     $('fwProgress').style.width = '0%';
@@ -3238,7 +3350,7 @@ fieldset.grp-box > legend {
     let usb = await findPairedRp2350Boot();
     if (!usb) {
       if (roleLabel === 'RX' && state.dev && state.dev.opened) {
-        logFw(ja ? 'PC側 (Pico②) を書き込みモードに切り替えています...' : 'Switching PC side (Pico 2) to flash mode...', false);
+        logFw(ja ? 'PC側（Pico②）を書き込みモードに切り替えています...' : 'Switching PC side (Pico 2) to flash mode...', false);
         await withHidLock(() => sendHidCmd([0x7f, 0x00]));
         await disconnectMixer();
         await new Promise(r => setTimeout(r, 1500));
@@ -3247,6 +3359,7 @@ fieldset.grp-box > legend {
         let txHid = hidDevs.find(isTxBridgeHid);
         if (!txHid) {
           try {
+            logFw(ja ? '一覧が出てきたら「Biwamasu Mixer TX」を選んでください...' : 'If prompted, select "Biwamasu Mixer TX"...', false);
             const picked = await navigator.hid.requestDevice({
               filters: [{ usagePage: HID_USAGE_PAGE, usage: TX_HID_USAGE }]
             });
@@ -3254,7 +3367,7 @@ fieldset.grp-box > legend {
           } catch (_) {}
         }
         if (txHid) {
-          logFw(ja ? 'Switch2側 (Pico①) を書き込みモードに切り替えています...' : 'Switching Switch 2 side (Pico 1) to flash mode...', false);
+          logFw(ja ? 'Switch2側（Pico①）を書き込みモードに切り替えています...' : 'Switching Switch 2 side (Pico 1) to flash mode...', false);
           if (!txHid.opened) await txHid.open();
           const cmd = new Uint8Array(63); cmd[0] = 0x7f;
           await txHid.sendFeatureReport(0, cmd);
@@ -3276,8 +3389,8 @@ fieldset.grp-box > legend {
           pendingUsbFlash = { sectors, roleLabel };
           $('btnContinueWebUsb').style.display = 'inline-flex';
           logFw(ja
-            ? '書き込みモードに切り替わりました。上の黄色い「準備完了: RP2350 Boot を選んで書き込み開始」ボタンを押してください。'
-            : 'Switched to flash mode. Click the yellow "Ready: Select RP2350 Boot to Start" button above.', false);
+            ? '書き込みモードに切り替わりました。右側の「手順の続き: RP2350 Boot を選んで書き込み開始」ボタンを押してください。'
+            : 'Switched to flash mode. Click "Continue: Select RP2350 Boot to Start" on the right.', false);
           return;
         }
         throw err;
@@ -3301,8 +3414,8 @@ fieldset.grp-box > legend {
     const res = await fetch(`./${filename}`, { cache: 'no-store' });
     if (!res.ok) {
       throw new Error(state.lang === 'ja'
-        ? `ページ内の ${filename} が見つかりませんでした (HTTP ${res.status})。下の「.uf2 ファイルを選んで書き込む」から指定してください。`
-        : `Could not fetch ${filename} (HTTP ${res.status}). Use "Choose .uf2 File..." below.`);
+        ? `サーバー上の ${filename} が見つかりませんでした (HTTP ${res.status})。下の「手動で書き換える場合」から .uf2 ファイルを指定してください。`
+        : `Could not fetch ${filename} (HTTP ${res.status}). Choose a .uf2 file under "Manual Update" below.`);
     }
     return await res.arrayBuffer();
   }
@@ -3340,7 +3453,7 @@ fieldset.grp-box > legend {
     await disconnectMixer();
     switchTab('flash');
     logFw(state.lang === 'ja'
-      ? 'PC側 (Pico②) が書き込みモードに切り替わりました。PCに開いた「RP2350」ドライブへ biwamasu-mixer-rx.uf2 を入れてください。'
+      ? 'PC側（Pico②）が書き込みモードに切り替わりました。PCに開いた「RP2350」ドライブへ biwamasu-mixer-rx.uf2 をコピーしてください。'
       : 'PC side (Pico 2) entered flash mode. Copy biwamasu-mixer-rx.uf2 onto the "RP2350" drive.', false);
   }
   $('btnRxBootsel').addEventListener('click', enterRxBootselManual);
@@ -3348,17 +3461,23 @@ fieldset.grp-box > legend {
   async function enterTxBootselManual() {
     switchTab('flash');
     try {
+      logFw(state.lang === 'ja'
+        ? '出てきた一覧から「Biwamasu Mixer TX」を選んでください...'
+        : 'Select "Biwamasu Mixer TX" in the browser popup...', false);
       const picked = await navigator.hid.requestDevice({
         filters: [{ usagePage: HID_USAGE_PAGE, usage: TX_HID_USAGE }]
       });
-      if (!picked || !picked.length) return;
+      if (!picked || !picked.length) {
+        logFw(state.lang === 'ja' ? '待機中' : 'Ready', false);
+        return;
+      }
       const d = picked[0];
       if (!d.opened) await d.open();
       const cmd = new Uint8Array(63); cmd[0] = 0x7f;
       await d.sendFeatureReport(0, cmd);
       await d.close();
       logFw(state.lang === 'ja'
-        ? 'Switch2側 (Pico①) が書き込みモードに切り替わりました。PCに開いた「RP2350」ドライブへ biwamasu-mixer-tx.uf2 を入れてください。'
+        ? 'Switch2側（Pico①）が書き込みモードに切り替わりました。PCに開いた「RP2350」ドライブへ biwamasu-mixer-tx.uf2 をコピーしてください。'
         : 'Switch 2 side (Pico 1) entered flash mode. Copy biwamasu-mixer-tx.uf2 onto the "RP2350" drive.', false);
     } catch (err) { logFw((state.lang === 'ja' ? 'エラー: ' : 'Error: ') + err.message, true); }
   }

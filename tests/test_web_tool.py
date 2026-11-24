@@ -133,7 +133,7 @@ def run_node_js_tests(js_code: str, html_ids: set) -> dict:
   globalThis.__TEST_EXPORTS__ = {
     state, I18N, HID_USAGE_PAGE, RX_HID_USAGE, TX_HID_USAGE, isRxMixerHid, isTxBridgeHid,
     POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang, syncMicRowEnabled, switchTab,
-    formatBcd, computeBiquad, magDbForCoeffs,
+    formatBcd, formatFwVersionState, computeBiquad, magDbForCoeffs,
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
     parseEqText, parseUf2ToSectors, makePicobootCmd
   };
@@ -239,6 +239,34 @@ assert.deepStrictEqual(missingIds, [], 'Missing DOM IDs referenced in JS: ' + mi
 const T = globalThis.__TEST_EXPORTS__;
 assert.strictEqual(T.formatBcd(0x0100), 'v1.0.0');
 assert.strictEqual(T.formatBcd(0x0090), 'v0.9.0');
+
+// Firmware update tab version status & button state formatting
+const fwDiscJa = T.formatFwVersionState(0, 0x0100, false, false, true);
+assert.strictEqual(fwDiscJa.verText, '最新バージョン: v1.0.0 ／ 現在のバージョン: 未接続');
+assert.strictEqual(fwDiscJa.btnText, '最新バージョンを書き込む');
+assert.strictEqual(fwDiscJa.isPrimary, true);
+assert.strictEqual(fwDiscJa.hasUpdate, false);
+
+const fwWaitTxJa = T.formatFwVersionState(0, 0x0100, true, true, true);
+assert.strictEqual(fwWaitTxJa.verText, '最新バージョン: v1.0.0 ／ 現在のバージョン: 確認待ち（Pico① 通電時に表示）');
+assert.strictEqual(fwWaitTxJa.btnText, '最新バージョンを書き込む');
+assert.strictEqual(fwWaitTxJa.isPrimary, true);
+
+const fwOutdatedJa = T.formatFwVersionState(0x0100, 0x0110, true, false, true);
+assert.strictEqual(fwOutdatedJa.verText, '最新バージョン: v1.1.0 ／ 現在のバージョン: v1.0.0（更新あり）');
+assert.strictEqual(fwOutdatedJa.btnText, '最新バージョンに更新する');
+assert.strictEqual(fwOutdatedJa.isPrimary, true);
+assert.strictEqual(fwOutdatedJa.hasUpdate, true);
+
+const fwLatestJa = T.formatFwVersionState(0x0100, 0x0100, true, false, true);
+assert.strictEqual(fwLatestJa.verText, '最新バージョン: v1.0.0 ／ 現在のバージョン: v1.0.0（最新）');
+assert.strictEqual(fwLatestJa.btnText, '再書き込み');
+assert.strictEqual(fwLatestJa.isPrimary, false);
+assert.strictEqual(fwLatestJa.hasUpdate, false);
+
+const fwLatestEn = T.formatFwVersionState(0x0100, 0x0100, true, false, false);
+assert.strictEqual(fwLatestEn.verText, 'Latest: v1.0.0  /  Current: v1.0.0 (Up to date)');
+assert.strictEqual(fwLatestEn.btnText, 'Reinstall');
 
 // RBJ Biquad accuracy vs Python double reference
 const bq = T.computeBiquad({{ type: 0, enabled: true, fc: 1000, gain: 6.0, q: 1.41 }});
