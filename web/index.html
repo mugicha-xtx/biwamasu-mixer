@@ -777,7 +777,7 @@ details.wf-details[open] > summary {
               <span style="display:inline-flex;align-items:center;gap:4px;">
                 <label for="selEqTarget" style="font-size:12px;color:var(--text-sec);" data-i18n="lbl_eq_target">かける対象:</label>
                 <select id="selEqTarget" class="wf-select" disabled>
-                  <option value="0" data-i18n="opt_target_all">Switch2 + PC 全体</option>
+                  <option value="0" data-i18n="opt_target_all">全体（Switch2 ＆ PC）</option>
                   <option value="1" data-i18n="opt_target_game">Switch2 のみ</option>
                 </select>
               </span>
@@ -801,7 +801,7 @@ details.wf-details[open] > summary {
             <span style="display:inline-flex;align-items:center;gap:4px;">
               <label for="selEqTargetEq" style="font-size:12px;color:var(--text-sec);" data-i18n="lbl_eq_target">かける対象:</label>
               <select id="selEqTargetEq" class="wf-select" disabled>
-                <option value="0" data-i18n="opt_target_all">Switch2 + PC 全体</option>
+                <option value="0" data-i18n="opt_target_all">全体（Switch2 ＆ PC）</option>
                 <option value="1" data-i18n="opt_target_game">Switch2 のみ</option>
               </select>
             </span>
@@ -1120,7 +1120,7 @@ details.wf-details[open] > summary {
       },
       {
         title: '3. イコライザー（EQ）の使い方',
-        body: `■ かける対象の切り替え\n・「Switch2 + PC 全体」：ミックスしたあとの音全体に同じイコライザーをかけます。\n・「Switch2 のみ」：Switch2のゲーム音だけにイコライザーをかけます。PCの音にはPC側の Equalizer APO などで別のイコライザーをかけたいときに、二重でEQがかからずに済みます。\n\n■ Peace / AutoEQ / AIでの読み込み\n・普段 Peace を使っている人は、Peace上の「エクスポート」は押さずに、C:\\Program Files\\EqualizerAPO\\config の中にある「.peace」や「peace.txt」を「ファイル読込...」から選ぶか、この画面へそのままドラッグ＆ドロップしてください。\n・違うソフトを使っている人や自分で作るのが難しい人は、「AI・テキスト貼付...」からAIに作ってもらって貼り付ける（またはメイン画面でそのまま Ctrl+V を押す）のがおすすめです。`
+        body: `■ かける対象の切り替え\n・「全体（Switch2 ＆ PC）」：ミックスしたあとの音全体に同じイコライザーをかけます。\n・「Switch2 のみ」：Switch2のゲーム音だけにイコライザーをかけます。PCの音にはPC側の Equalizer APO などで別のイコライザーをかけたいときに、二重でEQがかからずに済みます。\n\n■ Peace / AutoEQ / AIでの読み込み\n・普段 Peace を使っている人は、Peace上の「エクスポート」は押さずに、C:\\Program Files\\EqualizerAPO\\config の中にある「.peace」や「peace.txt」を「ファイル読込...」から選ぶか、この画面へそのままドラッグ＆ドロップしてください。\n・違うソフトを使っている人や自分で作るのが難しい人は、「AI・テキスト貼付...」からAIに作ってもらって貼り付ける（またはメイン画面でそのまま Ctrl+V を押す）のがおすすめです。`
       },
       {
         title: '4. プロファイル（6枠）と更新',
@@ -1158,7 +1158,7 @@ details.wf-details[open] > summary {
       lbl_game: 'Switch2 音量:', lbl_pc: 'PC 音量:',
       grp_mic_send: 'Switch2へのマイク送信', lbl_mic_en: '有効にする', lbl_mic: '送信音量:',
       grp_eq: 'イコライザー', lbl_eq_en: '有効にする', lbl_eq_target: 'かける対象:',
-      opt_target_all: 'Switch2 + PC 全体', opt_target_game: 'Switch2 のみ',
+      opt_target_all: '全体（Switch2 ＆ PC）', opt_target_game: 'Switch2 のみ',
       btn_load_peace: 'ファイル読込...', btn_open_ai: 'AI・テキスト貼付...', btn_open_detail: '詳細編集...',
       btn_reset_slot: '初期値に戻す', btn_revert: '変更前に戻す', btn_save: '本体に保存...', btn_save_dirty: '本体に保存... *',
       btn_flat_eq: 'フラットに戻す (0 dB)',
