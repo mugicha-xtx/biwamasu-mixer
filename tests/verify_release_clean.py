@@ -5,8 +5,11 @@ import json
 import pathlib
 import re
 import struct
+import sys
 
 root = pathlib.Path(__file__).resolve().parents[1]
+allow_build_dirs = '--allow-build-dirs' in sys.argv[1:]
+allow_configured_usb_ids = '--allow-configured-usb-ids' in sys.argv[1:]
 
 required_files = [
     '.gitignore',
@@ -117,8 +120,18 @@ if __name__ == '__main__':
     assert 'Copyright (c) 2026 mugicha_xtx' in license_txt, 'LICENSE copyright mismatch'
 
     usb_ids_txt = (root / 'include/usb_ids.h').read_text(encoding='utf-8')
-    for symbol in ('USB_VID         0x0000u', 'BRIDGE_USB_PID  0x0000u', 'MIXER_USB_PID   0x0000u'):
-        assert symbol in usb_ids_txt, f'include/usb_ids.h must keep 0x0000u default before official allocation ({symbol})'
+    if allow_configured_usb_ids:
+        vid_m = re.search(r'#define\s+USB_VID\s+0x([0-9a-fA-F]+)u?', usb_ids_txt)
+        bpid_m = re.search(r'#define\s+BRIDGE_USB_PID\s+0x([0-9a-fA-F]+)u?', usb_ids_txt)
+        mpid_m = re.search(r'#define\s+MIXER_USB_PID\s+0x([0-9a-fA-F]+)u?', usb_ids_txt)
+        assert vid_m and bpid_m and mpid_m, 'Missing USB ID macros in include/usb_ids.h'
+        vid_v, bp_v, mp_v = int(vid_m.group(1), 16), int(bpid_m.group(1), 16), int(mpid_m.group(1), 16)
+        assert vid_v not in (0, 0xcafe) and bp_v != 0 and mp_v != 0 and bp_v != mp_v, (
+            'Official release requires distinct non-zero, non-0xCAFE USB IDs in include/usb_ids.h'
+        )
+    else:
+        for symbol in ('USB_VID         0x0000u', 'BRIDGE_USB_PID  0x0000u', 'MIXER_USB_PID   0x0000u'):
+            assert symbol in usb_ids_txt, f'include/usb_ids.h must keep 0x0000u default before official allocation ({symbol})'
 
     forbidden_binaries = {'.uf2', '.elf', '.bin', '.map', '.wav', '.zip', '.exe', '.dll', '.pdb'}
     image_exts = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.tiff', '.heic'}
@@ -141,6 +154,8 @@ if __name__ == '__main__':
         if parts & {'.deps', '.git', '__pycache__', 'raw_photos'}:
             continue
         rel = p.relative_to(root).as_posix()
+        if allow_build_dirs and (rel == 'dist' or rel.startswith('dist/') or rel.startswith('build-') or rel.startswith('build/')):
+            continue
         if p.is_dir():
             assert not rel.startswith('build') and rel != 'dist', f'Stray build/dist dir left in public-release: {rel}'
             continue
@@ -160,13 +175,14 @@ if __name__ == '__main__':
             for name, rx in forbidden_patterns:
                 assert not rx.search(txt), f'Forbidden pattern ({name}) found in {rel}'
 
-            for m in email_rx.finditer(txt):
-                addr = m.group(0)
-                assert addr.endswith('@users.noreply.github.com'), f'Unexpected email in {rel}: {addr}'
+            if not rel.startswith('licenses/'):
+                for m in email_rx.finditer(txt):
+                    addr = m.group(0)
+                    assert addr.endswith('@users.noreply.github.com'), f'Unexpected email in {rel}: {addr}'
         else:
             txt = p.read_text(encoding='utf-8')
 
-        if ext in spdx_exts or p.name == 'CMakeLists.txt':
+        if ext in spdx_exts or p.name in ('CMakeLists.txt', 'deploy-pages.yml'):
             head = txt[:240]
             assert 'SPDX-License-Identifier: MIT' in head, f'Missing SPDX header in {rel}'
             assert 'Copyright (c) 2026 mugicha_xtx' in head, f'Missing copyright header in {rel}'
@@ -178,5 +194,5 @@ if __name__ == '__main__':
         'clean_images_verified': clean_images,
         'spdx_verified_files': spdx_files,
         'copyright': 'mugicha_xtx',
-        'usb_ids_placeholder_intact': True
+        'usb_ids_placeholder_intact': not allow_configured_usb_ids
     }))

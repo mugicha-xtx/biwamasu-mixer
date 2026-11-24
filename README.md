@@ -17,9 +17,9 @@
 
 ![Biwamasu Mixer 配線図](hardware/schematic.svg)
 
-- **超低遅延（Switch2 → ヘッドホン 約 4.6〜4.9 ms）**：Windowsのソフトウェアミキサーを経由せず、`Pico①`（`Biwamasu Mixer TX`）⇔ 3 Mbps 全二重UART（短いジャンパ線3本直結）⇔ `Pico②`（`Biwamasu Mixer`）→ `Pico Omnibus` 経由で I2S DAC（`PCM5100A` ＋ `PAM8908`）へ直接出力します。音声合成・EQエンジンは `RP2350` の Core 1 専用SRAM上で独立動作するため、本体への設定保存中も音途切れやミュートは一切発生しません。
+- **超低遅延（Switch2 → ヘッドホン 約 4.6〜4.9 ms）**：Windowsのソフトウェアミキサーを経由せず、`Pico①`（`Biwamasu Mixer TX`）⇔ 3 Mbps 全二重UART（短いジャンパ線3本直結）⇔ `Pico②`（`Biwamasu Mixer`）→ `Pico Omnibus` 経由で I2S DAC（`PCM5100A` ＋ `PAM8908`）へ直接出力します。音声合成・EQエンジンは `RP2350` の Core 1 専用SRAM上で独立動作するため、本体への設定保存中もポップノイズやアンプのミュートは起きません（Flash消去中の数十msのみ音声入力が一瞬途切れる場合があります）。
 - **OBS用のゲーム音無加工分岐**：Switch2から届いた 48kHz / 16bit / ステレオ生音は、EQや音量処理に入る手前で USB Audio Class 2.0 入力（`ライン (Biwamasu Mixer)`、最大 `0.0 dB` 上限 Feature Unit 実装済み）へ無加工のまま送られます。
-- **PCマイク → Switch2「ゲームチャット」逆送対応（ON / OFF 切替付き）**：Windows側に独立した送信用デバイス（`Biwamasu Mic to Switch2`）を備えており、OBSの音声モニタリングやWindowsの「このデバイスを聴く」を使って、普段Discordや配信で使っているお気に入りのPCマイクの声をSwitch2本体のゲームチャットへ同時に送れます。**初期状態はオフ** になっており、オフの間はSwitch2側でUSBマイクとして認識させず **Switch2本体マイクがそのまま使える** 仕組みです（Web設定ページでオンに切り替えたときだけUSBマイクが有効化され、設定は本体に記憶されます）。
+- **PCマイク → Switch2「ゲームチャット」逆送対応（ON / OFF 切替・PC電源オフ時の自動復帰付き）**：Windows側に独立した送信用デバイス（`Biwamasu Mic to Switch2`）を備えており、OBSの音声モニタリングやWindowsの「このデバイスを聴く」を使って、普段Discordや配信で使っているお気に入りのPCマイクの声をSwitch2本体のゲームチャットへ同時に送れます。**初期状態はオフ** になっており、オフの間はSwitch2側でUSBマイクとして認識させず **Switch2本体マイクがそのまま使える** 仕組みです。オンに設定した状態でも、**PCの電源を切っているとき（または3本目の線を外したとき）はSwitch2側基板が約2秒で自動的にマイクオフへ戻る** ため、PCを点けずにSwitch2単体で遊ぶときも本体マイクが奪われません。
 - **11バンドEQ（かける対象の切替対応）＆ プロファイル6枠の本体保存**：Peace形式対応の最大11バンドパラメトリックEQを搭載し、**「Switch2 + PC 全体」にかけるか「Switch2のゲーム音のみ」にかけるかを1クリックで選択** できます。（PC音だけPC側のEqualizer APO等で別EQをかけたい場合も二重掛けになりません）インストール不要・外部通信ゼロの **WebHID設定ページ** から操作でき、最大6個のプロファイルをミキサー本体のフラッシュメモリへ保存できます。（初期状態は EQ OFF・`-45.0 dB`）
 - **対応ヘッドホン**：3.5mm有線専用です。（鳴らしにくい機種は `LINE OUT` から外部アナログアンプへ接続可能。USB／無線ヘッドセットは非対応のため MITライセンスで各自改造が必要です）
 
@@ -144,15 +144,15 @@
 
 `Pico①` には `GP0` や `GP1` という文字が書かれていなかったり黒いプラスチックで隠れていたりするので、**以下の「場所と印字の目印」** をよく見て挿してください。（**1番目と2番目だけ入れ替えてクロス** させ、3番目のGNDはそのまま3番目同士を繋ぎます）
 
-| 繋ぐ線（写真の色例） | `Pico①`（Switch2側）の挿す場所 | 向き | Omnibus左スロット（`DECK 1` の内側・右列）の挿す場所 |
+| 繋ぐ線（写真の色例） | `Pico①`（Switch2側）の挿す場所 | 向き | Omnibus空きスロット（`DECK 1` の内側・`Pico②`寄りの列）の挿す場所 |
 |---|---|---|---|
-| **① ゲーム音声線（赤）** | `GP2` がある列の **USB側から1番目** のピン（`GP0`） | ──▶ | 上から2番目の **`1`** と書いてあるピン（`GP1`） |
-| **② マイク逆送線（緑）** | `GP2` がある列の **USB側から2番目** のピン（`GP1`） | ◀── | 上から1番目の **`0`** と書いてあるピン（`GP0`） |
-| **③ GND・基準線（白）** | `GP2` がある列の **USB側から3番目** のピン（`GND`） | ── | 上から3番目の **白いマイナス枠 `[-]`** のピン（`GND`） |
+| **① ゲーム音声線（赤）** | `GP2` がある列の **USB側から1番目** のピン（`GP0`） | ──▶ | USB端子側（上の写真の右端）から **2番目** の **`1`** と書いてあるピン（`GP1`） |
+| **② マイク逆送線（緑）** | `GP2` がある列の **USB側から2番目** のピン（`GP1`） | ◀── | USB端子側（上の写真の右端）から **1番目** の **`0`** と書いてあるピン（`GP0`） |
+| **③ GND・基準線（白）** | `GP2` がある列の **USB側から3番目** のピン（`GND`） | ── | USB端子側（上の写真の右端）から **3番目** の **白いマイナス枠 `[-]`** のピン（`GND`） |
 
 - **`Pico①` 側の見つけ方**：ピンが出ている裏面を見ると、端から1〜3番目の文字が黒いプラスチックで隠れていて、4番目に **`GP2`** という文字が見えます。その **`GP2` がある側の列** で、Micro-USB端子の角から数えて **「1番目」「2番目」「3番目」** に順番に挿します。
   - ※裏返して場所を確認したあと、表に戻したときに左右の列を勘違いしないよう気をつけてください。裏返したまま `GP2` の文字を見ながら挿すのが一番確実です。（表から見た場合は、USB端子を上にして「左側の列」の上から1・2・3番目になります）
-- **Omnibus側の見つけ方**：左スロット（`DECK 1`）にある2列のピンのうち、**中央の `Pico②` に近い側（`DECK 1` の右列）** の横に、上から **`0` → `1` → `[-]`（白抜きのマイナス印＝GND）** と書かれています。`Pico①` の1番目を **`1`** に、2番目を **`0`** に、3番目を **`[-]`** に挿します。（※万一1番目と2番目を逆に挿してしまっても、正規信号を受信するまで出力を止める保護回路が入っているので基板が壊れることはありません。ただし、基板の一番左端の列は `VBUS` / `VSYS` という電源列なので、そちらには絶対に挿さないでください）
+- **Omnibus側の見つけ方**：空きスロット（`DECK 1`）にある2列のピンのうち、**中央の `Pico②` に近い内側の列** の横に、USB端子がある端（上の写真では右端）から順番に **`0` → `1` → `[-]`（白抜きのマイナス印＝GND）** と書かれています。`Pico①` の1番目を **`1`** に、2番目を **`0`** に、3番目を **`[-]`** に挿します。（※万一1番目と2番目を逆に挿してしまっても、正規信号を受信するまで `Pico②` の `GP0` を入力待機のまま保つ保護処理が入っているので出力同士がぶつかることはありません。ただし、必ずUSBケーブルを抜いた無通電状態で配線し、反対側（外側）の列にある `VBUS` / `VSYS` などの電源列には絶対に挿さないでください。むき出しの空きピンに金属や基板が触れるのが心配な場合は、ピンヘッダ用の保護キャップ等を被せておくとより安全です）
 - **それ以外のピン（特に反対側の列にある `VBUS`・`VSYS`・`+3V3` などの電源ピン）は絶対に繋がないでください。**ショートの原因になります。
 
 ### 3. ケース等に収めてUSBケーブルを繋ぐ
@@ -195,14 +195,14 @@ Google Chrome / Microsoft Edge / Vivaldi などのブラウザ（Chromium系）�
 
 このページで、音量やイコライザー・プロファイルを調整します。
 
-- **全体の音量調整（マスター音量）**：僕の環境（Sony WH-1000XM6 電源ON 有線接続）では、`-45 dB` くらいでちょうどいい音量になりました。初期設定も `-45.0 dB` にしてあるので、まずはイヤホンを机に置いたまま少しずつ動かして、ちょうどいい音量を探してみてください。（スライダーをダブルクリックすると初期値に戻ります）
+- **全体の音量調整（マスター音量）**：僕の環境（Sony WH-1000XM6 電源ON 有線接続）では、`-45 dB` くらいでちょうどいい音量になりました。初期設定も `-45.0 dB` にしてあるので、まずはイヤホンを机に置いたまま少しずつ動かして、ちょうどいい音量を探してみてください。（つまみをドラッグすると連続で動き、バーの空白部分をクリックすると `3 dB` ずつ段階移動します。つまみをダブルクリックすると初期値に戻ります）
 - **`0 dB` まで上げても音が小さい場合**：**いったんイヤホンを耳から外してマスター音量を下げてから**、Pico Audio Pack基板のゲインスイッチを `HI GAIN` に切り替えてみてください。一気に音量が大きくなるので、耳に着けたまま切り替えないよう気をつけてください。（通電中に金属のドライバー等で触るとピンがショートして危ないので、指の爪などで動かしてください）
 - **Switch2 / PC の個別音量調整とミュート**：Switch2ゲーム音とPC音それぞれの音量バランスを調整したり、右側の **`ミュート`** チェックで一時的に音を消したりできます。（音が来ているか確認したいときや左右の配線チェックをしたいときは左メニューの **`[動作チェック]`** から確認できます）
-- **Switch2へのマイク送信（ON / OFF 切替・送信音量）**：PCマイクの声をSwitch2「ゲームチャット」へ送るときだけ「有効にする」にチェックを入れます（初期状態はオフで、オフの間はSwitch2本体マイクがそのまま使えます。切り替えた時点で設定は自動保存されます）。
+- **Switch2へのマイク送信（ON / OFF 切替・送信音量）**：PCマイクの声をSwitch2「ゲームチャット」へ送るときだけ「有効にする」にチェックを入れます（初期状態はオフで、オフの間はSwitch2本体マイクがそのまま使えます。切り替えた瞬間に約1秒だけSwitch2側のUSB音声が再接続され、設定はミキサー本体に自動保存されます）。
 - **EQの読み込み・カーブ編集・かける対象の切り替え**：
   - 普段 Equalizer APO（Peace）を使っている人は、**`[ファイル読込...]`** から `peace.txt`（または `.peace` ファイル）を選ぶか画面へドラッグ＆ドロップするだけで反映されます。左メニューの **`[イコライザー]`**（または **`[詳細編集...]`**）からグラフ上の丸印をドラッグ（マウスホイールでQ値変更）して調整したり、**`[AI・テキスト貼付...]`** からAIに作ってもらったりすることもできます。
   - **`かける対象`** で **`[Switch2 + PC 全体]`** と **`[Switch2 のみ]`** を選べます。PC側の音にはPC上のEqualizer APO等で別のイコライザーをかけたい場合は **`[Switch2 のみ]`** にしておけば、PC音に二重でEQがかかりません。
-- **プロファイル（6枠）の切り替えと本体保存**：上部の **`プロファイル`** 欄や左メニューの **`[プロファイル管理]`** から、最大6個の設定（イヤホン別・ゲーム別など）を切り替えられます。好みの設定ができたら右下の **`[本体に保存...]`**（または `Ctrl+S`）を押して、保存先の枠（1〜6）と名前を決めて保存しましょう。ミキサー本体のメモリに記憶されるので、**保存したあとはブラウザのタブを閉じてしまって大丈夫です。**（保存した瞬間も音は一切途切れません。PCを再起動したりUSBを抜き差ししたりしても設定は自動で戻ります）
+- **プロファイル（6枠）の切り替えと本体保存**：上部の **`プロファイル`** 欄や左メニューの **`[プロファイル管理]`** から、最大6個の設定（イヤホン別・ゲーム別など）を切り替えられます。好みの設定ができたら右下の **`[本体に保存...]`**（または `Ctrl+S`）を押して、保存先の枠（1〜6）と名前を決めて保存しましょう。ミキサー本体のメモリに記憶されるので、**保存したあとはブラウザのタブを閉じてしまって大丈夫です。**（保存時は一瞬だけ音が途切れる場合があります。PCを再起動したりUSBを抜き差ししたりしても設定は自動で戻ります）
 
 #### 💡 Web設定ページの便利機能・仕様メモ（AIによる補足）
 - **完全自己完結の単一HTML**：[`web/index.html`](web/index.html) 1ファイルのみで動作し、`Content-Security-Policy` により外部サーバーへの通信を遮断しています。（※ブラウザのセキュリティ仕様上、解凍した `index.html` を直接ダブルクリックした `file://` 状態ではWebHIDが無効化されるため、通常のGitHub Pages URLから開くか、オフライン時は `python -m http.server` 等の `localhost` 経由で開いてください）
@@ -257,8 +257,9 @@ Filter 2: ON PK Fc 250 Hz Gain -1.5 dB Q 1.41
 # 1. 現在の状態・双方向リンク・プロファイル一覧・TX/RXバージョン確認
 .\scripts\Control-BiwamasuMixer.ps1 -ListProfiles
 
-# 2. プロファイル枠（1〜6）の切り替えと名前変更・保存
-.\scripts\Control-BiwamasuMixer.ps1 -Slot 2 -ProfileName "FPS足音用" -Save
+# 2. プロファイル枠（1〜6）の切り替え（-Slot）と、今の設定の指定枠への保存（-SaveToSlot）
+.\scripts\Control-BiwamasuMixer.ps1 -Slot 2
+.\scripts\Control-BiwamasuMixer.ps1 -MasterDb -42 -ProfileName "FPS足音用" -SaveToSlot 2
 
 # 3. 全体音量（-MasterDb）の設定・本体保存
 .\scripts\Control-BiwamasuMixer.ps1 -MasterDb -42 -Save
@@ -284,8 +285,9 @@ Filter 2: ON PK Fc 250 Hz Gain -1.5 dB Q 1.41
 .\scripts\Control-BiwamasuMixer.ps1 -Bootsel
 ```
 
-※ PowerShellでスクリプト実行制限のエラーが出た場合は、`-ExecutionPolicy Bypass` 付きで起動してください：
+※ ダウンロードしたZIPから展開した直後にスクリプト実行ブロックが出た場合は、`Unblock-File .\scripts\Control-BiwamasuMixer.ps1` を実行するか、`-ExecutionPolicy Bypass` 付きで起動してください：
 ```powershell
+Unblock-File .\scripts\Control-BiwamasuMixer.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\Control-BiwamasuMixer.ps1
 ```
 
@@ -314,7 +316,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Control-BiwamasuMixer.ps1
 
 - **事前準備：Web設定ページで「Switch2へのマイク送信」をオンにする**
   - Switch2はUSBマイクが繋がっていると自動でそちらを優先する仕様のため、この機能を使わないときにSwitch2本体マイクを邪魔しないよう **初期状態はオフ（USBマイク無効）** になっています。
-  - ゲームチャットへPCマイクを送りたいときは、まずWeb設定ページの **`Switch2へのマイク送信`** 欄にある **「有効にする」** にチェックを入れてください。（切り替えた時点でミキサー本体とSwitch2側基板の両方に記憶され、プロファイル 1〜6 を切り替えても維持されます。使わなくなったときはチェックを外せば自動でSwitch2本体マイクに戻ります）
+  - ゲームチャットへPCマイクを送りたいときは、まずWeb設定ページの **`Switch2へのマイク送信`** 欄にある **「有効にする」** にチェックを入れてください。（切り替えた時点でミキサー本体に記憶され、プロファイル 1〜6 を切り替えても維持されます。なお、オンにしたままPCの電源を切っても、約2秒でSwitch2側基板が自動的にスピーカー専用モードへ戻るので、PCオフ時はそのままSwitch2本体マイクで遊べます）
 - **方法A：OBSを使っている場合（ノイズ抑制フィルタ等も効かせられるのでおすすめ）**
   1. OBSの「設定 → 音声 → 詳細 → **モニタリングデバイス**」で **`Biwamasu Mic to Switch2`** を選んで「OK」を押します。
   2. OBSの「音声ミキサー」にある自分のマイクの歯車アイコン →「**オーディオの詳細プロパティ**」を開き、自分のマイクの「**音声モニタリング**」を **`モニターと出力`**（録画・配信に自分の声を入れたくないときは `モニターのみ（出力はミュート）`）にします。（※ゲーム音やデスクトップ音声のモニタリングは必ず **`モニターオフ`** のままにしておいてください。オンにするとゲーム音までボイチャ相手に送られます）
@@ -362,7 +364,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Control-BiwamasuMixer.ps1
    - Streams bit-exact console stereo PCM over UART while optionally returning resampled PC voice-chat microphone audio back into console GameChat.
 2. **`firmware/rx-mixer` (`biwamasu-mixer-rx.uf2`, `MIXER_USB_PID`) — PC USB Host Port**
    - Enumerates as **`Biwamasu Mixer`**: a **Dual-UAC 2.0 composite audio interface (`Headphone` OUT + `Line` IN + `Biwamasu Mic to Switch2` Line OUT) + Vendor HID control interface (`UAP2`)**.
-   - **Core 1 Dedicated SRAM DSP & 11-Band Parametric EQ**: Runs I2S DMA, 4-point Catmull-Rom Hermite resamplers, and double-coefficient RBJ 11-band EQ (`Switch 2 + PC Mix` or `Switch 2 Only` target) 100% in SRAM on Core 1 (`~4.7 ms` console-to-headphone latency, zero audio interruption during onboard Flash saves across 6 named profile slots).
+   - **Core 1 Dedicated SRAM DSP & 11-Band Parametric EQ**: Runs I2S DMA, 4-point Catmull-Rom Hermite resamplers, and 64-bit RBJ-derived float32 11-band EQ (`Switch 2 + PC Mix` or `Switch 2 Only` target) 100% in SRAM on Core 1 (`~4.7 ms` console-to-headphone latency, click-free I2S clocking across 6 named onboard Flash profile slots).
    - **Line IN (OBS Capture)**: Branches upstream of the mixer/EQ and streams bit-exact pre-EQ raw console PCM (`0.0 dB` max Feature Unit) for clean OBS recording.
    - **Self-Contained WebHID / WebUSB Tool (`web/index.html`) & CLI**: Zero-install, zero-external-request browser interface (`Content-Security-Policy: default-src 'none'`, hosted via GitHub Pages) for real-time mixing, interactive 11-band EQ curve editing, Peace `.peace`/`.txt` import, 6-slot onboard profile storage, and Zadig-free 1-click RP2350 `PICOBOOT` firmware updates, alongside `scripts/Control-BiwamasuMixer.ps1`.
 

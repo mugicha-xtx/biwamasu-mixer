@@ -33,6 +33,7 @@ for s in sections:
         symbols[label] = elf[start:start + size]
 
 assert 'cyw43_arch_init' not in symbols, 'Must target non-wireless Pico 2 H'
+assert 'flash_range_erase' not in symbols, 'tx-bridge must remain Flash-write-free (no flash_range_erase)'
 assert symbol_addresses['__flash_binary_end'] <= 0x103c0000
 
 device = symbols['probe_device_descriptor']
@@ -84,7 +85,7 @@ for i in range(blocks):
         assert family == 0xe48bff57 and addr == 0x10ffff00
         continue
     assert flags == 0x2000 and family == 0xe48bff59 and size == 256
-    assert 0x10000000 <= addr < 0x10400000 and addr % 256 == 0 and addr not in memory
+    assert 0x10000000 <= addr < 0x103fd000 and addr % 256 == 0 and addr not in memory
     memory[addr] = block[32:32 + size]
     main_blocks.append((index, total))
 

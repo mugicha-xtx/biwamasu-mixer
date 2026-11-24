@@ -1078,7 +1078,7 @@ details.wf-details[open] > summary {
     ja: [
       {
         title: '1. 基本の使い方',
-        body: `1. 右上の「接続する」を押して、出てきた「Biwamasu Mixer」を選んで接続します。\n\n2. 最初はイヤホンを耳に着けず机に置いたまま、マスター音量を少しずつ動かしてちょうどいい音量を探してみてください。（初期設定は -45.0 dB です。スライダーをダブルクリックすると初期値に戻ります）\n\n3. 好みの設定ができたら、右下の「本体に保存...」（または Ctrl+S）を押して、保存するプロファイル枠（1〜6）と名前を決めて保存しましょう。ミキサー本体のメモリに記憶されるので、保存したあとはこのページを閉じてしまって大丈夫です。（保存した瞬間も音は途切れず、PCを再起動したりUSBを抜き差ししたりしても設定は自動で戻ります）`
+        body: `1. 右上の「接続する」を押して、出てきた「Biwamasu Mixer」を選んで接続します。\n\n2. 最初はイヤホンを耳に着けず机に置いたまま、マスター音量を少しずつ動かしてちょうどいい音量を探してみてください。（初期設定は -45.0 dB です。つまみをダブルクリックすると初期値に戻ります）\n\n3. 好みの設定ができたら、右下の「本体に保存...」（または Ctrl+S）を押して、保存するプロファイル枠（1〜6）と名前を決めて保存しましょう。ミキサー本体のメモリに記憶されるので、保存したあとはこのページを閉じてしまって大丈夫です。（※保存時は一瞬だけ音が途切れる場合があります。PCを再起動したりUSBを抜き差ししたりしても設定は自動で戻ります）`
       },
       {
         title: '2. Windows・OBS・ゲームチャット',
@@ -1096,7 +1096,7 @@ details.wf-details[open] > summary {
     en: [
       {
         title: '1. Basic Usage',
-        body: `1. Click "Connect" at the top right and select "Biwamasu Mixer".\n\n2. Leave your headphones on your desk first and slowly raise Master Volume to find a comfortable level. (Default is -45.0 dB. Double-click any slider to return to its default.)\n\n3. Click "Save to Device..." at the bottom right (or press Ctrl+S), pick a Profile slot (1-6) and name, and save. Your settings are stored inside the mixer, so you can close this browser tab afterward. Audio never drops while saving, and settings automatically return after rebooting or replugging.`
+        body: `1. Click "Connect" at the top right and select "Biwamasu Mixer".\n\n2. Leave your headphones on your desk first and slowly raise Master Volume to find a comfortable level. (Default is -45.0 dB. Double-click the slider thumb to return to its default.)\n\n3. Click "Save to Device..." at the bottom right (or press Ctrl+S), pick a Profile slot (1-6) and name, and save. Your settings are stored inside the mixer, so you can close this browser tab afterward. (Audio may pause very briefly while saving; settings automatically return after rebooting or replugging.)`
       },
       {
         title: '2. Windows, OBS & GameChat',
@@ -1266,6 +1266,7 @@ details.wf-details[open] > summary {
     bands: makeDefaultBands(),
     meters: { swL: 0, swR: 0, pcL: 0, pcR: 0, chat: 0, outL: 0, outR: 0 },
     editingControl: false,
+    pollInFlight: false,
     paramDebounce: null,
     bandDebounce: null,
     pendingBands: new Set()
@@ -1273,6 +1274,26 @@ details.wf-details[open] > summary {
 
   const $ = (id) => document.getElementById(id);
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  function parseFiniteOr(str, fallback) {
+    const trimmed = String(str === undefined || str === null ? '' : str).trim();
+    if (!trimmed) return fallback;
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function truncateUtf8Bytes(str, maxBytes) {
+    const enc = new TextEncoder();
+    let outStr = '';
+    let used = 0;
+    for (const ch of String(str || '')) {
+      const b = enc.encode(ch);
+      if (used + b.length > maxBytes) break;
+      outStr += ch;
+      used += b.length;
+    }
+    return { text: outStr, bytes: enc.encode(outStr) };
+  }
 
   function displaySlotName(rawName, slotIdx) {
     const trimmed = (rawName || '').trim();
@@ -1289,9 +1310,23 @@ details.wf-details[open] > summary {
     return `v${maj}.${mn}.${pt}`;
   }
 
+  const isFramed = (() => {
+    try { return window.self !== window.top; } catch (_) { return true; }
+  })();
+
   function refreshBrowserWarning() {
-    if ('hid' in navigator) return;
     const bw = $('browserWarn');
+    if (isFramed) {
+      bw.classList.add('show');
+      bw.textContent = state.lang === 'ja'
+        ? 'セキュリティ保護のため、外部ページのフレーム（iframe）内では動作しません。このページを単独のタブで直接開いてください。'
+        : 'For security, this tool is disabled inside embedded frames (iframes). Open this page directly in its own tab.';
+      return;
+    }
+    if ('hid' in navigator) {
+      bw.classList.remove('show');
+      return;
+    }
     bw.classList.add('show');
     if (state.lang === 'ja') {
       bw.textContent = window.isSecureContext
@@ -1403,6 +1438,7 @@ details.wf-details[open] > summary {
       this.bipolar = !!opts.bipolar;
       this.ticks = opts.ticks;
       this.hasDangerZone = !!opts.hasDangerZone;
+      this.pageStepDb = opts.pageStepDb || 3.0;
       this.dangerThreshold = 0.0;
       this.value = opts.defaultDb;
       this.enabled = false;
@@ -1410,25 +1446,58 @@ details.wf-details[open] > summary {
       this.dragging = false;
       this.onChange = opts.onChange;
 
+      const endDrag = () => {
+        if (this.dragging) {
+          this.dragging = false;
+          state.editingControl = false;
+          this.draw();
+        }
+      };
+
       this.cvs.addEventListener('pointerenter', () => { this.hovering = true; this.draw(); });
       this.cvs.addEventListener('pointerleave', () => { this.hovering = false; this.draw(); });
-      this.cvs.addEventListener('dblclick', () => {
+      this.cvs.addEventListener('dblclick', (e) => {
         if (!this.enabled) return;
-        this.setValueFromUser(this.defaultDb);
+        const rect = this.cvs.getBoundingClientRect();
+        const left = 12, tw = Math.max(10, rect.width - 24);
+        const valX = this.dbToX(this.value, left, tw);
+        if (Math.abs((e.clientX - rect.left) - valX) <= 18) {
+          this.setValueFromUser(this.defaultDb);
+        }
       });
       this.cvs.addEventListener('pointerdown', (e) => {
         if (!this.enabled || e.button !== 0) return;
-        this.dragging = true;
-        this.cvs.setPointerCapture(e.pointerId);
-        this.updateFromPointer(e);
+        const rect = this.cvs.getBoundingClientRect();
+        const left = 12, tw = Math.max(10, rect.width - 24);
+        const clickX = e.clientX - rect.left;
+        const valX = this.dbToX(this.value, left, tw);
+        if (Math.abs(clickX - valX) <= 12) {
+          // Dragging thumb: continuous tracking
+          this.dragging = true;
+          state.editingControl = true;
+          this.cvs.setPointerCapture(e.pointerId);
+        } else {
+          // Clicking track away from thumb: safe Win32 TrackBar page-step (prevents +51 dB instant jump)
+          const t = clamp((clickX - left) / tw, 0, 1);
+          const targetDb = Math.round((this.minDb + t * (this.maxDb - this.minDb)) * 2.0) / 2.0;
+          const dir = targetDb > this.value ? 1 : -1;
+          const nextDb = dir > 0
+            ? Math.min(targetDb, this.value + this.pageStepDb)
+            : Math.max(targetDb, this.value - this.pageStepDb);
+          this.setValueFromUser(Math.round(nextDb * 2.0) / 2.0);
+        }
       });
       this.cvs.addEventListener('pointermove', (e) => {
         if (!this.dragging || !this.enabled) return;
+        if (e.buttons !== undefined && (e.buttons & 1) === 0) {
+          endDrag();
+          return;
+        }
         this.updateFromPointer(e);
       });
-      this.cvs.addEventListener('pointerup', () => {
-        if (this.dragging) { this.dragging = false; this.draw(); }
-      });
+      this.cvs.addEventListener('pointerup', endDrag);
+      this.cvs.addEventListener('pointercancel', endDrag);
+      this.cvs.addEventListener('lostpointercapture', endDrag);
     }
 
     updateFromPointer(e) {
@@ -1901,7 +1970,7 @@ details.wf-details[open] > summary {
       inpFc.id = `eqFc${i}`; inpFc.min = '10'; inpFc.max = '23500'; inpFc.step = '1';
       inpFc.value = String(state.bands[i].fc);
       inpFc.addEventListener('change', () => {
-        state.bands[i].fc = clamp(parseFloat(inpFc.value) || 1000, 10, 23500);
+        state.bands[i].fc = clamp(parseFiniteOr(inpFc.value, state.bands[i].fc), 10, 23500);
         inpFc.value = String(Math.round(state.bands[i].fc * 10) / 10);
         markManualEqLabel();
         onSingleBandEdited(i);
@@ -1920,7 +1989,7 @@ details.wf-details[open] > summary {
       inpGain.id = `eqGain${i}`; inpGain.min = '-30'; inpGain.max = '24'; inpGain.step = '0.1';
       inpGain.value = state.bands[i].gain.toFixed(1);
       rngGain.addEventListener('input', () => {
-        const v = parseFloat(rngGain.value) || 0;
+        const v = parseFiniteOr(rngGain.value, state.bands[i].gain);
         state.bands[i].gain = v;
         inpGain.value = v.toFixed(1);
         markManualEqLabel();
@@ -1932,7 +2001,7 @@ details.wf-details[open] > summary {
         onSingleBandEdited(i);
       });
       inpGain.addEventListener('change', () => {
-        const v = clamp(parseFloat(inpGain.value) || 0, -30, 24);
+        const v = clamp(parseFiniteOr(inpGain.value, state.bands[i].gain), -30, 24);
         state.bands[i].gain = v;
         inpGain.value = v.toFixed(1);
         rngGain.value = String(clamp(v, -15, 15));
@@ -1948,7 +2017,7 @@ details.wf-details[open] > summary {
       inpQ.id = `eqQ${i}`; inpQ.min = '0.1'; inpQ.max = '20'; inpQ.step = '0.05';
       inpQ.value = state.bands[i].q.toFixed(2);
       inpQ.addEventListener('change', () => {
-        state.bands[i].q = clamp(parseFloat(inpQ.value) || 1.41, 0.1, 20);
+        state.bands[i].q = clamp(parseFiniteOr(inpQ.value, state.bands[i].q), 0.1, 20);
         inpQ.value = state.bands[i].q.toFixed(2);
         markManualEqLabel();
         onSingleBandEdited(i);
@@ -2105,16 +2174,26 @@ details.wf-details[open] > summary {
     state.links.txOk    = (st & 16) !== 0;
     state.links.swMic   = (st & 32) !== 0;
     state.links.txMicEn = state.links.rxOk && ((txSt & 0x0400) !== 0);
-    state.dirty         = (st & 128) !== 0;
-
     state.activeSlot     = sb & 7;
     state.testTone       = (sb & 64) !== 0;
-    state.eqEnabled      = (sb & 128) !== 0;
-    state.eqTarget       = ext & 1;
     state.micSendEnabled = ((ext >> 1) & 1) !== 0;
-    state.userMute       = (ext >> 2) & 0x0f;
     $('chkMicSendEn').checked = state.micSendEnabled;
     syncMicRowEnabled();
+
+    if (!state.paramDebounce) {
+      state.dirty     = (st & 128) !== 0;
+      state.eqEnabled = (sb & 128) !== 0;
+      state.eqTarget  = ext & 1;
+      state.userMute  = (ext >> 2) & 0x0f;
+      $('muteMaster').checked = (state.userMute & 1) !== 0;
+      $('muteGame').checked   = (state.userMute & 2) !== 0;
+      $('mutePc').checked     = (state.userMute & 4) !== 0;
+      $('muteMic').checked    = (state.userMute & 8) !== 0;
+      $('chkEq').checked = state.eqEnabled;
+      $('chkEqModal').checked = state.eqEnabled;
+      $('selEqTarget').value = String(state.eqTarget);
+      $('selEqTargetEq').value = String(state.eqTarget);
+    }
 
     state.rxBcd       = dv.getUint16(60, true);
     state.txBcd       = dv.getUint16(26, true);
@@ -2125,13 +2204,32 @@ details.wf-details[open] > summary {
     state.saves       = dv.getUint32(48, true);
     state.lastSelftestLine = dv.getUint32(56, true);
 
-    if (syncInputs && !state.editingControl) {
-      state.masterDb = dv.getInt16(8, true) / 100.0;
-      state.gameDb   = dv.getInt16(12, true) / 100.0;
-      state.pcDb     = dv.getInt16(14, true) / 100.0;
-      state.micDb    = dv.getInt16(16, true) / 100.0;
-      state.preampDb = dv.getInt16(18, true) / 100.0;
-      redrawAllSliders();
+    if ((syncInputs || !state.paramDebounce) && !state.editingControl) {
+      const mDb = dv.getInt16(8, true) / 100.0;
+      const gDb = dv.getInt16(12, true) / 100.0;
+      const pDb = dv.getInt16(14, true) / 100.0;
+      const cDb = dv.getInt16(16, true) / 100.0;
+      const prDb = dv.getInt16(18, true) / 100.0;
+      const changed = syncInputs ||
+        mDb !== state.masterDb || gDb !== state.gameDb ||
+        pDb !== state.pcDb || cDb !== state.micDb || prDb !== state.preampDb;
+      if (changed) {
+        state.masterDb = mDb;
+        state.gameDb   = gDb;
+        state.pcDb     = pDb;
+        state.micDb    = cDb;
+        state.preampDb = prDb;
+        sldMaster.value = mDb;
+        sldGame.value   = clamp(gDb, -24, 24);
+        sldPc.value     = clamp(pDb, -24, 24);
+        sldMic.value    = clamp(cDb, -24, 24);
+        $('numMaster').value = mDb.toFixed(1);
+        $('numGame').value   = gDb.toFixed(1);
+        $('numPc').value     = pDb.toFixed(1);
+        $('numMic').value    = cDb.toFixed(1);
+        $('numPreamp').value = prDb.toFixed(1);
+        redrawAllSliders();
+      }
     }
 
     state.meters = {
@@ -2283,7 +2381,8 @@ details.wf-details[open] > summary {
   }
 
   async function pollLoop() {
-    if (!state.dev || !state.dev.opened) return;
+    if (!state.dev || !state.dev.opened || state.pollInFlight) return;
+    state.pollInFlight = true;
     try {
       const p0 = await readHidPage(0);
       parsePage0(p0, false);
@@ -2316,7 +2415,13 @@ details.wf-details[open] > summary {
         }
         state.diagTick = (state.diagTick + 1) % 12;
       }
-    } catch (_) {}
+    } catch (_) {
+      if (state.dev && !state.dev.opened) {
+        await disconnectMixer();
+      }
+    } finally {
+      state.pollInFlight = false;
+    }
   }
 
   function renderProfileSelectors() {
@@ -2441,7 +2546,7 @@ details.wf-details[open] > summary {
   }
 
   async function connectMixer(existingDev) {
-    if (!('hid' in navigator)) return;
+    if (isFramed || !('hid' in navigator)) return;
     let dev = existingDev;
     if (!dev) {
       const picked = await navigator.hid.requestDevice({
@@ -2460,27 +2565,39 @@ details.wf-details[open] > summary {
     if (sig.startsWith('S2B')) {
       await dev.close();
       alert(state.lang === 'ja'
-        ? 'Switch2側の基板（Biwamasu Mixer TX）が選ばれました。\n普段の音量やEQの設定は、一覧にある無印の「Biwamasu Mixer」の方を選んでください。（※Switch2側の基板を更新したいときは「Pico書込ツール」からできます）'
-        : 'You selected the Switch 2 side board (Biwamasu Mixer TX).\nPlease select "Biwamasu Mixer" instead to configure volume and EQ. (To update Pico 1 firmware, use "Pico Firmware Flasher".)');
+        ? 'Switch2側の基板（Biwamasu Mixer TX）が選ばれました。\n普段の音量やEQの設定は、一覧にある無印の「Biwamasu Mixer」の方を選んでください。（※Switch2側の基板を更新したいときは「ファームウェア更新」からできます）'
+        : 'You selected the Switch 2 side board (Biwamasu Mixer TX).\nPlease select "Biwamasu Mixer" instead to configure volume and EQ. (To update Pico 1 firmware, use "Firmware Update".)');
       return;
     }
     if (sig !== 'UAP2') {
       await dev.close();
       alert(state.lang === 'ja'
-        ? `古いバージョンのファームウェア (${sig}) です。「Pico書込ツール」から最新バージョンへ更新してください。`
-        : `Unsupported firmware protocol (${sig}). Please update via "Pico Firmware Flasher".`);
+        ? `古いバージョンのファームウェア (${sig}) です。「ファームウェア更新」タブから最新バージョンへ更新してください。`
+        : `Unsupported firmware protocol (${sig}). Please update via the "Firmware Update" tab.`);
       return;
     }
 
     state.dev = dev;
-    setControlsEnabled(true);
-    await syncFullDeviceState();
-    reschedulePoll();
+    try {
+      await syncFullDeviceState();
+      setControlsEnabled(true);
+      reschedulePoll();
+    } catch (err) {
+      state.dev = null;
+      setControlsEnabled(false);
+      updateStatusUi();
+      try { await dev.close(); } catch (_) {}
+      throw err;
+    }
   }
 
   async function disconnectMixer() {
     if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
     state.pollIntervalMs = 0;
+    if (state.paramDebounce) { clearTimeout(state.paramDebounce); state.paramDebounce = null; }
+    if (state.bandDebounce) { clearTimeout(state.bandDebounce); state.bandDebounce = null; }
+    state.pendingBands.clear();
+    state.editingControl = false;
     if (state.dev && state.dev.opened) {
       try { await state.dev.close(); } catch (_) {}
     }
@@ -2494,9 +2611,14 @@ details.wf-details[open] > summary {
   $('btnReload').addEventListener('click', () => syncFullDeviceState());
   $('miDisconnect').addEventListener('click', disconnectMixer);
 
-  if ('hid' in navigator) {
+  if (!isFramed && ('hid' in navigator)) {
     navigator.hid.addEventListener('disconnect', (e) => {
       if (state.dev && e.device === state.dev) disconnectMixer();
+    });
+    navigator.hid.addEventListener('connect', async (e) => {
+      if (!state.dev && isRxMixerHid(e.device)) {
+        try { await connectMixer(e.device); } catch (_) {}
+      }
     });
     navigator.hid.getDevices().then(async (devs) => {
       for (const d of devs) {
@@ -2585,8 +2707,11 @@ details.wf-details[open] > summary {
   // Bind numeric spinboxes & checkboxes
   function bindNumBox(numId, sliderObj, key, minV, maxV) {
     const el = $(numId);
+    el.addEventListener('focus', () => { state.editingControl = true; });
+    el.addEventListener('blur', () => { state.editingControl = false; });
     el.addEventListener('change', () => {
-      const v = clamp(parseFloat(el.value) || 0, minV, maxV);
+      const parsed = parseFiniteOr(el.value, state[key]);
+      const v = clamp(Math.round(parsed * 10) / 10, minV, maxV);
       state[key] = v;
       el.value = v.toFixed(1);
       sliderObj.value = clamp(v, sliderObj.minDb, sliderObj.maxDb);
@@ -2605,15 +2730,20 @@ details.wf-details[open] > summary {
     syncMicRowEnabled();
     updateStatusUi();
     await withHidLock(() => sendHidCmd([0x21, state.micSendEnabled ? 1 : 0]));
-    await new Promise(r => setTimeout(r, 90));
+    await new Promise(r => setTimeout(r, 120));
     await syncFullDeviceState();
   });
 
   [['muteMaster', 1], ['muteGame', 2], ['mutePc', 4], ['muteMic', 8]].forEach(([id, bit]) => {
-    $(id).addEventListener('change', () => {
+    $(id).addEventListener('change', async () => {
       if ($(id).checked) state.userMute |= bit; else state.userMute &= ~bit;
       refreshDangerThreshold();
-      scheduleParamsSend();
+      if (state.paramDebounce) {
+        clearTimeout(state.paramDebounce);
+        state.paramDebounce = null;
+      }
+      updateStatusUi();
+      await withHidLock(() => sendHidCmd(buildParamsCmd()));
     });
   });
 
@@ -2641,8 +2771,11 @@ details.wf-details[open] > summary {
     updateEqSummaryLabel();
     scheduleParamsSend();
   });
+  $('numPreamp').addEventListener('focus', () => { state.editingControl = true; });
+  $('numPreamp').addEventListener('blur', () => { state.editingControl = false; });
   $('numPreamp').addEventListener('change', () => {
-    state.preampDb = clamp(parseFloat($('numPreamp').value) || 0, -36, 12);
+    const parsed = parseFiniteOr($('numPreamp').value, state.preampDb);
+    state.preampDb = clamp(Math.round(parsed * 10) / 10, -36, 12);
     $('numPreamp').value = state.preampDb.toFixed(1);
     drawEqGraph();
     scheduleParamsSend();
@@ -2719,8 +2852,8 @@ details.wf-details[open] > summary {
     if (state.saveTargetSlot === state.activeSlot) {
       hint.style.color = 'var(--text-sec)';
       hint.textContent = ja
-        ? '※保存した瞬間も音は途切れず、PCを再起動したりUSBを抜き差ししたりしても設定は自動で戻ります。'
-        : 'Audio continues uninterrupted while saving, and settings persist across reboots.';
+        ? '※保存時は一瞬だけ音が途切れる場合があります。PCを再起動したりUSBを抜き差ししたりしても設定は自動で戻ります。'
+        : 'Audio may pause very briefly while saving; settings persist across reboots.';
     } else {
       const dstNm = displaySlotName(state.slotMeta[state.saveTargetSlot].name, state.saveTargetSlot);
       hint.style.color = '#8a5a00';
@@ -2751,6 +2884,16 @@ details.wf-details[open] > summary {
     if (e.key === 'Enter') { e.preventDefault(); confirmSaveDialog(); }
   });
 
+  async function waitForSaveIncrement(beforeSaves) {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      await new Promise(r => setTimeout(r, 45));
+      const p0 = await readHidPage(0);
+      parsePage0(p0, false);
+      if (state.saves > beforeSaves) return true;
+    }
+    return false;
+  }
+
   async function confirmSaveDialog() {
     if (!state.dev) return;
     const target = clamp(state.saveTargetSlot, 0, 5);
@@ -2763,8 +2906,13 @@ details.wf-details[open] > summary {
       state.paramDebounce = null;
       await withHidLock(() => sendHidCmd(buildParamsCmd()));
     }
+    if (state.bandDebounce) {
+      clearTimeout(state.bandDebounce);
+      state.bandDebounce = null;
+    }
 
-    const enc = new TextEncoder().encode(storeName).slice(0, 31);
+    const beforeSaves = state.saves;
+    const { bytes: enc } = truncateUtf8Bytes(storeName, 31);
     const ncmd = new Uint8Array(2 + enc.length);
     ncmd[0] = 0x31;
     ncmd[1] = 0xff;
@@ -2772,8 +2920,13 @@ details.wf-details[open] > summary {
     await withHidLock(() => sendHidCmd(ncmd));
     await withHidLock(() => sendHidCmd([0x50, 0xa5, target]));
     closeModal('modalSave');
-    await new Promise(r => setTimeout(r, 90));
+    const savedOk = await waitForSaveIncrement(beforeSaves);
     await syncFullDeviceState();
+    if (!savedOk) {
+      alert(state.lang === 'ja'
+        ? 'ミキサー本体への保存確認に失敗しました。もう一度「本体に保存...」を押してください。'
+        : 'Failed to verify mixer flash save. Please try saving again.');
+    }
   }
 
   $('btnConfirmSave').addEventListener('click', confirmSaveDialog);
@@ -2848,8 +3001,8 @@ details.wf-details[open] > summary {
     const clean = (!trimmed || /^(?:Profile|プロファイル)\s*[1-6]$/i.test(trimmed))
       ? `Profile ${slotIdx + 1}`
       : trimmed;
-    const enc = new TextEncoder().encode(clean).slice(0, 31);
-    const decoded = new TextDecoder().decode(enc);
+    const beforeSaves = state.saves;
+    const { text: decoded, bytes: enc } = truncateUtf8Bytes(clean, 31);
     const cmd = new Uint8Array(2 + enc.length);
     cmd[0] = 0x31;
     cmd[1] = slotIdx === state.activeSlot ? 0xff : slotIdx;
@@ -2859,7 +3012,9 @@ details.wf-details[open] > summary {
       state.liveName = decoded;
       state.dirty = true;
     } else {
-      state.slotMeta[slotIdx].name = decoded;
+      await waitForSaveIncrement(beforeSaves);
+      await syncFullDeviceState();
+      return;
     }
     renderProfileSelectors();
     updateEqSummaryLabel();
@@ -2892,10 +3047,14 @@ details.wf-details[open] > summary {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && state.dev) {
       const tag = (document.activeElement && document.activeElement.tagName) || '';
       if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
-        navigator.clipboard.readText().then(async (txt) => {
+        navigator.clipboard.readText().then((txt) => {
           if (txt && /Filter\s*\d*\s*:/i.test(txt)) {
-            try { await applyParsedEq(parseEqText(txt, false), state.lang === 'ja' ? 'テキスト貼付' : 'Pasted EQ'); }
-            catch (err) { alert(err.message); }
+            $('txtEqPaste').value = txt;
+            $('lblAiMsg').style.color = 'var(--text-sec)';
+            $('lblAiMsg').textContent = state.lang === 'ja'
+              ? 'クリップボードから貼り付けました。内容を確認して「読み込んで反映」を押してください。'
+              : 'Pasted from clipboard. Review and click "Load & Apply" to activate.';
+            openModal('modalAi');
           }
         }).catch(() => {});
       }
@@ -3040,8 +3199,8 @@ details.wf-details[open] > summary {
     state.eqEnabled = true;
     state.eqSourceLabel = parsed.presetName || fallbackLabel || (state.lang === 'ja' ? 'ファイル読込' : 'Loaded EQ');
     if (parsed.presetName) {
-      const enc = new TextEncoder().encode(parsed.presetName).slice(0, 31);
-      state.liveName = new TextDecoder().decode(enc);
+      const { text: cleanName, bytes: enc } = truncateUtf8Bytes(parsed.presetName, 31);
+      state.liveName = cleanName;
       const ncmd = new Uint8Array(2 + enc.length);
       ncmd[0] = 0x31; ncmd[1] = 0xff; ncmd.set(enc, 2);
       await withHidLock(() => sendHidCmd(ncmd));
@@ -3172,7 +3331,19 @@ details.wf-details[open] > summary {
     el.textContent = msg;
   }
 
-  function parseUf2ToSectors(arrayBuf) {
+  function detectUf2RoleFromPayload(sortedPages) {
+    let totalLen = 0;
+    for (const [, p] of sortedPages) totalLen += p.length;
+    const flat = new Uint8Array(totalLen);
+    let pos = 0;
+    for (const [, p] of sortedPages) { flat.set(p, pos); pos += p.length; }
+    const ascii = new TextDecoder('latin1').decode(flat);
+    if (ascii.includes('Biwamasu Mixer TX')) return 'TX';
+    if (ascii.includes('Biwamasu Mixer')) return 'RX';
+    return null;
+  }
+
+  function parseUf2Image(arrayBuf) {
     const ja = state.lang === 'ja';
     const bytes = new Uint8Array(arrayBuf);
     if (bytes.length === 0 || (bytes.length % 512) !== 0) {
@@ -3180,6 +3351,7 @@ details.wf-details[open] > summary {
     }
     const dv = new DataView(arrayBuf);
     const pages = new Map();
+    const mainSeq = [];
     let sawRp2040 = false;
     for (let off = 0; off < bytes.length; off += 512) {
       const m0 = dv.getUint32(off, true), m1 = dv.getUint32(off + 4, true), me = dv.getUint32(off + 508, true);
@@ -3189,20 +3361,49 @@ details.wf-details[open] > summary {
       const flags = dv.getUint32(off + 8, true);
       const addr  = dv.getUint32(off + 12, true);
       const size  = dv.getUint32(off + 16, true);
+      const bIdx  = dv.getUint32(off + 20, true);
+      const bTot  = dv.getUint32(off + 24, true);
       const fam   = dv.getUint32(off + 28, true);
       if (fam === 0xe48bff56) sawRp2040 = true;
-      if (fam !== 0xe48bff59 || (flags & 0x8000) !== 0) continue;
-      if (addr >= 0x10000000 && addr < 0x103fd000 && size === 256) {
-        pages.set(addr, bytes.slice(off + 32, off + 32 + 256));
+
+      // Skip RP2350-E10 errata block at 0x10FFFF00 (emitted by picotool with family 0xe48bff57 or 0xe48bff59)
+      if (addr === 0x10ffff00 && (fam === 0xe48bff57 || fam === 0xe48bff59)) continue;
+      if ((flags & 0x0001) !== 0) continue; // Not main flash
+      if (fam !== 0xe48bff59) continue;
+
+      if (size !== 256 || (addr & 0xff) !== 0) {
+        throw new Error(ja ? '.uf2 ブロックのアラインメントまたはサイズが不正です。' : 'Invalid .uf2 block size or alignment.');
       }
+      if (addr < 0x10000000 || addr >= 0x103fd000) {
+        throw new Error(ja
+          ? '.uf2 の書き込み先アドレスが許容範囲外（またはプロファイル保存領域に侵入）です。'
+          : '.uf2 target address is out of range (or overlaps saved profile sectors).');
+      }
+      if (pages.has(addr)) {
+        throw new Error(ja ? '.uf2 内に重複アドレスが含まれています。' : 'Duplicate flash address in .uf2.');
+      }
+      pages.set(addr, bytes.slice(off + 32, off + 32 + 256));
+      mainSeq.push([bIdx, bTot]);
     }
     if (pages.size === 0) {
       throw new Error(sawRp2040
         ? (ja ? 'これは初代 Pico (RP2040) 用のファイルです。Pico 2 H (RP2350) 用の .uf2 を使ってください。' : 'This .uf2 is for original RP2040. Use a Pico 2 H (RP2350) .uf2 file.')
         : (ja ? '書き込める RP2350 用データが見つかりませんでした。' : 'No valid RP2350 flash blocks found in .uf2.'));
     }
+    const expectedTotal = mainSeq[0][1];
+    if (expectedTotal !== mainSeq.length) {
+      throw new Error(ja
+        ? `.uf2 ファイルが途中で欠けています（${mainSeq.length} / ${expectedTotal} ブロック）。ダウンロードし直してください。`
+        : `Truncated or incomplete .uf2 file (${mainSeq.length} / ${expectedTotal} blocks).`);
+    }
+    for (let i = 0; i < mainSeq.length; i++) {
+      if (mainSeq[i][0] !== i || mainSeq[i][1] !== expectedTotal) {
+        throw new Error(ja ? '.uf2 ブロックの順序が不完全です。' : 'Non-sequential .uf2 block numbering.');
+      }
+    }
+    const sortedPages = Array.from(pages.entries()).sort((a, b) => a[0] - b[0]);
     const sectors = new Map();
-    for (const [addr, pageData] of pages.entries()) {
+    for (const [addr, pageData] of sortedPages) {
       const secBase = addr & ~0xfff;
       if (!sectors.has(secBase)) {
         const blank = new Uint8Array(4096);
@@ -3211,7 +3412,14 @@ details.wf-details[open] > summary {
       }
       sectors.get(secBase).set(pageData, addr - secBase);
     }
-    return Array.from(sectors.entries()).sort((a, b) => a[0] - b[0]);
+    return {
+      sectors: Array.from(sectors.entries()).sort((a, b) => a[0] - b[0]),
+      detectedRole: detectUf2RoleFromPayload(sortedPages)
+    };
+  }
+
+  function parseUf2ToSectors(arrayBuf) {
+    return parseUf2Image(arrayBuf).sectors;
   }
 
   let picobootToken = 1;
@@ -3229,24 +3437,47 @@ details.wf-details[open] > summary {
   }
 
   async function runPicobootCmd(usb, epOut, epIn, cmdBuf, outPayload) {
-    await usb.transferOut(epOut, cmdBuf);
+    const ja = state.lang === 'ja';
+    const cmdRes = await usb.transferOut(epOut, cmdBuf);
+    if (cmdRes.status !== 'ok' || cmdRes.bytesWritten !== 32) {
+      throw new Error(ja ? `PICOBOOTコマンド送信失敗 (${cmdRes.status})` : `PICOBOOT command failed (${cmdRes.status})`);
+    }
     const cmdId = new DataView(cmdBuf).getUint8(8);
     const xferLen = new DataView(cmdBuf).getUint32(12, true);
+    let readBytes = null;
     if (xferLen > 0) {
-      if (cmdId & 0x80) await usb.transferIn(epIn, xferLen);
-      else await usb.transferOut(epOut, outPayload);
+      if (cmdId & 0x80) {
+        const inRes = await usb.transferIn(epIn, xferLen);
+        if (inRes.status !== 'ok' || !inRes.data || inRes.data.byteLength !== xferLen) {
+          throw new Error(ja ? `データ読み出し失敗 (${inRes.status})` : `PICOBOOT read failed (${inRes.status})`);
+        }
+        readBytes = new Uint8Array(inRes.data.buffer, inRes.data.byteOffset, inRes.data.byteLength);
+      } else {
+        const outRes = await usb.transferOut(epOut, outPayload);
+        if (outRes.status !== 'ok' || outRes.bytesWritten !== xferLen) {
+          throw new Error(ja ? `データ書き込み失敗 (${outRes.status})` : `PICOBOOT write failed (${outRes.status})`);
+        }
+      }
     }
-    if (cmdId & 0x80) await usb.transferOut(epOut, new Uint8Array(0));
-    else await usb.transferIn(epIn, 0);
+    if (cmdId & 0x80) {
+      const zOut = await usb.transferOut(epOut, new Uint8Array(0));
+      if (zOut.status !== 'ok') {
+        throw new Error(ja ? `ステータス応答エラー (${zOut.status})` : `PICOBOOT status out failed (${zOut.status})`);
+      }
+    } else {
+      // Request 1 byte (matching official picotool) so Windows WinUSB never short-circuits ZLP acks
+      const zIn = await usb.transferIn(epIn, 1);
+      if (zIn.status !== 'ok') {
+        throw new Error(ja ? `書き込み完了応答エラー (${zIn.status})` : `PICOBOOT status ack failed (${zIn.status})`);
+      }
+    }
+    return readBytes;
   }
 
-  async function findPairedRp2350Boot() {
-    if (!('usb' in navigator)) return null;
+  async function listPairedRp2350Boot() {
+    if (!('usb' in navigator)) return [];
     const devs = await navigator.usb.getDevices();
-    for (const d of devs) {
-      if (d.vendorId === 0x2e8a && (d.productId === 0x000f || d.productId === 0x0003)) return d;
-    }
-    return null;
+    return devs.filter(d => d.vendorId === 0x2e8a && (d.productId === 0x000f || d.productId === 0x0003));
   }
 
   async function executePicobootSectors(usb, sectors, roleLabel) {
@@ -3296,11 +3527,28 @@ details.wf-details[open] > summary {
           dv.setUint32(16, secAddr, true);
           dv.setUint32(20, 4096, true);
         }), secBytes);
-        $('fwProgress').style.width = `${(((i + 1) / sectors.length) * 100).toFixed(1)}%`;
+        $('fwProgress').style.width = `${(((i + 1) / sectors.length) * 85).toFixed(1)}%`;
       }
 
       await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x07, 0, 0));
-      logFw(ja ? '書き込みが終わりました。基板を再起動しています...' : 'Write complete. Rebooting board...', false);
+      logFw(ja ? '書き込んだデータを照合しています...' : 'Verifying written flash sectors...', false);
+      for (let i = 0; i < sectors.length; i++) {
+        const [secAddr, secBytes] = sectors[i];
+        const rb = await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x84, 8, 4096, dv => {
+          dv.setUint32(16, secAddr, true);
+          dv.setUint32(20, 4096, true);
+        }));
+        for (let k = 0; k < 4096; k++) {
+          if (rb[k] !== secBytes[k]) {
+            throw new Error(ja
+              ? `書き込み照合エラーが発生しました (0x${(secAddr + k).toString(16)})。USBケーブルを確認して再試行してください。`
+              : `Flash readback verification failed at 0x${(secAddr + k).toString(16)}.`);
+          }
+        }
+        $('fwProgress').style.width = `${(85 + (((i + 1) / sectors.length) * 15)).toFixed(1)}%`;
+      }
+
+      logFw(ja ? '照合完了。基板を再起動しています...' : 'Verification passed. Rebooting board...', false);
       await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x0a, 16, 0, dv => {
         dv.setUint32(16, 0x14, true);
         dv.setUint32(20, 150, true);
@@ -3313,80 +3561,102 @@ details.wf-details[open] > summary {
 
     if (roleLabel === 'TX') {
       logFw(ja
-        ? 'Switch2側（Pico①）の書き込みが完了しました。Pico① のUSBケーブルをSwitch2ドックに繋ぎ直してください。'
-        : 'Switch 2 side (Pico 1) update complete. Reconnect Pico 1\'s USB cable back to the Switch 2 dock.', false);
+        ? 'Switch2側（Pico①）の書き込み・照合が完了しました。Pico① のUSBケーブルをSwitch2ドックに繋ぎ直してください。'
+        : 'Switch 2 side (Pico 1) update & verification complete. Reconnect Pico 1\'s USB cable back to the Switch 2 dock.', false);
     } else if (roleLabel === 'RX') {
       logFw(ja
-        ? 'PC側（Pico②）の書き込みが完了しました。自動で再接続します。（保存済みプロファイル 1〜6 はそのまま残っています）'
-        : 'PC side (Pico 2) update complete. Reconnecting automatically. (Saved Profiles 1-6 remain intact.)', false);
+        ? 'PC側（Pico②）の書き込み・照合が完了しました。自動で再接続します。（保存済みプロファイル 1〜6 はそのまま残っています）'
+        : 'PC side (Pico 2) update & verification complete. Reconnecting automatically. (Saved Profiles 1-6 remain intact.)', false);
     } else {
       logFw(ja
-        ? '書き込みが完了しました。（ミキサー本体に保存したプロファイル 1〜6 はそのまま残っています）'
-        : 'Firmware write complete. (Saved Profiles 1-6 remain intact.)', false);
+        ? '書き込み・照合が完了しました。（ミキサー本体に保存したプロファイル 1〜6 はそのまま残っています）'
+        : 'Firmware write & verification complete. (Saved Profiles 1-6 remain intact.)', false);
     }
     if (roleLabel === 'RX' && ('hid' in navigator)) {
-      setTimeout(async () => {
+      for (let retry = 0; retry < 6; retry++) {
+        await new Promise(r => setTimeout(r, 700));
+        if (state.dev && state.dev.opened) break;
         const devs = await navigator.hid.getDevices();
-        for (const d of devs) {
-          if (isRxMixerHid(d)) {
-            try { await connectMixer(d); break; } catch (_) {}
-          }
+        const rxD = devs.find(isRxMixerHid);
+        if (rxD) {
+          try { await connectMixer(rxD); break; } catch (_) {}
         }
-      }, 1800);
+      }
     }
   }
 
   async function flashViaWebUsb(uf2ArrayBuffer, roleLabel) {
     const ja = state.lang === 'ja';
-    if (!('usb' in navigator)) {
+    if (isFramed || !('usb' in navigator)) {
       throw new Error(ja
         ? 'このブラウザは自動書き込み (WebUSB) に対応していません。下の「手動で書き換える場合」から書き換えてください。'
         : 'WebUSB is not supported in this browser. Use "Manual Update" below instead.');
     }
-    const sectors = parseUf2ToSectors(uf2ArrayBuffer);
+    const { sectors, detectedRole } = parseUf2Image(uf2ArrayBuffer);
+    let effRole = roleLabel;
+    if (effRole === 'AUTO') {
+      effRole = detectedRole || 'CUSTOM';
+    } else if ((effRole === 'RX' && detectedRole === 'TX') || (effRole === 'TX' && detectedRole === 'RX')) {
+      throw new Error(ja
+        ? `選んだ .uf2 ファイルは「${detectedRole === 'TX' ? 'Switch2側（Pico①）' : 'PC側（Pico②）'}用」です。書き込み先の基板と一致していません。`
+        : `This .uf2 image is for ${detectedRole === 'TX' ? 'Switch 2 side (Pico 1)' : 'PC side (Pico 2)'}, which does not match the selected target.`);
+    }
+
     $('fwProgress').style.width = '0%';
     $('btnContinueWebUsb').style.display = 'none';
 
-    let usb = await findPairedRp2350Boot();
-    if (!usb) {
-      if (roleLabel === 'RX' && state.dev && state.dev.opened) {
-        logFw(ja ? 'PC側（Pico②）を書き込みモードに切り替えています...' : 'Switching PC side (Pico 2) to flash mode...', false);
-        await withHidLock(() => sendHidCmd([0x7f, 0x00]));
-        await disconnectMixer();
-        await new Promise(r => setTimeout(r, 1500));
-      } else if (roleLabel === 'TX' && ('hid' in navigator)) {
-        const hidDevs = await navigator.hid.getDevices();
-        let txHid = hidDevs.find(isTxBridgeHid);
-        if (!txHid) {
-          try {
-            logFw(ja ? '一覧が出てきたら「Biwamasu Mixer TX」を選んでください...' : 'If prompted, select "Biwamasu Mixer TX"...', false);
-            const picked = await navigator.hid.requestDevice({
-              filters: [{ usagePage: HID_USAGE_PAGE, usage: TX_HID_USAGE }]
-            });
-            if (picked && picked.length) txHid = picked[0];
-          } catch (_) {}
-        }
-        if (txHid) {
-          logFw(ja ? 'Switch2側（Pico①）を書き込みモードに切り替えています...' : 'Switching Switch 2 side (Pico 1) to flash mode...', false);
-          if (!txHid.opened) await txHid.open();
-          const cmd = new Uint8Array(63); cmd[0] = 0x7f;
-          await txHid.sendFeatureReport(0, cmd);
-          try { await txHid.close(); } catch (_) {}
-          await new Promise(r => setTimeout(r, 1500));
-        }
+    const beforeBoots = await listPairedRp2350Boot();
+    let rebootedTarget = false;
+
+    // Always transition the intended target board into BOOTSEL FIRST so we never accidentally flash a different idle board
+    if (effRole === 'RX' && state.dev && state.dev.opened) {
+      logFw(ja ? 'PC側（Pico②）を書き込みモードに切り替えています...' : 'Switching PC side (Pico 2) to flash mode...', false);
+      await withHidLock(() => sendHidCmd([0x7f, 0xa5]));
+      await disconnectMixer();
+      rebootedTarget = true;
+      await new Promise(r => setTimeout(r, 1500));
+    } else if (effRole === 'TX' && ('hid' in navigator)) {
+      const hidDevs = await navigator.hid.getDevices();
+      let txHid = hidDevs.find(isTxBridgeHid);
+      if (!txHid && beforeBoots.length === 0) {
+        try {
+          logFw(ja ? '一覧が出てきたら「Biwamasu Mixer TX」を選んでください...' : 'If prompted, select "Biwamasu Mixer TX"...', false);
+          const picked = await navigator.hid.requestDevice({
+            filters: [{ usagePage: HID_USAGE_PAGE, usage: TX_HID_USAGE }]
+          });
+          if (picked && picked.length) txHid = picked[0];
+        } catch (_) {}
       }
-      usb = await findPairedRp2350Boot();
+      if (txHid) {
+        logFw(ja ? 'Switch2側（Pico①）を書き込みモードに切り替えています...' : 'Switching Switch 2 side (Pico 1) to flash mode...', false);
+        if (!txHid.opened) await txHid.open();
+        const cmd = new Uint8Array(63); cmd[0] = 0x7f; cmd[1] = 0xa5;
+        await txHid.sendFeatureReport(0, cmd);
+        try { await txHid.close(); } catch (_) {}
+        rebootedTarget = true;
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    }
+
+    const afterBoots = await listPairedRp2350Boot();
+    let usb = null;
+    if (rebootedTarget) {
+      const newlyAppeared = afterBoots.filter(d => !beforeBoots.includes(d));
+      if (newlyAppeared.length === 1) usb = newlyAppeared[0];
+      else if (afterBoots.length === 1 && beforeBoots.length === 0) usb = afterBoots[0];
+    } else if (afterBoots.length === 1) {
+      usb = afterBoots[0];
     }
 
     if (!usb) {
       try {
-        logFw(ja ? '出てきた一覧から「RP2350 Boot」を選んでください...' : 'Select "RP2350 Boot" in the browser popup...', false);
+        logFw(ja ? '出てきた一覧から書き込み先の「RP2350 Boot」を選んでください...' : 'Select the target "RP2350 Boot" in the browser popup...', false);
         usb = await navigator.usb.requestDevice({
           filters: [{ vendorId: 0x2e8a, productId: 0x000f }, { vendorId: 0x2e8a, productId: 0x0003 }]
         });
       } catch (err) {
         if (err && (err.name === 'SecurityError' || err.name === 'InvalidAccessError')) {
-          pendingUsbFlash = { sectors, roleLabel };
+          pendingUsbFlash = { sectors, roleLabel: effRole };
           $('btnContinueWebUsb').style.display = 'inline-flex';
           logFw(ja
             ? '書き込みモードに切り替わりました。右側の「手順の続き: RP2350 Boot を選んで書き込み開始」ボタンを押してください。'
@@ -3397,7 +3667,7 @@ details.wf-details[open] > summary {
       }
     }
 
-    await executePicobootSectors(usb, sectors, roleLabel);
+    await executePicobootSectors(usb, sectors, effRole);
   }
 
   $('btnContinueWebUsb').addEventListener('click', async () => {
@@ -3443,13 +3713,13 @@ details.wf-details[open] > summary {
     if (!f) return;
     try {
       const buf = await f.arrayBuffer();
-      await flashViaWebUsb(buf, state.dev ? 'RX' : 'CUSTOM');
+      await flashViaWebUsb(buf, 'AUTO');
     } catch (err) { logFw((state.lang === 'ja' ? 'エラー: ' : 'Error: ') + err.message, true); }
   });
 
   async function enterRxBootselManual() {
     if (!state.dev) return;
-    await withHidLock(() => sendHidCmd([0x7f, 0x00]));
+    await withHidLock(() => sendHidCmd([0x7f, 0xa5]));
     await disconnectMixer();
     switchTab('flash');
     logFw(state.lang === 'ja'
@@ -3473,7 +3743,7 @@ details.wf-details[open] > summary {
       }
       const d = picked[0];
       if (!d.opened) await d.open();
-      const cmd = new Uint8Array(63); cmd[0] = 0x7f;
+      const cmd = new Uint8Array(63); cmd[0] = 0x7f; cmd[1] = 0xa5;
       await d.sendFeatureReport(0, cmd);
       await d.close();
       logFw(state.lang === 'ja'

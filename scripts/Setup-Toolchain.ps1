@@ -9,14 +9,16 @@ try {
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
         throw 'Git is required to fetch pinned Pico SDK and TinyUSB commits. Install Git for Windows and retry.'
     }
-    New-Item -ItemType Directory -Force .deps, dist | Out-Null
+    New-Item -ItemType Directory -Force .deps | Out-Null
     $downloads = @(
         @('cmake.zip',     'https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip', '.deps'),
         @('ninja.zip',     'https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-win.zip',                  '.deps/ninja'),
         @('arm.zip',       'https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/arm-gnu-toolchain-14.2.rel1-mingw-w64-x86_64-arm-none-eabi.zip', '.deps'),
         @('python.zip',    'https://www.python.org/ftp/python/3.13.2/python-3.13.2-embed-amd64.zip',                        '.deps/python'),
         @('picotool.zip',  'https://github.com/raspberrypi/pico-sdk-tools/releases/download/v2.2.0-4/picotool-2.2.0-a4-x64-win.zip', '.deps/picotool'),
-        @('sdk-tools.zip', 'https://github.com/raspberrypi/pico-sdk-tools/releases/download/v2.2.0-4/pico-sdk-tools-2.2.0-x64-win.zip', '.deps/sdk-tools')
+        @('sdk-tools.zip', 'https://github.com/raspberrypi/pico-sdk-tools/releases/download/v2.2.0-4/pico-sdk-tools-2.2.0-x64-win.zip', '.deps/sdk-tools'),
+        @('unicorn.zip',   'https://files.pythonhosted.org/packages/70/3d/de7be9bd1addabe6d8a1369381f8a080400c349850e978689c5e18287957/unicorn-2.1.4-cp37-abi3-win_amd64.whl', '.deps/boundary-test'),
+        @('node.zip',      'https://nodejs.org/dist/v22.14.0/node-v22.14.0-win-x64.zip',                                    '.deps')
     )
     $lockPath = Join-Path $root 'tools/downloads.sha256.json'
     if (!(Test-Path -LiteralPath $lockPath)) {

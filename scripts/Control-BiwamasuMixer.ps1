@@ -2,6 +2,7 @@
 # Copyright (c) 2026 mugicha_xtx
 param(
     [ValidateRange(1, 6)][Nullable[int]]$Slot = $null,
+    [ValidateRange(1, 6)][Nullable[int]]$SaveToSlot = $null,
     [string]$ProfileName = '',
     [Nullable[double]]$MasterDb = $null,
     [Nullable[double]]$GameDb = $null,
@@ -447,7 +448,7 @@ if ($vidHex -eq '0000' -or $pidHex -eq '0000') {
 }
 
 if ($Bootsel) {
-    [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x7f, 0x00), $false, $null)
+    [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x7f, 0xa5), $false, $null)
     Write-Host 'Sent BOOTSEL command. RP2350 volume / PICOBOOT interface should appear shortly.'
     exit 0
 }
@@ -537,12 +538,19 @@ if ($PeaceFile -ne '') {
 }
 
 if ($ProfileName -ne '') {
-    $utf8 = [Text.Encoding]::UTF8.GetBytes($ProfileName)
-    $copyLen = [Math]::Min($utf8.Length, 31)
-    $ncmd = New-Object byte[] (2 + $copyLen)
+    $encObj = [Text.Encoding]::UTF8
+    $accBytes = New-Object System.Collections.Generic.List[byte]
+    $enum = [Globalization.StringInfo]::GetTextElementEnumerator($ProfileName)
+    while ($enum.MoveNext()) {
+        $elemBytes = $encObj.GetBytes($enum.GetTextElement())
+        if ($accBytes.Count + $elemBytes.Length -gt 31) { break }
+        $accBytes.AddRange($elemBytes)
+    }
+    $utf8 = $accBytes.ToArray()
+    $ncmd = New-Object byte[] (2 + $utf8.Length)
     $ncmd[0] = 0x31
     $ncmd[1] = 0xff
-    [Array]::Copy($utf8, 0, $ncmd, 2, $copyLen)
+    [Array]::Copy($utf8, 0, $ncmd, 2, $utf8.Length)
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, $ncmd, $false, $null)
 }
 
@@ -594,16 +602,23 @@ if ($needParamWrite) {
 }
 
 $beforeSaves = $null
-if ($Save) {
+$doSave = $Save -or ($null -ne $SaveToSlot)
+if ($doSave) {
     $pre0 = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 0)
     $beforeSaves = [BitConverter]::ToUInt32($pre0, 49)
-    $targetSlotByte = if ($null -ne $Slot) { [byte]($Slot - 1) } else { [byte]0xff }
+    $targetSlotByte = if ($null -ne $SaveToSlot) {
+        [byte]($SaveToSlot - 1)
+    } elseif ($null -ne $Slot) {
+        [byte]($Slot - 1)
+    } else {
+        [byte]0xff
+    }
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x50, 0xa5, $targetSlotByte), $false, $null)
     Start-Sleep -Milliseconds 120
 }
 
 $p0 = $null
-if ($Save) {
+if ($doSave) {
     for ($attempt = 0; $attempt -lt 8; $attempt++) {
         $p0 = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 0)
         if ([BitConverter]::ToUInt32($p0, 49) -gt $beforeSaves) { break }

@@ -111,11 +111,18 @@ const uint8_t *tud_descriptor_configuration_cb(uint8_t index) {
 const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {
     (void)langid;
     static uint16_t out[40];
-    static char serial[PICO_UNIQUE_BOARD_ID_SIZE_BYTES * 2 + 1];
+    static char serial[PICO_UNIQUE_BOARD_ID_SIZE_BYTES * 2 + 2];
     const char *strings[] = {NULL, "mugicha_xtx", "Biwamasu Mixer TX", serial, "Biwamasu Mixer TX"};
     if (!index) { out[0] = 0x0304; out[1] = 0x0409; return out; }
     if (index >= TU_ARRAY_SIZE(strings)) return NULL;
-    if (index == 3) pico_get_unique_board_id_string(serial, sizeof(serial));
+    if (index == 3) {
+        pico_get_unique_board_id_string(serial, PICO_UNIQUE_BOARD_ID_SIZE_BYTES * 2 + 1);
+        if (g_tx_usb_mic_enabled) {
+            size_t sl = strlen(serial);
+            serial[sl] = 'M';
+            serial[sl + 1] = '\0';
+        }
+    }
     size_t n = strlen(strings[index]);
     if (n > 39) n = 39;
     out[0] = (uint16_t)(0x0300 | (2 + n * 2));

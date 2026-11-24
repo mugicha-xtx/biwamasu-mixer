@@ -32,21 +32,26 @@ typedef struct {
 
 _Static_assert(sizeof(pack_journal_hdr_t) == FLASH_PAGE_SIZE, "pack_journal_hdr_t must be 256 bytes");
 
-static void sanitize_name(char dst[DSP_PROFILE_NAME_LEN], const char *src, unsigned fallback_idx) {
+void flash_cfg_sanitize_name(char dst[DSP_PROFILE_NAME_LEN], const char *src, unsigned fallback_idx) {
     memset(dst, 0, DSP_PROFILE_NAME_LEN);
     if (src && src[0] != '\0') {
         for (unsigned i = 0; i < DSP_PROFILE_NAME_LEN - 1u && src[i] != '\0'; i++) {
             dst[i] = src[i];
         }
-        // Trim any broken trailing UTF-8 continuation bytes if truncated at byte 31
+        // Trim any incomplete trailing UTF-8 sequence (including a solitary leading byte at byte 30)
         unsigned len = (unsigned)strlen(dst);
-        while (len > 0u && ((uint8_t)dst[len - 1u] & 0xc0u) == 0x80u) {
+        while (len > 0u) {
             unsigned lead = len - 1u;
             while (lead > 0u && ((uint8_t)dst[lead] & 0xc0u) == 0x80u) lead--;
             uint8_t c = (uint8_t)dst[lead];
-            unsigned need = (c >= 0xf0u) ? 4u : (c >= 0xe0u) ? 3u : (c >= 0xc0u) ? 2u : 1u;
+            if (c < 0x80u) break;
+            unsigned need = (c >= 0xf0u && c <= 0xf4u) ? 4u :
+                            (c >= 0xe0u && c <= 0xefu) ? 3u :
+                            (c >= 0xc2u && c <= 0xdfu) ? 2u : 5u;
             if (len - lead < need) {
                 memset(dst + lead, 0, DSP_PROFILE_NAME_LEN - lead);
+                len = lead;
+                continue;
             }
             break;
         }
@@ -59,7 +64,7 @@ static void sanitize_name(char dst[DSP_PROFILE_NAME_LEN], const char *src, unsig
 
 void flash_cfg_default_profile(pack_profile_t *p, unsigned slot_idx) {
     memset(p, 0, sizeof(*p));
-    sanitize_name(p->name, NULL, slot_idx);
+    flash_cfg_sanitize_name(p->name, NULL, slot_idx);
     p->master_db_x100 = DSP_MASTER_DB_DEFAULT_X100;
     p->game_db_x100 = DSP_GAME_DB_DEFAULT_X100;
     p->pc_trim_db_x100 = DSP_PC_TRIM_DB_DEFAULT_X100;
@@ -85,7 +90,7 @@ static bool profile_valid_and_clean(pack_profile_t *p, unsigned slot_idx) {
         if (!dsp_eq_band_def_sanitize(&d) || !dsp_compute_rbj_biquad(&d, &c)) return false;
     }
     p->name[DSP_PROFILE_NAME_LEN - 1u] = '\0';
-    if (p->name[0] == '\0') sanitize_name(p->name, NULL, slot_idx);
+    if (p->name[0] == '\0') flash_cfg_sanitize_name(p->name, NULL, slot_idx);
     return true;
 }
 
@@ -118,6 +123,16 @@ void flash_cfg_init_defaults(pack_profile_store_t *store) {
     memcpy(store->live_name, store->slots[0].name, DSP_PROFILE_NAME_LEN);
 }
 
+void flash_cfg_reset_all_keep_seq(pack_profile_store_t *store) {
+    uint32_t prev_seq = store->seq;
+    uint8_t prev_next = store->next_sector_idx;
+    bool prev_loaded = store->flash_loaded;
+    flash_cfg_init_defaults(store);
+    store->seq = prev_seq;
+    store->next_sector_idx = prev_next;
+    store->flash_loaded = prev_loaded;
+}
+
 void flash_cfg_apply_slot_to_mixer(pack_profile_store_t *store, uint8_t slot, dsp_mixer_t *mixer, bool instant_gains) {
     if (slot >= DSP_PROFILE_SLOTS) slot = 0u;
     store->active_slot = slot;
@@ -135,11 +150,13 @@ void flash_cfg_apply_slot_to_mixer(pack_profile_store_t *store, uint8_t slot, ds
     np.mic_send_db_x100 = prof->mic_send_db_x100;
     np.eq_enabled = (prof->eq_enabled != 0u);
     np.eq_target = prof->eq_target;
-    np.user_mute_mask = 0u;
+    if (instant_gains) {
+        np.user_mute_mask = 0u;
+    }
     mixer->params = np;
     mixer->eq.enabled = np.eq_enabled;
-    mixer->eq.reset_pending = true;
     if (instant_gains) {
+        mixer->eq.reset_pending = true;
         mixer->eq.cur_preamp = mixer->eq.preamp_linear;
         mixer->eq.cur_mix = np.eq_enabled ? 1.0f : 0.0f;
         mixer->cur_pc_eq_split = (np.eq_target == DSP_EQ_TARGET_GAME_ONLY) ? 0.0f : 1.0f;
@@ -200,7 +217,7 @@ bool flash_cfg_load_store(pack_profile_store_t *store, dsp_mixer_t *mixer) {
 void flash_cfg_capture_from_mixer(const pack_profile_store_t *store, const dsp_mixer_t *mixer, pack_profile_t *out_prof) {
     pack_profile_t p;
     memset(&p, 0, sizeof(p));
-    sanitize_name(p.name, store->live_name, store->active_slot);
+    flash_cfg_sanitize_name(p.name, store->live_name, store->active_slot);
 
     uint32_t irq = 0;
     dsp_lock_irq(&irq);
@@ -230,7 +247,7 @@ bool flash_cfg_is_dirty(const pack_profile_store_t *store, const dsp_mixer_t *mi
 
 // Program Pages 1..6 (profiles) first, then Page 0 (journal header) LAST so power loss mid-write
 // leaves the header invalid (0xFF) and preserves the alternate sector intact.
-// Core 1 runs 100% from SRAM with a RAM vector table, so audio continues uninterrupted!
+// Core 1 runs 100% from SRAM so I2S clocks continue cleanly without clicks/pops during XIP erase.
 static void __no_inline_not_in_flash_func(commit_journal_sector)(uint32_t sector_off, const uint8_t *buf) {
     uint32_t irq = save_and_disable_interrupts();
     flash_range_erase(sector_off, FLASH_SECTOR_SIZE);
@@ -261,7 +278,7 @@ bool flash_cfg_save_store(pack_profile_store_t *store) {
     uint32_t target_off = (store->next_sector_idx == 0u) ? SECTOR_A_OFFSET : SECTOR_B_OFFSET;
     commit_journal_sector(target_off, sector_buf);
 
-    // Verify readback from XIP
+    // Verify readback from XIP before advancing generation or marking clean
     if (memcmp((const void *)(XIP_BASE + target_off), sector_buf, sizeof(sector_buf)) != 0) {
         return false;
     }
@@ -274,10 +291,16 @@ bool flash_cfg_save_store(pack_profile_store_t *store) {
 
 bool flash_cfg_save_slot(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer) {
     if (slot >= DSP_PROFILE_SLOTS) slot = store->active_slot;
+    static pack_profile_store_t cand;
+    cand = *store;
     pack_profile_t captured;
     flash_cfg_capture_from_mixer(store, mixer, &captured);
-    store->active_slot = slot;
-    store->slots[slot] = captured;
-    memcpy(store->live_name, captured.name, DSP_PROFILE_NAME_LEN);
-    return flash_cfg_save_store(store);
+    cand.active_slot = slot;
+    cand.slots[slot] = captured;
+    memcpy(cand.live_name, captured.name, DSP_PROFILE_NAME_LEN);
+    if (!flash_cfg_save_store(&cand)) {
+        return false;
+    }
+    *store = cand;
+    return true;
 }

@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 mugicha_xtx
+name: Deploy WebHID Setting Tool to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: windows-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build or stage GitHub Pages site
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $idsText = Get-Content -Raw -LiteralPath include/usb_ids.h
+          $hasOfficialIds = ($idsText -notmatch '0x0000u')
+
+          if ($hasOfficialIds) {
+            .\scripts\Setup-Toolchain.ps1
+            .\scripts\Build-Release.ps1
+            Copy-Item -Recurse -Force -Path "dist/release/web" -Destination "_site"
+          } else {
+            python tests/test_web_tool.py
+            python tests/verify_release_clean.py
+            New-Item -ItemType Directory -Force -Path "_site/licenses" | Out-Null
+            Copy-Item -LiteralPath "web/index.html" -Destination "_site/index.html" -Force
+            Copy-Item -LiteralPath "LICENSE", "THIRD_PARTY_NOTICES.md" -Destination "_site" -Force
+            Get-ChildItem -LiteralPath "licenses" -File | Copy-Item -Destination "_site/licenses" -Force
+          }
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

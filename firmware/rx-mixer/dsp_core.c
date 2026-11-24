@@ -272,12 +272,14 @@ DSP_INLINE_CRITICAL void dsp_eq_apply_pending_resets(dsp_eq_t *eq) {
     }
 }
 
-DSP_INLINE_CRITICAL void dsp_eq_run_biquads(dsp_eq_t *eq, float preamp, float *l_io, float *r_io) {
+DSP_INLINE_CRITICAL void dsp_eq_run_biquads_snap(const dsp_biquad_coeff_t coeffs[DSP_EQ_BANDS],
+                                                 dsp_biquad_state_t states[DSP_EQ_BANDS],
+                                                 float preamp, float *l_io, float *r_io) {
     float xl = *l_io * preamp;
     float xr = *r_io * preamp;
     for (unsigned b = 0; b < DSP_EQ_BANDS; b++) {
-        const dsp_biquad_coeff_t *c = &eq->coeffs[b];
-        dsp_biquad_state_t *st = &eq->states[b];
+        const dsp_biquad_coeff_t *c = &coeffs[b];
+        dsp_biquad_state_t *st = &states[b];
 
         float yl = c->b0 * xl + st->z1_l;
         st->z1_l = dsp_flush_tiny(c->b1 * xl - c->a1 * yl + st->z2_l);
@@ -333,7 +335,6 @@ bool dsp_eq_set_band_def(dsp_eq_t *eq, unsigned band, const dsp_eq_band_def_t *d
     eq->defs[band] = clean;
     if (!coeff_equal(&eq->coeffs[band], &coeff)) {
         eq->coeffs[band] = coeff;
-        eq->band_reset_mask |= (uint16_t)(1u << band);
     }
     dsp_unlock_irq(irq);
     return true;
@@ -365,7 +366,6 @@ void dsp_eq_commit_defs(dsp_eq_t *eq, int32_t preamp_db_x100, const dsp_eq_band_
         eq->defs[b] = clean_defs[b];
         if (!coeff_equal(&eq->coeffs[b], &coeffs[b])) {
             eq->coeffs[b] = coeffs[b];
-            eq->band_reset_mask |= (uint16_t)(1u << b);
         }
     }
     dsp_unlock_irq(irq);
@@ -374,7 +374,7 @@ void dsp_eq_commit_defs(dsp_eq_t *eq, int32_t preamp_db_x100, const dsp_eq_band_
 void dsp_eq_process_stereo(dsp_eq_t *eq, float *l_io, float *r_io) {
     dsp_eq_apply_pending_resets(eq);
     if (!eq->enabled) return;
-    dsp_eq_run_biquads(eq, eq->preamp_linear, l_io, r_io);
+    dsp_eq_run_biquads_snap(eq->coeffs, eq->states, eq->preamp_linear, l_io, r_io);
 }
 
 static void recompute_gains_unlocked(dsp_mixer_t *m) {
@@ -599,10 +599,6 @@ static void dsp_pc_flush_unlocked(dsp_mixer_t *m) {
     m->pc_phase_q16 = 0;
     m->pc_step_q16 = 65536u;
     m->pc_err_lp = 0.0f;
-    for (unsigned k = 0; k < 4u; k++) {
-        m->pc_hist[k][0] = 0;
-        m->pc_hist[k][1] = 0;
-    }
     m->pc_low = DSP_RING_CAPACITY;
 }
 
@@ -803,6 +799,7 @@ void DSP_TIME_CRITICAL(dsp_render_i2s_block)(dsp_mixer_t *m, int32_t *out_i2s, u
 
     int16_t sw_tmp[DSP_I2S_BLOCK_FRAMES][2];
     int16_t pc_tmp[DSP_I2S_BLOCK_FRAMES + 4][2];
+    dsp_biquad_coeff_t local_coeffs[DSP_EQ_BANDS];
     unsigned sw_real = 0;
     unsigned sw_fade_start = 0;
     unsigned pc_pop = 0;
@@ -824,6 +821,13 @@ void DSP_TIME_CRITICAL(dsp_render_i2s_block)(dsp_mixer_t *m, int32_t *out_i2s, u
     g_preamp = m->eq.preamp_linear;
     eq_target_on = m->eq.enabled;
     eq_target_mode = m->params.eq_target;
+    for (unsigned b = 0; b < DSP_EQ_BANDS; b++) {
+        local_coeffs[b].b0 = m->eq.coeffs[b].b0;
+        local_coeffs[b].b1 = m->eq.coeffs[b].b1;
+        local_coeffs[b].b2 = m->eq.coeffs[b].b2;
+        local_coeffs[b].a1 = m->eq.coeffs[b].a1;
+        local_coeffs[b].a2 = m->eq.coeffs[b].a2;
+    }
     dsp_eq_apply_pending_resets(&m->eq);
     tone_on = m->test_tone_enabled;
 
@@ -1007,7 +1011,7 @@ void DSP_TIME_CRITICAL(dsp_render_i2s_block)(dsp_mixer_t *m, int32_t *out_i2s, u
         if (eq_target_on || m->eq.cur_mix > 1.0e-4f) {
             float wet_l = eq_in_l;
             float wet_r = eq_in_r;
-            dsp_eq_run_biquads(&m->eq, m->eq.cur_preamp, &wet_l, &wet_r);
+            dsp_eq_run_biquads_snap(local_coeffs, m->eq.states, m->eq.cur_preamp, &wet_l, &wet_r);
             float mix_w = m->eq.cur_mix;
             if (eq_target_on && mix_w > 0.9999f) {
                 m->eq.cur_mix = 1.0f;

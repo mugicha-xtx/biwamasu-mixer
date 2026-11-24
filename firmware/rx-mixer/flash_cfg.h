@@ -31,7 +31,9 @@ typedef struct {
     pack_profile_t slots[DSP_PROFILE_SLOTS];
 } pack_profile_store_t;
 
+void flash_cfg_sanitize_name(char dst[DSP_PROFILE_NAME_LEN], const char *src, unsigned fallback_idx);
 void flash_cfg_init_defaults(pack_profile_store_t *store);
+void flash_cfg_reset_all_keep_seq(pack_profile_store_t *store);
 void flash_cfg_default_profile(pack_profile_t *out_prof, unsigned slot_idx);
 bool flash_cfg_load_store(pack_profile_store_t *store, dsp_mixer_t *mixer);
 void flash_cfg_apply_slot_to_mixer(pack_profile_store_t *store, uint8_t slot, dsp_mixer_t *mixer, bool instant_gains);

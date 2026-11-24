@@ -110,26 +110,160 @@ assert max_err_db < 0.01, f'EQ float32 response drifted {max_err_db:.5f} dB'
 
 with tempfile.TemporaryDirectory(prefix='biwamasu-rx-dsp-') as tmp_dir:
     out = pathlib.Path(tmp_dir)
-    mem_c = out / 'memory.c'
-    elf_path = out / 'test.elf'
+    mem_c = out / 'memory_and_flash_mock.c'
+    elf_m33 = out / 'test_m33.elf'
     mem_c.write_text('''
 #include <stddef.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include "flash_cfg.h"
+
 void *memcpy(void *d,const void *s,size_t n){unsigned char *a=d;const unsigned char *b=s;while(n--)*a++=*b++;return d;}
 void *memset(void *d,int c,size_t n){unsigned char *a=d;while(n--)*a++=c;return d;}
 void *memmove(void *d,const void *s,size_t n){unsigned char *a=d;const unsigned char *b=s;if(a<b){for(size_t i=0;i<n;i++)a[i]=b[i];}else{while(n){--n;a[n]=b[n];}}return d;}
 int memcmp(const void *a,const void *b,size_t n){const unsigned char *x=a,*y=b;while(n--){if(*x!=*y)return *x-*y;++x;++y;}return 0;}
+size_t strlen(const char *s){size_t n=0;while(s[n])n++;return n;}
+
+uint8_t mock_xip_sectors[2][4096];
+bool mock_corrupt_write = false;
+
+uint32_t save_and_disable_interrupts(void){return 0;}
+void restore_interrupts(uint32_t s){(void)s;}
+
+static uint8_t *sector_ptr(uint32_t off) {
+    if (off == (0x400000u - 3u * 4096u)) return mock_xip_sectors[0];
+    if (off == (0x400000u - 2u * 4096u)) return mock_xip_sectors[1];
+    return NULL;
+}
+void flash_range_erase(uint32_t off, size_t count) {
+    uint8_t *p = sector_ptr(off);
+    if (p && count == 4096u) memset(p, 0xff, 4096u);
+}
+void flash_range_program(uint32_t off, const uint8_t *data, size_t count) {
+    uint32_t base = off & ~0xfffu;
+    uint32_t sub = off & 0xfffu;
+    uint8_t *p = sector_ptr(base);
+    if (p && sub + count <= 4096u) {
+        memcpy(p + sub, data, count);
+        if (mock_corrupt_write) p[sub] ^= 0x55u;
+    }
+}
+
+extern int pack_selftest(void);
+
+int full_m33_suite(void) {
+    // Enable Cortex-M33 VFP coprocessors CP10 & CP11 before touching float registers
+    volatile uint32_t *cpacr = (volatile uint32_t *)0xE000ED88u;
+    *cpacr |= (0xFu << 20);
+    __asm volatile ("dsb\\nisb" ::: "memory");
+
+    int rc = pack_selftest();
+    if (rc != 0) return rc;
+
+    // 1. Test UTF-8 31-byte boundary truncation when byte 30 is a solitary 3-byte kanji lead (0xE3)
+    char raw31[32];
+    for (unsigned i = 0; i < 10u; i++) {
+        raw31[i * 3u + 0u] = (char)0xe3;
+        raw31[i * 3u + 1u] = (char)0x81;
+        raw31[i * 3u + 2u] = (char)0x82;
+    }
+    raw31[30] = (char)0xe3; // Incomplete 11th kanji leading byte at index 30
+    raw31[31] = '\\0';
+    char clean_nm[DSP_PROFILE_NAME_LEN];
+    flash_cfg_sanitize_name(clean_nm, raw31, 0u);
+    if (strlen(clean_nm) != 30u || clean_nm[30] != '\\0') return 9001;
+
+    // 2. Test Factory Reset generation preservation (must beat existing Sector B seq >= 2)
+    memset(mock_xip_sectors, 0xff, sizeof(mock_xip_sectors));
+    static pack_profile_store_t st;
+    static dsp_mixer_t mx;
+    dsp_mixer_init(&mx);
+    flash_cfg_init_defaults(&st);
+    mx.params.master_db_x100 = -2000;
+    if (!flash_cfg_save_slot(&st, 0u, &mx)) return 9002; // Sector A, seq=1
+    mx.params.master_db_x100 = -1500;
+    st.mic_send_enabled = true;
+    if (!flash_cfg_save_slot(&st, 1u, &mx)) return 9003; // Sector B, seq=2
+
+    // Now perform Factory Reset All and save -> must write seq=3 to Sector A and win on reboot!
+    flash_cfg_reset_all_keep_seq(&st);
+    flash_cfg_apply_slot_to_mixer(&st, 0u, &mx, false);
+    if (!flash_cfg_save_store(&st)) return 9004;
+
+    static pack_profile_store_t booted;
+    if (!flash_cfg_load_store(&booted, &mx)) return 9005;
+    if (booted.active_slot != 0u || booted.mic_send_enabled != false || booted.seq != 3u) return 9006;
+    if (mx.params.master_db_x100 != DSP_MASTER_DB_DEFAULT_X100) return 9007;
+
+    // 3. Test transactional rollback when Flash readback verification fails
+    mx.params.master_db_x100 = -1200;
+    mock_corrupt_write = true;
+    if (flash_cfg_save_slot(&booted, 0u, &mx)) return 9008;
+    mock_corrupt_write = false;
+    if (!flash_cfg_is_dirty(&booted, &mx)) return 9009; // Must still report dirty!
+
+    // 4. Test runtime slot switch preserves temporary user_mute_mask (clears only on boot)
+    mx.params.user_mute_mask = DSP_MUTE_MASTER | DSP_MUTE_PC;
+    flash_cfg_apply_slot_to_mixer(&booted, 2u, &mx, false);
+    if (mx.params.user_mute_mask != (DSP_MUTE_MASTER | DSP_MUTE_PC)) return 9010;
+    flash_cfg_apply_slot_to_mixer(&booted, 2u, &mx, true);
+    if (mx.params.user_mute_mask != 0u) return 9011;
+
+    return 0;
+}
+''', encoding='utf-8')
+
+    # Mock minimal SDK flash headers so flash_cfg.c compiles cleanly against mock_xip_sectors
+    inc_dir = out / 'mock_sdk_inc'
+    (inc_dir / 'hardware' / 'regs').mkdir(parents=True)
+    (inc_dir / 'hardware' / 'flash.h').write_text('''
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+#define FLASH_PAGE_SIZE 256u
+#define FLASH_SECTOR_SIZE 4096u
+#define PICO_FLASH_SIZE_BYTES 0x400000u
+void flash_range_erase(uint32_t flash_offs, size_t count);
+void flash_range_program(uint32_t flash_offs, const uint8_t *data, size_t count);
+''', encoding='utf-8')
+    (inc_dir / 'hardware' / 'sync.h').write_text('''
+#pragma once
+#include <stdint.h>
+uint32_t save_and_disable_interrupts(void);
+void restore_interrupts(uint32_t status);
+''', encoding='utf-8')
+    (inc_dir / 'hardware' / 'regs' / 'addressmap.h').write_text('''
+#pragma once
+#include <stdint.h>
+extern uint8_t mock_xip_sectors[2][4096];
+#define XIP_BASE ((uintptr_t)&mock_xip_sectors[0][0] - (0x400000u - 3u * 4096u))
+''', encoding='utf-8')
+    (inc_dir / 'pico').mkdir(parents=True)
+    (inc_dir / 'pico' / 'platform.h').write_text('''
+#pragma once
+#define __no_inline_not_in_flash_func(x) x
+''', encoding='utf-8')
+    (inc_dir / 'pico' / 'stdlib.h').write_text('''
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "pico/platform.h"
 ''', encoding='utf-8')
 
     subprocess.run([
         str(deps / 'bin/arm-none-eabi-gcc.exe'),
-        '-mcpu=cortex-m0', '-mthumb', '-Os', '-ffreestanding', '-fno-builtin', '-nostdlib',
+        '-mcpu=cortex-m33', '-mthumb', '-mfpu=fpv5-sp-d16', '-mfloat-abi=hard',
+        '-O2', '-ffreestanding', '-nostdlib',
         '-Wall', '-Wextra', '-Werror', '-DSELFTEST_STANDALONE',
-        '-Wl,-Ttext=0x10000000,-Tbss=0x20000000,-Tdata=0x20040000,-e,pack_selftest',
+        f'-I{inc_dir}', '-Ifirmware/rx-mixer',
+        '-Wl,-Ttext=0x10000000,-Tbss=0x20000000,-Tdata=0x20040000,-e,full_m33_suite',
         'firmware/rx-mixer/dsp_core.c',
         'firmware/rx-mixer/rx_usb.c',
+        'firmware/rx-mixer/flash_cfg.c',
         'firmware/rx-mixer/selftest_pack.c',
         str(mem_c),
-        '-lgcc', '-o', str(elf_path)
+        '-lgcc', '-o', str(elf_m33)
     ], cwd=root, check=True)
 
     uc_path = deps / 'boundary-test'
@@ -139,39 +273,40 @@ int memcmp(const void *a,const void *b,size_t n){const unsigned char *x=a,*y=b;w
     try:
         import unicorn
         from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS
-        from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0
-        has_unicorn = True
-    except ImportError:
-        has_unicorn = False
+        from unicorn.arm_const import (
+            UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_CPU_ARM_CORTEX_M33
+        )
+    except ImportError as exc:
+        raise RuntimeError(
+            'Unicorn is required for Cortex-M33 unit tests. Run .\\scripts\\Setup-Toolchain.ps1 first.'
+        ) from exc
 
-    if has_unicorn:
-        elf = elf_path.read_bytes()
-        entry, phoff = struct.unpack_from('<II', elf, 24)
-        phsize, phcount = struct.unpack_from('<HH', elf, 42)
-        cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
-        cpu.mem_map(0x10000000, 0x80000)
-        cpu.mem_map(0x20000000, 0x80000)
-        for i in range(phcount):
-            kind, offset, addr, _, size, _, _, _ = struct.unpack_from('<8I', elf, phoff + i * phsize)
-            if kind == 1 and size:
-                cpu.mem_write(addr, elf[offset:offset + size])
-        cpu.reg_write(UC_ARM_REG_SP, 0x2007fff0)
-        cpu.reg_write(UC_ARM_REG_LR, 0x1007fff1)
-        cpu.emu_start(entry | 1, 0x1007fff0, timeout=30000000, count=100000000)
-        assert cpu.reg_read(UC_ARM_REG_PC) == 0x1007fff0, 'Selftest did not return'
-        line = cpu.reg_read(UC_ARM_REG_R0)
-        assert line == 0, f'Production selftest failed at selftest_pack.c:{line}'
-        uc_ver = getattr(unicorn, '__version__', 'installed')
-        engine = f'Unicorn {uc_ver} ARM'
-    else:
-        line = None
-        engine = 'Skipped (Unicorn not installed); ARM freestanding compile passed'
+    elf = elf_m33.read_bytes()
+    entry, phoff = struct.unpack_from('<II', elf, 24)
+    phsize, phcount = struct.unpack_from('<HH', elf, 42)
+    cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
+    cpu.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M33)
+    cpu.mem_map(0x10000000, 0x80000)
+    cpu.mem_map(0x20000000, 0x80000)
+    cpu.mem_map(0xE000E000, 0x2000)
+    for i in range(phcount):
+        kind, offset, addr, _, size, _, _, _ = struct.unpack_from('<8I', elf, phoff + i * phsize)
+        if kind == 1 and size:
+            cpu.mem_write(addr, elf[offset:offset + size])
+    cpu.reg_write(UC_ARM_REG_SP, 0x2007fff0)
+    cpu.reg_write(UC_ARM_REG_LR, 0x1007fff1)
+    cpu.emu_start(entry | 1, 0x1007fff0, timeout=30000000, count=100000000)
+    assert cpu.reg_read(UC_ARM_REG_PC) == 0x1007fff0, 'Cortex-M33 suite did not return'
+    line = cpu.reg_read(UC_ARM_REG_R0)
+    assert line == 0, f'Cortex-M33 DSP + Flash suite failed with code {line}'
+    uc_ver = getattr(unicorn, '__version__', 'installed')
+    engine = f'Unicorn {uc_ver} ARM Cortex-M33 (fpv5-sp-d16 hard-float -O2)'
 
 print(json.dumps({
     'passed': True,
-    'arm_emulation_status': 'passed' if has_unicorn else 'skipped',
+    'arm_emulation_status': 'passed',
     'selftest_failure_line': line,
     'eq_max_err_db': round(max_err_db, 6),
     'engine': engine,
-    'excludes': 'real USB, PIO/DMA hardware, Flash erase/program and physical I2S DAC'
+    'excludes': 'real USB, PIO/DMA hardware, physical QSPI XIP timing and physical I2S DAC'
 }))

@@ -5,6 +5,7 @@ param(
     [ValidatePattern('^$|^(0x)?[0-9a-fA-F]{1,4}u?$')][string]$BridgePid = '',
     [ValidatePattern('^$|^(0x)?[0-9a-fA-F]{1,4}u?$')][string]$MixerPid = '',
     [switch]$DevTestIds,
+    [switch]$AllowDirty,
     [string]$DepsDir = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -20,10 +21,9 @@ function Format-CDef([string]$raw) {
 }
 
 $root = Split-Path $PSScriptRoot -Parent
-$distDir = Join-Path $root 'dist'
-if (!(Test-Path -LiteralPath $distDir)) {
-    New-Item -ItemType Directory -Path $distDir | Out-Null
-}
+$distSub = if ($DevTestIds) { 'dev' } else { 'release' }
+$distDir = Join-Path (Join-Path $root 'dist') $distSub
+New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 
 # Locate .deps directory (local first, then parent workspace if developing inside a fork/subproject)
 $resolvedDeps = $null
@@ -75,6 +75,12 @@ if (!$DevTestIds -and $effVid -eq 0xcafe) {
 if ($effBridgePid -eq $effMixerPid) {
     throw "BRIDGE_USB_PID and MIXER_USB_PID must be distinct (both were 0x$('{0:x4}' -f $effBridgePid))."
 }
+if (!$DevTestIds -and !$AllowDirty -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    $dirtyLines = git -C $root status --porcelain
+    if ($dirtyLines) {
+        throw "Working tree has uncommitted modifications. Commit all changes before building a public release (or pass -AllowDirty)."
+    }
+}
 
 $mappedDrives = @()
 function Map-AsciiPath([string]$path) {
@@ -123,6 +129,7 @@ try {
     $picotoolDir = "$posixDeps/picotool/picotool"
     $picoSdkDir = "$posixDeps/pico-sdk"
     $tinyUsbDir = "$posixDeps/tinyusb"
+    $nodeDir = "$posixDeps/node-v22.14.0-win-x64"
 
     foreach ($p in @($cmake, $ninja, "$arm/arm-none-eabi-gcc.exe", $python, $picoSdkDir, $tinyUsbDir)) {
         if (!(Test-Path -LiteralPath $p)) {
@@ -130,17 +137,22 @@ try {
         }
     }
 
-    $env:PATH = "$arm;$posixDeps/python;$pioasmDir;$oldPath"
+    $extraNodePath = if (Test-Path -LiteralPath $nodeDir) { "$nodeDir;" } else { '' }
+    $env:PATH = "$arm;$posixDeps/python;$pioasmDir;$extraNodePath$oldPath"
     $env:BRIDGE_TEST_ROOT = $asciiRoot
     $env:BRIDGE_DEPS_DIR = $asciiDeps
 
-    Write-Host 'Running tx-bridge & rx-mixer ARM Cortex-M33 unit tests + WebHID tool checks...'
+    Write-Host 'Running tx-bridge & rx-mixer ARM unit tests, WebHID JS checks & repository hygiene audit...'
     & $python "$posixRoot/tests/test_tx_bridge_arm.py"
     if ($LASTEXITCODE) { throw 'test_tx_bridge_arm.py failed' }
     & $python "$posixRoot/tests/test_rx_dsp_arm.py"
     if ($LASTEXITCODE) { throw 'test_rx_dsp_arm.py failed' }
     & $python "$posixRoot/tests/test_web_tool.py"
     if ($LASTEXITCODE) { throw 'test_web_tool.py failed' }
+    $cleanArgs = @('--allow-build-dirs')
+    if (!$DevTestIds) { $cleanArgs += '--allow-configured-usb-ids' }
+    & $python "$posixRoot/tests/verify_release_clean.py" @cleanArgs
+    if ($LASTEXITCODE) { throw 'verify_release_clean.py failed' }
     $null = & (Join-Path $root 'scripts/Control-BiwamasuMixer.ps1') -DevTestIds -CheckOnly
     if ($LASTEXITCODE) { throw 'Control-BiwamasuMixer.ps1 -CheckOnly failed' }
 
@@ -198,13 +210,19 @@ try {
     Copy-Item -LiteralPath "$txBin/switch2_usb_bridge.uf2" -Destination $txUf2 -Force
     Copy-Item -LiteralPath "$rxBin/pico_audio_pack.uf2"    -Destination $rxUf2 -Force
 
-    # Stage self-contained GitHub Pages directory (index.html + same-origin .uf2 binaries for 1-click WebUSB update)
+    # Stage self-contained GitHub Pages directory (index.html + same-origin .uf2 binaries + full OSS license notices)
     $distWeb = Join-Path $distDir 'web'
-    New-Item -ItemType Directory -Force -Path $distWeb | Out-Null
+    if (Test-Path -LiteralPath $distWeb) {
+        Remove-Item -Recurse -Force -LiteralPath $distWeb
+    }
+    New-Item -ItemType Directory -Force -Path (Join-Path $distWeb 'licenses') | Out-Null
     Copy-Item -LiteralPath $webHtml -Destination (Join-Path $distWeb 'index.html') -Force
     Copy-Item -LiteralPath $txUf2, $rxUf2 -Destination $distWeb -Force
+    Copy-Item -LiteralPath (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination $distWeb -Force
+    Get-ChildItem -LiteralPath (Join-Path $root 'licenses') -File |
+        Copy-Item -Destination (Join-Path $distWeb 'licenses') -Force
 
-    # Package self-contained GitHub Releases archive (zero .exe binaries)
+    # Package self-contained GitHub Releases archive (zero .exe binaries, POSIX forward-slash ZIP paths)
     $bundleRoot = Join-Path $distDir 'bundle'
     if (Test-Path -LiteralPath $bundleRoot) {
         Remove-Item -Recurse -Force -LiteralPath $bundleRoot
@@ -215,6 +233,7 @@ try {
     }
     Copy-Item -LiteralPath $txUf2, $rxUf2, (Join-Path $root 'README.md'), (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination $bundleDir -Force
     Copy-Item -LiteralPath $webHtml -Destination (Join-Path $bundleDir 'web/index.html') -Force
+    Copy-Item -LiteralPath $txUf2, $rxUf2 -Destination (Join-Path $bundleDir 'web') -Force
     Copy-Item -LiteralPath (Join-Path $root 'scripts/Control-BiwamasuMixer.ps1') -Destination (Join-Path $bundleDir 'scripts') -Force
     Copy-Item -LiteralPath (Join-Path $root 'presets/sample-peace.txt') -Destination (Join-Path $bundleDir 'presets') -Force
     Copy-Item -LiteralPath (Join-Path $root 'docs/USB_PID_APPLICATION.md') -Destination (Join-Path $bundleDir 'docs') -Force
@@ -231,14 +250,44 @@ try {
         -replace '(#define\s+MIXER_USB_PID\s+)0x[0-9a-fA-F]+u?', "`${1}$('0x{0:x4}u' -f $effMixerPid)"
     [IO.File]::WriteAllText((Join-Path $bundleDir 'include/usb_ids.h'), $stampedUsbIds, [Text.UTF8Encoding]::new($false))
 
+    $txHash = (Get-FileHash -LiteralPath $txUf2 -Algorithm SHA256).Hash.ToLowerInvariant()
+    $rxHash = (Get-FileHash -LiteralPath $rxUf2 -Algorithm SHA256).Hash.ToLowerInvariant()
+    $webHash = (Get-FileHash -LiteralPath (Join-Path $distWeb 'index.html') -Algorithm SHA256).Hash.ToLowerInvariant()
+    $sumsLines = @(
+        "$txHash  biwamasu-mixer-tx.uf2",
+        "$rxHash  biwamasu-mixer-rx.uf2",
+        "$webHash  web/index.html"
+    ) -join "`n"
+    [IO.File]::WriteAllText((Join-Path $bundleDir 'SHA256SUMS.txt'), "$sumsLines`n", [Text.UTF8Encoding]::new($false))
+
     $zipName = if ($DevTestIds) { 'biwamasu-mixer-dev-do-not-distribute.zip' } else { 'biwamasu-mixer-release.zip' }
     $zipPath = Join-Path $distDir $zipName
     if (Test-Path -LiteralPath $zipPath) { Remove-Item -Force -LiteralPath $zipPath }
-    Compress-Archive -Path "$bundleRoot\*" -DestinationPath $zipPath -Force
+
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zipStream = [IO.File]::Open($zipPath, [IO.FileMode]::Create)
+    try {
+        $archive = New-Object System.IO.Compression.ZipArchive($zipStream, [IO.Compression.ZipArchiveMode]::Create, $false)
+        try {
+            $bundleBaseLen = $bundleRoot.TrimEnd('\', '/').Length + 1
+            foreach ($file in (Get-ChildItem -LiteralPath $bundleRoot -Recurse -File | Sort-Object FullName)) {
+                $entryRel = $file.FullName.Substring($bundleBaseLen) -replace '\\', '/'
+                [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entryRel, [IO.Compression.CompressionLevel]::Optimal)
+            }
+        } finally {
+            $archive.Dispose()
+        }
+    } finally {
+        $zipStream.Dispose()
+    }
     Remove-Item -Recurse -Force -LiteralPath $bundleRoot
 
+    $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    [IO.File]::WriteAllText((Join-Path $distDir 'SHA256SUMS.txt'), "$sumsLines`n$zipHash  $zipName`n", [Text.UTF8Encoding]::new($false))
+
     if ($DevTestIds) {
-        Write-Warning 'Built with -DevTestIds (0xCAFE test IDs). Do NOT distribute these UF2 binaries or dev ZIP publicly.'
+        Write-Warning 'Built with -DevTestIds (0xCAFE test IDs) into dist/dev/. Do NOT distribute these UF2 binaries or dev ZIP publicly.'
     }
 
     Get-FileHash -LiteralPath $txUf2, $rxUf2, (Join-Path $distWeb 'index.html'), $zipPath -Algorithm SHA256 |

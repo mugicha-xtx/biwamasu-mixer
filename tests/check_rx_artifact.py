@@ -78,11 +78,42 @@ assert 'cyw43_arch_init' not in symbols, 'Must target non-wireless Pico 2 H'
 assert 'uart_init' in symbols and 'pio_sm_init' in symbols and 'flash_range_program' in symbols
 assert len(symbols['uart_ring']) == 8192 and 'pack_selftest_run' in symbols
 
-# Verify Core 1 DSP engine and spinlocks live in SRAM (0x20000000..0x20082000), never XIP Flash
+# Verify Core 1 DSP engine and spinlocks live in SRAM (0x20000000..0x20082000), never XIP Flash,
+# AND decode all Thumb-2 BL / B.W instructions inside them to prove zero calls into XIP Flash (0x10xxxxxx).
+def verify_no_xip_branches(fn_name: str, fn_addr: int, code: bytes) -> None:
+    pos = 0
+    n = len(code)
+    while pos + 2 <= n:
+        hw1 = struct.unpack_from('<H', code, pos)[0]
+        is_32bit = (hw1 >> 11) in (0x1d, 0x1e, 0x1f)
+        if is_32bit and pos + 4 <= n:
+            hw2 = struct.unpack_from('<H', code, pos + 2)[0]
+            # Thumb-2 BL (hw2 & 0xD000 == 0xD000) or unconditional B.W (hw2 & 0xD000 == 0x9000)
+            if (hw1 & 0xf800) == 0xf000 and (hw2 & 0xd000) in (0xd000, 0x9000):
+                s = (hw1 >> 10) & 1
+                imm10 = hw1 & 0x3ff
+                j1 = (hw2 >> 13) & 1
+                j2 = (hw2 >> 11) & 1
+                imm11 = hw2 & 0x7ff
+                i1 = (~(j1 ^ s)) & 1
+                i2 = (~(j2 ^ s)) & 1
+                raw25 = (s << 24) | (i1 << 23) | (i2 << 22) | (imm10 << 12) | (imm11 << 1)
+                if raw25 & (1 << 24):
+                    raw25 -= (1 << 25)
+                target = (fn_addr + pos + 4 + raw25) & 0xffffffff
+                assert not (0x10000000 <= target < 0x10400000), (
+                    f'XIP hazard: SRAM function {fn_name}+0x{pos:x} branches to Flash address 0x{target:08x}'
+                )
+            pos += 4
+        else:
+            pos += 2
+
 for sram_fn in ('core1_entry', 'i2s_dma_irq0_handler', 'dsp_render_i2s_block', 'dsp_lock_irq', 'dsp_unlock_irq'):
     assert sram_fn in symbol_addrs, f'Missing symbol {sram_fn}'
     addr = symbol_addrs[sram_fn]
     assert 0x20000000 <= addr < 0x20082000, f'{sram_fn} must reside in SRAM, found at 0x{addr:08x}'
+    assert len(symbols[sram_fn]) > 0, f'Empty code body for {sram_fn}'
+    verify_no_xip_branches(sram_fn, addr, symbols[sram_fn])
 
 # Verify binary stays well below the 0x3FD000 profile journal sectors
 assert symbol_addrs['__flash_binary_end'] <= 0x103c0000

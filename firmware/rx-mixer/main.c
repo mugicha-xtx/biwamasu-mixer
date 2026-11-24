@@ -88,6 +88,7 @@ static bool spk_active = false;
 static bool mic_active = false;
 static bool chat_active = false;
 static bool suspended = false;
+static volatile uint8_t usb_bus_reset_req = 0; // bit0=reset pending, bit1=count bus reset
 static bool timed_out = false;
 static int16_t win_vol_q8[3] = {0, 0, 0};
 static int16_t chat_win_vol_q8[3] = {0, 0, 0};
@@ -210,6 +211,16 @@ static void uart_rx_setup(void) {
     uart_dma_start();
 }
 
+// Re-synchronize RX UART ring after a Flash erase/program stall without dropping GP0 TX
+static void uart_rx_resync_after_flash(void) {
+    while (uart_is_readable(uart0)) (void)uart_get_hw(uart0)->dr;
+    uart_get_hw(uart0)->rsr = 0;
+    rx_parser_reset(&parser);
+    rx_usb_flush(&mic);
+    dsp_sw_flush(&mixer);
+    uart_dma_start();
+}
+
 // =============================================================================
 // Core 1 Dedicated SRAM Audio Engine (never accesses XIP Flash)
 // =============================================================================
@@ -220,10 +231,12 @@ static void __isr DSP_TIME_CRITICAL(i2s_dma_irq0_handler)(void) {
     uint32_t status = dma_hw->ints0 & (mask_a | mask_b);
 
     if (status == (mask_a | mask_b)) {
-        for (unsigned b = 0; b < 2u; b++) {
-            for (unsigned k = 0; k < DSP_I2S_BLOCK_FRAMES * 2u; k++) {
-                i2s_buf[b][k] = 0;
-            }
+        // Only clear the inactive ping-pong half so we never overwrite samples DMA is actively reading,
+        // and write via volatile pointer so the compiler never emits a call to Flash-resident memset().
+        unsigned idle_idx = dma_channel_is_busy((uint)dma_i2s_a) ? 1u : 0u;
+        volatile int32_t *dst = i2s_buf[idle_idx];
+        for (unsigned k = 0; k < DSP_I2S_BLOCK_FRAMES * 2u; k++) {
+            dst[k] = 0;
         }
         dma_hw->ints0 = mask_a | mask_b;
         i2s_deadline_misses++;
@@ -320,7 +333,8 @@ static void on_uart_packet(const rx_packet_t *p, void *ctx) {
 
 static void uart_poll(void) {
     uint32_t poll_now = time_us_32();
-    if ((uint32_t)(poll_now - poll_last) > 30000u) {
+    // 4096-entry UART RX ring wraps in ~13.6 ms at full 3 Mbps wire rate; enforce 10 ms ceiling
+    if ((uint32_t)(poll_now - poll_last) > 10000u) {
         dma_overrun++;
         rx_parser_reset(&parser);
         source_state = 0;
@@ -379,12 +393,12 @@ static void uart_poll(void) {
     uint32_t post_rx_now = time_us_32();
     if (parser.locked) {
         arm_uart_tx_pin_if_locked(post_rx_now);
-        if ((uint32_t)(post_rx_now - last_rx_byte_us) > 1200000u) {
-            rx_parser_reset(&parser);
-            source_state = 0;
-            disarm_uart_tx_pin();
-            last_rx_byte_us = post_rx_now;
-        }
+    }
+    if ((parser.locked || tx_uart_pin_armed) && (uint32_t)(post_rx_now - last_rx_byte_us) > 1200000u) {
+        rx_parser_reset(&parser);
+        source_state = 0;
+        disarm_uart_tx_pin();
+        last_rx_byte_us = post_rx_now;
     }
 
     if (last_audio && !timed_out && (uint32_t)(post_rx_now - last_audio) > 100000u) {
@@ -501,25 +515,33 @@ bool tud_audio_rx_done_isr(uint8_t port, uint16_t n_bytes, uint8_t func_id, uint
     uint32_t start = time_us_32();
     uint8_t buf[196];
     if (func_id == 0u) {
-        while (tud_audio_n_available(0) >= 4u) {
-            uint16_t got = tud_audio_n_read(0, buf, sizeof(buf));
+        uint16_t avail = tud_audio_n_available(0);
+        while (avail >= 4u) {
+            uint16_t want = (uint16_t)(avail & ~3u);
+            if (want > sizeof(buf)) want = sizeof(buf);
+            uint16_t got = tud_audio_n_read(0, buf, want);
             unsigned frames = got / 4u;
             if (frames && spk_active && !suspended) {
                 dsp_pc_push_s16le(&mixer, buf, frames);
                 pc_usb_packets++;
             }
+            avail = tud_audio_n_available(0);
         }
-        if (tud_audio_n_available(0) > 0u) tud_audio_n_clear_ep_out_ff(0);
+        if (avail > 0u) tud_audio_n_clear_ep_out_ff(0);
     } else if (func_id == 1u) {
-        while (tud_audio_n_available(1) >= 4u) {
-            uint16_t got = tud_audio_n_read(1, buf, sizeof(buf));
+        uint16_t avail = tud_audio_n_available(1);
+        while (avail >= 4u) {
+            uint16_t want = (uint16_t)(avail & ~3u);
+            if (want > sizeof(buf)) want = sizeof(buf);
+            uint16_t got = tud_audio_n_read(1, buf, want);
             unsigned frames = got / 4u;
             if (frames && chat_active && !suspended && profile_store.mic_send_enabled) {
                 dsp_chat_push_s16le(&mixer, buf, frames);
                 chat_usb_packets++;
             }
+            avail = tud_audio_n_available(1);
         }
-        if (tud_audio_n_available(1) > 0u) tud_audio_n_clear_ep_out_ff(1);
+        if (avail > 0u) tud_audio_n_clear_ep_out_ff(1);
     }
     uint32_t elapsed = time_us_32() - start;
     if (elapsed > usb_isr_max_us) usb_isr_max_us = elapsed;
@@ -636,7 +658,10 @@ static void reset_usb_host_state(bool count_bus_reset) {
 void tud_event_hook_cb(uint8_t port, uint32_t event, bool isr) {
     (void)port; (void)isr;
     if (event == DCD_EVENT_BUS_RESET_START || event == DCD_EVENT_BUS_RESET_END) {
-        reset_usb_host_state(event == DCD_EVENT_BUS_RESET_END);
+        spk_active = false;
+        mic_active = false;
+        chat_active = false;
+        usb_bus_reset_req |= (uint8_t)(1u | (event == DCD_EVENT_BUS_RESET_END ? 2u : 0u));
     }
 }
 
@@ -964,10 +989,11 @@ void tud_hid_set_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, cons
             if (max_copy > DSP_PROFILE_NAME_LEN - 1u) max_copy = DSP_PROFILE_NAME_LEN - 1u;
             memcpy(tmp, b + 2u, max_copy);
             if (slot == profile_store.active_slot) {
-                memcpy(profile_store.live_name, tmp, DSP_PROFILE_NAME_LEN);
+                flash_cfg_sanitize_name(profile_store.live_name, tmp, slot);
             } else {
-                memcpy(profile_store.slots[slot].name, tmp, DSP_PROFILE_NAME_LEN);
+                flash_cfg_sanitize_name(profile_store.slots[slot].name, tmp, slot);
                 profile_store.slots[slot].crc32 = dsp_crc32((const uint8_t *)&profile_store.slots[slot], sizeof(pack_profile_t) - 4u);
+                save_store_only_requested = true;
             }
         }
     } else if (b[0] == 0x40u && len >= 13u) {
@@ -1029,7 +1055,7 @@ void tud_hid_set_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, cons
         dsp_lock_irq(&irq);
         mixer.clip_count = 0;
         dsp_unlock_irq(irq);
-    } else if (b[0] == 0x7fu) {
+    } else if (b[0] == 0x7fu && len >= 2u && b[1] == 0xa5u) {
         gpio_put(PIN_AUDIO_MUTE, 0);
         boot_requested = time_us_32();
     }
@@ -1117,12 +1143,21 @@ int main(void) {
         loop_last = now;
         if (gap > loop_max_us) loop_max_us = gap;
 
+        if (usb_bus_reset_req != 0u) {
+            uint32_t irq = save_and_disable_interrupts();
+            uint8_t req = usb_bus_reset_req;
+            usb_bus_reset_req = 0u;
+            restore_interrupts(irq);
+            reset_usb_host_state((req & 2u) != 0u);
+        }
+
         uart_poll();
-        reverse_uart_poll(now);
-        pio_clock_servo_poll(now);
+        reverse_uart_poll(time_us_32());
+        pio_clock_servo_poll(time_us_32());
         tud_task();
 
-        if (tud_mounted() && mic_active && !suspended && (uint32_t)(now - last_mic_tx_us) > 5000u) {
+        uint32_t post_usb_now = time_us_32();
+        if (tud_mounted() && mic_active && !suspended && (uint32_t)(post_usb_now - last_mic_tx_us) > 5000u) {
             uint32_t irq = save_and_disable_interrupts();
             tu_fifo_t *ff = tud_audio_n_get_ep_in_ff(0);
             if (mic_active && !suspended && (uint32_t)(time_us_32() - last_mic_tx_us) > 5000u &&
@@ -1146,12 +1181,12 @@ int main(void) {
             reset_mode_requested = -1;
             staged_mask = 0;
             if (mode == 1) {
-                flash_cfg_init_defaults(&profile_store);
+                flash_cfg_reset_all_keep_seq(&profile_store);
                 flash_cfg_apply_slot_to_mixer(&profile_store, 0u, &mixer, false);
                 if (flash_cfg_save_store(&profile_store)) flash_saves++;
                 force_s2mic_hb_now = true;
-                poll_last = time_us_32();
-                loop_last = poll_last;
+                uart_rx_resync_after_flash();
+                loop_last = time_us_32();
             } else {
                 pack_profile_t def_prof;
                 flash_cfg_default_profile(&def_prof, profile_store.active_slot);
@@ -1164,7 +1199,6 @@ int main(void) {
                 np.mic_send_db_x100 = def_prof.mic_send_db_x100;
                 np.eq_enabled = false;
                 np.eq_target = DSP_EQ_TARGET_ALL;
-                np.user_mute_mask = 0u;
                 dsp_mixer_set_params(&mixer, &np);
             }
         }
@@ -1174,19 +1208,18 @@ int main(void) {
             if (flash_cfg_save_store(&profile_store)) {
                 flash_saves++;
             }
-            poll_last = time_us_32();
-            loop_last = poll_last;
+            uart_rx_resync_after_flash();
+            loop_last = time_us_32();
         }
 
         if (save_slot_requested >= 0) {
             uint8_t slot = (uint8_t)save_slot_requested;
             save_slot_requested = -1;
-            // Core 1 continues rendering I2S audio in SRAM with zero mute or interruption!
             if (flash_cfg_save_slot(&profile_store, slot, &mixer)) {
                 flash_saves++;
             }
-            poll_last = time_us_32();
-            loop_last = poll_last;
+            uart_rx_resync_after_flash();
+            loop_last = time_us_32();
         }
 
         if (boot_requested && (uint32_t)(time_us_32() - boot_requested) > 25000u) {

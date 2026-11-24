@@ -32,11 +32,11 @@
 .\scripts\Build-Release.ps1
 ```
 
-完了すると `dist/` フォルダ内に以下の成果物と SHA-256 ハッシュ一覧が出力されます（実行ファイル `.exe` は一切含まれません）：
-- `dist/biwamasu-mixer-tx.uf2`（Switch 2 側 `Pico①` 用）
-- `dist/biwamasu-mixer-rx.uf2`（PC 側 `Pico②` 用）
-- `dist/web/`（GitHub Pages デプロイ用ディレクトリ：完全自己完結の WebHID / WebUSB 設定ページ `index.html` と同一オリジン自動更新用の両 `.uf2` を配置）
-- `dist/biwamasu-mixer-release.zip`（GitHub Releases 配布用アーカイブ。両 `.uf2`・`web/index.html`・PowerShell CLI・設定見本・README・ハードウェア資料・配線画像・ライセンス一式を自動同梱）
+完了すると `dist/release/` フォルダ内に以下の成果物と `SHA256SUMS.txt` が出力されます（実行ファイル `.exe` は一切含まれません）：
+- `dist/release/biwamasu-mixer-tx.uf2`（Switch 2 側 `Pico①` 用）
+- `dist/release/biwamasu-mixer-rx.uf2`（PC 側 `Pico②` 用）
+- `dist/release/web/`（GitHub Pages デプロイ用ディレクトリ：完全自己完結の WebHID / WebUSB 設定ページ `index.html`、同一オリジン自動更新用の両 `.uf2`、およびライセンス通知一式を配置）
+- `dist/release/biwamasu-mixer-release.zip`（GitHub Releases 配布用アーカイブ。両 `.uf2`・`web/`・PowerShell CLI・設定見本・README・ハードウェア資料・配線画像・`SHA256SUMS.txt`・ライセンス一式を自動同梱）
 
 ### 再配布・GitHub Releases 公開時のライセンス同梱要件
 `THIRD_PARTY_NOTICES.md` の条件を満たすため、コンパイル済み `.uf2` バイナリを配布する際は以下を必ず同梱してください（`dist/biwamasu-mixer-release.zip` にはすべて自動同梱されます）：
@@ -48,7 +48,7 @@
 
 ## 2. 自分の手元の実機だけでローカル検証ビルドを行う場合（配布禁止）
 
-正規 PID を持たない開発者が手元の実機だけでビルドや動作確認を行いたい場合は、`include/usb_ids.h` を書き換えずに `-DevTestIds` スイッチを付けて実行できます（※ 生成されたテスト用 `.uf2` / `biwamasu-mixer-dev-do-not-distribute.zip` は仮 ID `0xCAFE` を使用するため、外部へ公開・配布しないでください）：
+正規 PID を持たない開発者が手元の実機だけでビルドや動作確認を行いたい場合は、`include/usb_ids.h` を書き換えずに `-DevTestIds` スイッチを付けて実行できます（出力先は公開用の `dist/release/` とは分離された `dist/dev/` になります。※ 生成されたテスト用 `.uf2` / `biwamasu-mixer-dev-do-not-distribute.zip` は仮 ID `0xCAFE` を使用するため、外部へ公開・配布しないでください）：
 
 ```powershell
 # ローカル検証専用の仮 ID (0xCAFE) ビルド（公開配布禁止）

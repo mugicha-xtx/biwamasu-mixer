@@ -221,6 +221,7 @@ void rx_route_packet(rx_usb_audio_t *mic, dsp_mixer_t *mixer, const rx_packet_t 
     for (unsigned i = 0; i < n; i++) {
         memcpy(mic->pcm[(mic->write + i) % RX_CAPACITY], p->pcm + i * 4u, 4u);
     }
+    __atomic_thread_fence(__ATOMIC_RELEASE);
     mic->write += n;
     unsigned level = rx_usb_level(mic);
     if (level > mic->high) mic->high = level;
@@ -228,6 +229,7 @@ void rx_route_packet(rx_usb_audio_t *mic, dsp_mixer_t *mixer, const rx_packet_t 
 
 unsigned rx_usb_take(rx_usb_audio_t *a, uint8_t out[196]) {
     unsigned level = rx_usb_level(a);
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
     if (!a->active) return 0;
     if (!a->primed) {
         if (!level) {

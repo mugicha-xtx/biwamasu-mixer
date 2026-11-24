@@ -102,8 +102,17 @@ def rbj_peak_ref(fc, gain_db, q, fs=48000.0):
     return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]
 
 
-def make_fake_uf2_block(addr: int, family: int, flags: int = 0x2000, fill_byte: int = 0x5A) -> bytes:
-    payload = bytes([fill_byte]) * 256 + bytes(476 - 256)
+def make_fake_uf2_block(
+    addr: int,
+    family: int,
+    flags: int = 0x2000,
+    fill_byte: int = 0x5A,
+    block_idx: int = 0,
+    total_blocks: int = 1,
+    prefix: bytes = b"",
+) -> bytes:
+    body = (prefix + bytes([fill_byte]) * 256)[:256]
+    payload = body + bytes(476 - 256)
     return struct.pack(
         "<IIIIIIII476sI",
         0x0A324655,
@@ -111,18 +120,29 @@ def make_fake_uf2_block(addr: int, family: int, flags: int = 0x2000, fill_byte: 
         flags,
         addr,
         256,
-        0,
-        1,
+        block_idx,
+        total_blocks,
         family,
         payload,
         0x0AB16F30,
     )
 
 
+def find_node_exe() -> str:
+    found = shutil.which("node")
+    if found:
+        return found
+    for cand in (
+        ROOT / ".deps" / "node-v22.14.0-win-x64" / "node.exe",
+        ROOT.parent / ".deps" / "node-v22.14.0-win-x64" / "node.exe",
+    ):
+        if cand.is_file():
+            return str(cand)
+    raise AssertionError("Node.js is required for WebHID JS unit tests. Run .\\scripts\\Setup-Toolchain.ps1 first.")
+
+
 def run_node_js_tests(js_code: str, html_ids: set) -> dict:
-    node_exe = shutil.which("node")
-    if not node_exe:
-        return {"node_ran": False}
+    node_exe = find_node_exe()
 
     # Instrument the IIFE right before its closing line so internal helpers can be unit-tested
     hook_target = "  // Initial render\n"
@@ -133,9 +153,10 @@ def run_node_js_tests(js_code: str, html_ids: set) -> dict:
   globalThis.__TEST_EXPORTS__ = {
     state, I18N, HID_USAGE_PAGE, RX_HID_USAGE, TX_HID_USAGE, isRxMixerHid, isTxBridgeHid,
     POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang, syncMicRowEnabled, switchTab,
+    parseFiniteOr, truncateUtf8Bytes,
     formatBcd, formatFwVersionState, computeBiquad, magDbForCoeffs,
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
-    parseEqText, parseUf2ToSectors, makePicobootCmd
+    parseEqText, parseUf2Image, parseUf2ToSectors, makePicobootCmd
   };
 """
     instrumented_js = js_code.replace(hook_target, export_snippet + hook_target, 1)
@@ -143,13 +164,16 @@ def run_node_js_tests(js_code: str, html_ids: set) -> dict:
     sample_peace_str = json.dumps(SAMPLE_PEACE.read_text(encoding="utf-8"))
     ref_biquad = rbj_peak_ref(1000.0, 6.0, 1.41)
 
-    # Build synthetic UF2 with 2 valid RP2350 blocks + 1 RP2350-E10 errata block (0x10FFFF00)
+    # Build synthetic UF2 with 1 RP2350-E10 errata block (0x10FFFF00) + 2 sequential RP2350 blocks
     uf2_valid = (
-        make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x2000, 0x11)
-        + make_fake_uf2_block(0x10000100, 0xE48BFF59, 0x2000, 0x22)
-        + make_fake_uf2_block(0x10FFFF00, 0xE48BFF59, 0x2000, 0xEE)
+        make_fake_uf2_block(0x10FFFF00, 0xE48BFF57, 0xA000, 0xEE, 0, 1)
+        + make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x2000, 0x11, 0, 2, b"Biwamasu Mixer\x00")
+        + make_fake_uf2_block(0x10000100, 0xE48BFF59, 0x2000, 0x22, 1, 2)
     )
-    uf2_rp2040 = make_fake_uf2_block(0x10000000, 0xE48BFF56, 0x2000, 0x33)
+    uf2_tx_role = make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x2000, 0x44, 0, 1, b"Biwamasu Mixer TX\x00")
+    uf2_truncated = make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x2000, 0x11, 0, 2)
+    uf2_overlap_cfg = make_fake_uf2_block(0x103FD000, 0xE48BFF59, 0x2000, 0x11, 0, 1)
+    uf2_rp2040 = make_fake_uf2_block(0x10000000, 0xE48BFF56, 0x2000, 0x33, 0, 1)
 
     harness = f"""
 'use strict';
@@ -205,6 +229,8 @@ globalThis.window = {{
   devicePixelRatio: 1,
   addEventListener: () => {{}}
 }};
+globalThis.window.self = globalThis.window;
+globalThis.window.top = globalThis.window;
 globalThis.document = {{
   documentElement: {{ lang: 'ja' }},
   getElementById: (id) => {{
@@ -378,14 +404,33 @@ assert.strictEqual(pIni.bands[1].fc, 2500);
 const pBw = T.parseEqText('Preamp: -1.5 dB\\nFilter 1: ON PK Fc 1000 Hz Gain 2.0 dB BW Oct 1.0\\n', false);
 assert(Math.abs(pBw.bands[0].q - 1.41421356) < 0.01);
 
-// UF2 sector parser (must skip 0x10FFFF00 E10 errata block & reject RP2040)
+// Numeric NaN/empty guard (must never jump from -45.0 dB to 0.0 dB) + UTF-8 codepoint-safe 31B truncation
+assert.strictEqual(T.parseFiniteOr('', -45.0), -45.0);
+assert.strictEqual(T.parseFiniteOr('-', -45.0), -45.0);
+assert.strictEqual(T.parseFiniteOr('abc', -45.0), -45.0);
+assert.strictEqual(T.parseFiniteOr('-32.5', -45.0), -32.5);
+const jp11 = T.truncateUtf8Bytes('あいうえおかきくけこさ', 31);
+assert.strictEqual(jp11.text, 'あいうえおかきくけこ');
+assert.strictEqual(jp11.bytes.length, 30);
+
+// UF2 sector parser (must skip 0x10FFFF00 E10 errata block, detect RX/TX role, reject truncated/overlapping/RP2040)
 const validBytes = Uint8Array.from({json.dumps(list(uf2_valid))});
-const secs = T.parseUf2ToSectors(validBytes.buffer);
+const parsedRx = T.parseUf2Image(validBytes.buffer);
+assert.strictEqual(parsedRx.detectedRole, 'RX');
+const secs = parsedRx.sectors;
 assert.strictEqual(secs.length, 1);
 assert.strictEqual(secs[0][0], 0x10000000);
-assert.strictEqual(secs[0][1][0], 0x11);
 assert.strictEqual(secs[0][1][256], 0x22);
 assert.strictEqual(secs[0][1][512], 0xff);
+
+const txRoleBytes = Uint8Array.from({json.dumps(list(uf2_tx_role))});
+assert.strictEqual(T.parseUf2Image(txRoleBytes.buffer).detectedRole, 'TX');
+
+const truncBytes = Uint8Array.from({json.dumps(list(uf2_truncated))});
+assert.throws(() => T.parseUf2ToSectors(truncBytes.buffer));
+
+const overlapBytes = Uint8Array.from({json.dumps(list(uf2_overlap_cfg))});
+assert.throws(() => T.parseUf2ToSectors(overlapBytes.buffer));
 
 const rp2040Bytes = Uint8Array.from({json.dumps(list(uf2_rp2040))});
 assert.throws(() => T.parseUf2ToSectors(rp2040Bytes.buffer), /RP2040/);
