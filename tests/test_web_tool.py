@@ -153,6 +153,7 @@ def run_node_js_tests(js_code: str, html_ids: set) -> dict:
   globalThis.__TEST_EXPORTS__ = {
     state, I18N, HID_USAGE_PAGE, RX_HID_USAGE, TX_HID_USAGE, isRxMixerHid, isTxBridgeHid,
     POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang, syncMicRowEnabled, switchTab,
+    openModal, closeModal, bindModalBackdrop, updateStatusUi,
     parseFiniteOr, truncateUtf8Bytes,
     formatBcd, formatFwVersionState, computeBiquad, magDbForCoeffs,
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
@@ -183,6 +184,7 @@ const htmlIds = new Set({json.dumps(sorted(html_ids))});
 
 function makeMockEl(id) {{
   const classes = new Set();
+  const listeners = new Map();
   return {{
     id,
     value: '',
@@ -205,7 +207,13 @@ function makeMockEl(id) {{
     }},
     parentElement: {{ getBoundingClientRect: () => ({{ width: 640, height: 230, left: 0, top: 0 }}) }},
     getBoundingClientRect: () => ({{ width: 640, height: 230, left: 0, top: 0 }}),
-    addEventListener: () => {{}},
+    addEventListener: (type, fn) => {{
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    }},
+    dispatch: (type, ev) => {{
+      for (const fn of (listeners.get(type) || [])) fn(ev);
+    }},
     appendChild: () => {{}},
     append: () => {{}},
     click: () => {{}},
@@ -244,7 +252,10 @@ globalThis.document = {{
     missingIds.push(id);
     return null;
   }},
-  querySelectorAll: () => [],
+  querySelectorAll: (sel) => {{
+    if (sel === '.modal-backdrop') return ['modalAi', 'modalSave', 'modalFlashConfirm'].map(id => elements.get(id));
+    return [];
+  }},
   createElement: (tag) => makeMockEl(tag),
   createTextNode: (s) => ({{ textContent: s }})
 }};
@@ -464,6 +475,52 @@ assert.strictEqual(elements.get('modalFlashConfirm').classList.contains('open'),
 assert.strictEqual(elements.get('dlgFlashTitle').textContent, 'Test Title');
 assert.strictEqual(elements.get('flashConfirmLead').textContent, 'Test Lead');
 assert.strictEqual(confirmRan, false);
+
+// Modal backdrop drag-out regression test (selecting text inside modalSave and releasing cursor on backdrop must NOT close it)
+const bdSave = elements.get('modalSave');
+const inpSave = elements.get('inpSaveName');
+T.openModal('modalSave');
+assert.strictEqual(bdSave.classList.contains('open'), true);
+bdSave.dispatch('pointerdown', {{ target: inpSave, button: 0 }});
+bdSave.dispatch('pointerup', {{ target: bdSave, button: 0 }});
+bdSave.dispatch('click', {{ target: bdSave, button: 0 }});
+assert.strictEqual(bdSave.classList.contains('open'), true, 'Dragging from inside modalSave to outside backdrop must not close modal');
+
+// Reverse drag (pressing backdrop then releasing inside modalSave) must also NOT close modal
+bdSave.dispatch('pointerdown', {{ target: bdSave, button: 0 }});
+bdSave.dispatch('pointerup', {{ target: inpSave, button: 0 }});
+bdSave.dispatch('click', {{ target: bdSave, button: 0 }});
+assert.strictEqual(bdSave.classList.contains('open'), true, 'Dragging from backdrop into modalSave must not close modal');
+
+// Right-click on backdrop must NOT close modal
+bdSave.dispatch('pointerdown', {{ target: bdSave, button: 2 }});
+bdSave.dispatch('pointerup', {{ target: bdSave, button: 2 }});
+bdSave.dispatch('click', {{ target: bdSave, button: 2 }});
+assert.strictEqual(bdSave.classList.contains('open'), true, 'Right-click on backdrop must not close modal');
+
+// Clean primary click directly on backdrop (both pointerdown and pointerup on backdrop) MUST close modal
+bdSave.dispatch('pointerdown', {{ target: bdSave, button: 0 }});
+bdSave.dispatch('pointerup', {{ target: bdSave, button: 0 }});
+bdSave.dispatch('click', {{ target: bdSave, button: 0 }});
+assert.strictEqual(bdSave.classList.contains('open'), false, 'Direct primary click on backdrop must close modal');
+
+// Save button blue border (wf-btn-primary) must appear ONLY when connected AND state.dirty is true
+const btnSaveEl = elements.get('btnSave');
+assert.strictEqual(btnSaveEl.classList.contains('wf-btn-primary'), false);
+T.state.dev = {{ opened: true }};
+T.state.dirty = false;
+T.updateStatusUi();
+assert.strictEqual(btnSaveEl.classList.contains('wf-btn-primary'), false, 'Clean/switched slot state must not highlight Save button');
+assert.strictEqual(btnSaveEl.textContent, '本体に保存...');
+T.state.dirty = true;
+T.updateStatusUi();
+assert.strictEqual(btnSaveEl.classList.contains('wf-btn-primary'), true, 'Dirty state must highlight Save button with blue border');
+assert.strictEqual(btnSaveEl.textContent, '本体に保存... *');
+T.state.dirty = false;
+T.updateStatusUi();
+assert.strictEqual(btnSaveEl.classList.contains('wf-btn-primary'), false);
+T.state.dev = null;
+T.updateStatusUi();
 
 // Mock WebUSB PICOBOOT device to verify rebootPicobootDeviceNormal sends 0x01 (EXCLUSIVE) + 0x0a (PC_REBOOT2 dFlags=0) and zero erase/write
 (async () => {{

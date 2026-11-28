@@ -497,7 +497,7 @@ if ($ClearClips) {
 
 if ($null -ne $Slot) {
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x30, [byte]($Slot - 1)), $false, $null)
-    Start-Sleep -Milliseconds 20
+    Start-Sleep -Milliseconds 120
 }
 
 if ($TestTone -ne '') {

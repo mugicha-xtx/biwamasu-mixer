@@ -209,6 +209,19 @@ int full_m33_suite(void) {
     flash_cfg_apply_slot_to_mixer(&booted, 2u, &mx, true);
     if (mx.params.user_mute_mask != 0u) return 9011;
 
+    // 5. Test slot switch auto-persistence: switching slot discards unsaved live edits on old slot
+    //    while persisting the newly selected active_slot across power cycle (flash_cfg_load_store)
+    flash_cfg_apply_slot_to_mixer(&booted, 0u, &mx, true);
+    mx.params.master_db_x100 = -900; // Unsaved edit on Slot 0
+    if (!flash_cfg_is_dirty(&booted, &mx)) return 9012;
+    flash_cfg_apply_slot_to_mixer(&booted, 3u, &mx, false); // Switch to Slot 3 (Profile 4)
+    if (flash_cfg_is_dirty(&booted, &mx)) return 9013; // Must be clean after switching
+    if (!flash_cfg_save_store(&booted)) return 9014;   // Persist active_slot = 3
+    static pack_profile_store_t rebooted2;
+    if (!flash_cfg_load_store(&rebooted2, &mx)) return 9015;
+    if (rebooted2.active_slot != 3u) return 9016;      // Must boot into Slot 3
+    if (rebooted2.slots[0].master_db_x100 == -900) return 9017; // Unsaved edit on Slot 0 must NOT overwrite Slot 0
+
     return 0;
 }
 ''', encoding='utf-8')

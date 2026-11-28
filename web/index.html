@@ -999,7 +999,7 @@ details.wf-details[open] > summary {
     </div>
     <div class="bottom-right">
       <span id="txtVerMini" class="status-inline" style="font-family:var(--font-mono);"></span>
-      <button type="button" id="btnSave" class="wf-btn wf-btn-primary" style="min-width:128px;" disabled data-i18n="btn_save">本体に保存...</button>
+      <button type="button" id="btnSave" class="wf-btn" style="min-width:128px;" disabled data-i18n="btn_save">本体に保存...</button>
     </div>
   </div>
 </div>
@@ -1436,21 +1436,34 @@ details.wf-details[open] > summary {
     $(btnId).addEventListener('click', () => switchTab(id));
   });
 
-  // Modal helpers (Save slot+name dialog & AI Paste dialog)
+  // Modal helpers (Save slot+name dialog, AI Paste dialog & Flash confirm dialog)
   function openModal(id) {
     $(id).classList.add('open');
   }
   function closeModal(id) {
     $(id).classList.remove('open');
   }
+  function bindModalBackdrop(bd) {
+    let downOnBackdrop = false;
+    bd.addEventListener('pointerdown', (e) => {
+      downOnBackdrop = (e.target === bd && (e.button === 0 || e.button === undefined));
+    }, true);
+    bd.addEventListener('pointerup', (e) => {
+      if (e.target !== bd) downOnBackdrop = false;
+    }, true);
+    bd.addEventListener('pointercancel', () => {
+      downOnBackdrop = false;
+    }, true);
+    bd.addEventListener('click', (e) => {
+      const shouldClose = downOnBackdrop && e.target === bd && (e.button === 0 || e.button === undefined);
+      downOnBackdrop = false;
+      if (shouldClose) closeModal(bd.id);
+    });
+  }
   document.querySelectorAll('[data-close]').forEach(btn => {
     btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close')));
   });
-  document.querySelectorAll('.modal-backdrop').forEach(bd => {
-    bd.addEventListener('click', (e) => {
-      if (e.target === bd) closeModal(bd.id);
-    });
-  });
+  document.querySelectorAll('.modal-backdrop').forEach(bindModalBackdrop);
 
   // Help Topics
   function selectHelpTopic(idx) {
@@ -2366,9 +2379,11 @@ details.wf-details[open] > summary {
     $('btnConnect').style.display = connected ? 'none' : 'inline-flex';
     $('btnReload').style.display = connected ? 'inline-flex' : 'none';
     $('miDisconnect').style.display = connected ? 'inline-flex' : 'none';
-    $('btnRevert').disabled = !connected || !state.dirty;
+    const showSaveDirty = connected && state.dirty;
+    $('btnRevert').disabled = !showSaveDirty;
     $('btnSave').disabled = !connected;
-    $('btnSave').textContent = (connected && state.dirty) ? dict.btn_save_dirty : dict.btn_save;
+    $('btnSave').classList.toggle('wf-btn-primary', showSaveDirty);
+    $('btnSave').textContent = showSaveDirty ? dict.btn_save_dirty : dict.btn_save;
     $('btnTestTone').textContent = state.testTone ? dict.tone_on : dict.tone_off;
 
     const micSt = $('lblMicSendStatus');
@@ -2933,9 +2948,11 @@ details.wf-details[open] > summary {
   async function waitForSaveIncrement(beforeSaves) {
     for (let attempt = 0; attempt < 12; attempt++) {
       await new Promise(r => setTimeout(r, 45));
-      const p0 = await readHidPage(0);
-      parsePage0(p0, false);
-      if (state.saves > beforeSaves) return true;
+      try {
+        const p0 = await withHidLock(() => readHidPage(0));
+        parsePage0(p0, false);
+        if (state.saves > beforeSaves) return true;
+      } catch (_) {}
     }
     return false;
   }
@@ -3021,8 +3038,9 @@ details.wf-details[open] > summary {
         return;
       }
     }
+    const beforeSaves = state.saves;
     await withHidLock(() => sendHidCmd([0x30, slot]));
-    await new Promise(r => setTimeout(r, 25));
+    await waitForSaveIncrement(beforeSaves);
     await syncFullDeviceState();
   }
   $('selSlotQuick').addEventListener('change', () => switchSlot(parseInt($('selSlotQuick').value, 10)));

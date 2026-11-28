@@ -978,8 +978,12 @@ void tud_hid_set_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, cons
         }
         force_s2mic_hb_now = true;
     } else if (b[0] == 0x30u && b[1] < DSP_PROFILE_SLOTS) {
+        uint8_t prev_slot = profile_store.active_slot;
         staged_mask = 0;
         flash_cfg_apply_slot_to_mixer(&profile_store, b[1], &mixer, false);
+        if (b[1] != prev_slot) {
+            save_store_only_requested = true;
+        }
     } else if (b[0] == 0x31u && len >= 3u) {
         uint8_t slot = (b[1] == 0xffu) ? profile_store.active_slot : b[1];
         if (slot < DSP_PROFILE_SLOTS) {
@@ -1203,19 +1207,18 @@ int main(void) {
             }
         }
 
-        if (save_store_only_requested) {
+        if (save_slot_requested >= 0) {
+            uint8_t slot = (uint8_t)save_slot_requested;
+            save_slot_requested = -1;
             save_store_only_requested = false;
-            if (flash_cfg_save_store(&profile_store)) {
+            if (flash_cfg_save_slot(&profile_store, slot, &mixer)) {
                 flash_saves++;
             }
             uart_rx_resync_after_flash();
             loop_last = time_us_32();
-        }
-
-        if (save_slot_requested >= 0) {
-            uint8_t slot = (uint8_t)save_slot_requested;
-            save_slot_requested = -1;
-            if (flash_cfg_save_slot(&profile_store, slot, &mixer)) {
+        } else if (save_store_only_requested) {
+            save_store_only_requested = false;
+            if (flash_cfg_save_store(&profile_store)) {
                 flash_saves++;
             }
             uart_rx_resync_after_flash();
