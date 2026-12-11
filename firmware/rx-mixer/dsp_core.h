@@ -108,6 +108,7 @@ typedef struct {
     float preamp_linear;
     float cur_preamp;
     float cur_mix;
+    float last_mix; // Core 1 publishes cur_mix here under lock; Core 0 reads this instead
     dsp_eq_band_def_t defs[DSP_EQ_BANDS];
     dsp_biquad_coeff_t coeffs[DSP_EQ_BANDS];
     dsp_biquad_state_t states[DSP_EQ_BANDS];
@@ -182,6 +183,7 @@ typedef struct {
     dsp_chat_tx_t chat;
     dsp_meters_t meters;
     bool test_tone_enabled;
+    bool tone_reset_pending; // Core 0 requests; Core 1 clears tone phases
     uint32_t tone_phase_l;
     uint32_t tone_phase_r;
     uint32_t clip_count;

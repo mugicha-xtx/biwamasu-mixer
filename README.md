@@ -40,7 +40,7 @@
 - このミキサーは、3.5mmヘッドホンプラグの有線接続専用です。**USB接続のヘッドホンや、アナログ音声ケーブルを挿せないワイヤレスイヤホン/ワイヤレスヘッドホンでは使えません。**（※ワイヤレス機でも 3.5mm 有線接続に対応している機種なら有線で使えます。例:WH-1000XM6,INZONE H9 IIなど）
 - 自分のWindows11環境でしか動作確認を取っていないので、環境によってはうまく動かないかもしれません。
 - 配布したプログラムを使ったことにより何らかの悪影響が生じたり、折角材料を買って作ったミキサーがうまく動かなかったりしても、僕は一切サポートしたり責任を負ったりできません。ご了承下さい。
-- 非営利かつバイブコーディングとはいえ一応僕が作ったものなので、自作発言は禁止します。あと二次配布や、改造したファイルを配布したりする際は僕の名前（`mugicha_xtx`）とライセンス表記を記載したままにしておくようにしてほしいです。よろしくおねがいします。
+- バイブコーディングで作ったものとはいえ一応僕が作ったものなので、自作発言は禁止します。MITライセンスで公開しているので、二次配布や改造したファイルを配布したりする際は、著作権表示（`Copyright (c) 2026 mugicha_xtx`）とライセンス表記を記載したままにしておくようにしてほしいです。よろしくおねがいします。
 - 解説がかなり雑です。すみません。もし配線や設定で分からないところがあったら、このページのリンクをご自宅のChatGPTやClaudeやGeminiに渡して質問したり解説してもらったりするのがおすすめです。
 
 ---
@@ -59,19 +59,20 @@
 
 ## 買ってくるものリスト
 
-スイッチサイエンス、秋月電子、Amazonなどのネット通販や電子部品ショップで以下の市販パーツを揃えます。（はんだ付け不要・プリント基板の自作も不要です）
+以下の市販パーツを揃えます。（はんだ付け不要・プリント基板の自作も不要です）
 
-- **材料費の目安**
+- **買うお店について**：**マイコン基板類（1〜3）とジャンパ線（4）は、秋月電子通商・千石電商（秋葉原などの実店舗、または公式通販）やスイッチサイエンス公式通販** などの電子部品ショップでまとめて買うのがおすすめです。Amazonでも売っていることはありますが、マーケットプレイスの割高な出品（正規価格の1.5〜2倍くらい）になっていることが多いので気をつけてください。USBケーブルやオプション品はAmazonや家電量販店、ケースは100均などで揃います。
+- **材料費の目安**（電子部品ショップの正規価格で揃えた場合）
   - 基本構成：**約8000~9000円**
   - ノイズ対策を追加する場合：**＋約1000円~3000円**
 
 ### 必須パーツ
-1. **Raspberry Pi Pico 2 H × 2個**
+1. **Raspberry Pi Pico 2 H × 2個**（目安：1個 1,200〜1,350円前後）
    - **Switch2側・PC側ともに「Pico 2 H（RP2350）」を使ってください。**
    - 似た見た目、似た名前の機種がたくさんあります。「Pico 2」「Pico 2 W」「Pico 2 WH」「Pico H」など別の機種と間違えず、必ず **「Pico 2 H」** であることを確かめてから買ってください。
-2. **Pimoroni Pico Omnibus（Dual Expander） × 1個**
+2. **Pimoroni Pico Omnibus（Dual Expander） × 1個**（目安：1,700〜1,900円前後）
    - ブレッドボードの代わりに使う、Pico用の分岐ボードです。PC側のPico 2 HとPico Audio Packをそのまま挿すだけで繋げるので、面倒な配線を一気に減らしつつコンパクトにできます。おすすめです。
-3. **Pimoroni Pico Audio Pack（型番：PIM544） × 1個**
+3. **Pimoroni Pico Audio Pack（型番：PIM544） × 1個**（目安：3,200〜3,500円前後）
    - DACとヘッドホンアンプが内蔵された音声出力ボードです。
    - だいたいのイヤホンやヘッドホンはこれで問題なく動かせますが、小型基板なのでアンプの出力は控えめです。一部の高級ヘッドホンや平面駆動型ヘッドホンなど、高い出力が必要なものには出力が足りず、別でヘッドホンアンプが必要になる場合があります。
    - 基板上の小さいスイッチ（ゲイン切替）は、基本は **`LO GAIN`** 側にしておきましょう。
@@ -218,8 +219,8 @@ Chrome / Edge / Vivaldi などのChromium系ブラウザで **[Biwamasu Mixer We
 - **`0 dB` まで上げても音が小さい場合**：**いったんイヤホンを耳から外してマスター音量を下げてから**、Pico Audio Pack基板のゲインスイッチを `HI GAIN` に切り替えてみてください。一気に音量が大きくなるので、耳に着けたまま切り替えないよう気をつけてください。（通電中に金属のドライバー等で触るとピンがショートして危ないので、指の爪などで動かしてください）
 - **Switch2 / PC の個別音量調整とミュート**：Switch2ゲーム音とPC音それぞれの音量バランスを調整したり、右側の **`ミュート`** チェックで一時的に音を消したりできます。（音が来ているか確認したいときや左右の配線チェックをしたいときは左メニューの **`[動作チェック]`** から確認できます）
 - **Switch2へのマイク送信（ON / OFF 切替・送信音量）**：PCマイクの声をSwitch2「ゲームチャット」へ送るときだけ「有効にする」にチェックを入れます（初期状態はオフ。切り替えた瞬間に約1秒だけSwitch2側のUSB音声が再接続され、設定は本体へ自動保存されます。詳しい繋ぎ方は下の[マイク併用欄](#mic-guide)を参照）。
-- **EQの読み込み・カーブ編集・かける対象の切り替え**：
-  - 普段 Equalizer APO（Peace）を使っている人は、**`[ファイル読込...]`** から `peace.txt`（または `.peace` ファイル）を選ぶか画面へドラッグ＆ドロップするだけで反映されます。左メニューの **`[イコライザー]`**（または **`[詳細編集...]`**）からグラフ上の丸印をドラッグ（マウスホイールでQ値変更）して調整したり、**`[AI・テキスト貼付...]`** からAIに作ってもらったりすることもできます。
+- **EQの読み込み・バンド編集・かける対象の切り替え**：
+  - 普段 Equalizer APO（Peace）を使っている人は、**`[ファイル読込...]`** から `peace.txt`（または `.peace` ファイル）を選ぶか画面へドラッグ＆ドロップするだけで反映されます。左メニューの **`[イコライザー]`**（または **`[詳細編集...]`**）から11バンドの周波数・ゲイン・Q値を個別に調整したり、**`[AI・テキスト貼付...]`** からAIに作ってもらったりすることもできます。
   - **`かける対象`** で **`[全体（Switch2 ＆ PC）]`** と **`[Switch2 のみ]`** を選べます。PC側の音にはPC上のEqualizer APO等で別のイコライザーをかけたい場合は **`[Switch2 のみ]`** にしておけば、PC音に二重でEQがかかりません。
 - **プロファイル（6枠）の切り替えと本体保存**：上部の **`プロファイル`** 欄や左メニューの **`[プロファイル管理]`** から、最大6個の設定（イヤホン別・ゲーム別など）を切り替えられます。好みの設定ができたら右下の **`[本体に保存...]`**（または `Ctrl+S`）を押して、保存先の枠（1〜6）と名前を決めて保存しましょう。ミキサー本体のメモリに記憶されるので、**保存したあとはブラウザのタブを閉じてしまって大丈夫です。**（保存時は一瞬だけ音が途切れる場合があります。PCを再起動したりUSBを抜き差ししたりしても設定は自動で戻ります）
 
@@ -418,8 +419,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Control-BiwamasuMixer.ps1
    - Enumerates as **`Biwamasu Mixer`**: a **Dual-UAC 2.0 composite audio interface (`Headphone` OUT + `Line` IN + `Biwamasu Mic to Switch2` Line OUT) + Vendor HID control interface (`UAP2`)**.
    - **Core 1 Dedicated SRAM DSP & 11-Band Parametric EQ**: Runs I2S DMA, 4-point Catmull-Rom Hermite resamplers, and 64-bit RBJ-derived float32 11-band EQ (`Switch 2 + PC Mix` or `Switch 2 Only` target) 100% in SRAM on Core 1 (`~4.7 ms` console-to-headphone latency, click-free I2S clocking across 6 named onboard Flash profile slots).
    - **Line IN (OBS Capture)**: Branches upstream of the mixer/EQ and streams bit-exact pre-EQ raw console PCM (`0.0 dB` max Feature Unit) for clean OBS recording.
-   - **Self-Contained WebHID / WebUSB Tool (`web/index.html`) & CLI**: Zero-install, zero-external-request browser interface (`Content-Security-Policy: default-src 'none'`, hosted via GitHub Pages) for real-time mixing, interactive 11-band EQ curve editing, Peace `.peace`/`.txt` import, 6-slot onboard profile storage, and Zadig-free 1-click RP2350 `PICOBOOT` firmware updates, alongside `scripts/Control-BiwamasuMixer.ps1`.
+   - **Self-Contained WebHID / WebUSB Tool (`web/index.html`) & CLI**: Zero-install, zero-external-request browser interface (`Content-Security-Policy: default-src 'none'`, hosted via GitHub Pages) for real-time mixing, 11-band parametric EQ editing, Peace `.peace`/`.txt` import, 6-slot onboard profile storage, and Zadig-free 1-click RP2350 `PICOBOOT` firmware updates, alongside `scripts/Control-BiwamasuMixer.ps1`.
 
 ### Build & Dependencies
-- Build configuration and dependency provenance are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and reproduced portably via `scripts/Setup-Toolchain.ps1` and `scripts/Build-Release.ps1` (which runs ARM Cortex-M33 & WebHID unit tests and packages `dist/biwamasu-mixer-release.zip` with zero `.exe` executables).
+- Build configuration and dependency provenance are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and reproduced portably via `scripts/Setup-Toolchain.ps1` and `scripts/Build-Release.ps1` (which runs ARM Cortex-M33 & WebHID unit tests and packages `dist/release/biwamasu-mixer-release.zip` with zero `.exe` executables).
 - Project source uses `include/usb_ids.h` (`0x0000` placeholders with compile-time `#error`) until official open-source USB PIDs are assigned.

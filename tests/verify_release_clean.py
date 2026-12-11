@@ -26,6 +26,12 @@ required_files = [
     'web/index.html',
     'scripts/Build-Release.ps1',
     'scripts/Control-BiwamasuMixer.ps1',
+    'scripts/Setup-Toolchain.ps1',
+    'hardware/README.md',
+    'hardware/schematic.svg',
+    'tests/check_tx_artifact.py',
+    'tests/check_rx_artifact.py',
+    '.github/workflows/deploy-pages.yml',
     'tests/test_tx_bridge_arm.py',
     'tests/test_rx_dsp_arm.py',
     'tests/test_web_tool.py',
@@ -120,14 +126,16 @@ if __name__ == '__main__':
     assert 'Copyright (c) 2026 mugicha_xtx' in license_txt, 'LICENSE copyright mismatch'
 
     usb_ids_txt = (root / 'include/usb_ids.h').read_text(encoding='utf-8')
+    # Only the top-level default definitions (column 0); the indented ALLOW_DEV_USB_IDS block is ignored.
+    usb_defaults = {}
+    for macro in ('USB_VID', 'BRIDGE_USB_PID', 'MIXER_USB_PID'):
+        m = re.search(rf'(?m)^#define\s+{macro}\s+0x([0-9a-fA-F]+)u?', usb_ids_txt)
+        assert m, f'Missing {macro} default definition in include/usb_ids.h'
+        usb_defaults[macro] = int(m.group(1), 16)
     if allow_configured_usb_ids:
-        vid_m = re.search(r'#define\s+USB_VID\s+0x([0-9a-fA-F]+)u?', usb_ids_txt)
-        bpid_m = re.search(r'#define\s+BRIDGE_USB_PID\s+0x([0-9a-fA-F]+)u?', usb_ids_txt)
-        mpid_m = re.search(r'#define\s+MIXER_USB_PID\s+0x([0-9a-fA-F]+)u?', usb_ids_txt)
-        assert vid_m and bpid_m and mpid_m, 'Missing USB ID macros in include/usb_ids.h'
-        vid_v, bp_v, mp_v = int(vid_m.group(1), 16), int(bpid_m.group(1), 16), int(mpid_m.group(1), 16)
-        assert vid_v not in (0, 0xcafe) and bp_v != 0 and mp_v != 0 and bp_v != mp_v, (
-            'Official release requires distinct non-zero, non-0xCAFE USB IDs in include/usb_ids.h'
+        vid_v, bp_v, mp_v = usb_defaults['USB_VID'], usb_defaults['BRIDGE_USB_PID'], usb_defaults['MIXER_USB_PID']
+        assert 0 < vid_v < 0xffff and vid_v != 0xcafe and 0 < bp_v < 0xffff and 0 < mp_v < 0xffff and bp_v != mp_v, (
+            'Official release requires distinct USB IDs in 0x0001..0xFFFE (VID not 0xCAFE) in include/usb_ids.h'
         )
     else:
         for symbol in ('USB_VID         0x0000u', 'BRIDGE_USB_PID  0x0000u', 'MIXER_USB_PID   0x0000u'):
@@ -137,7 +145,7 @@ if __name__ == '__main__':
     image_exts = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.tiff', '.heic'}
     forbidden_patterns = [
         ('win_users_path', re.compile(r'[a-z]:[\\/]+users[\\/]', re.I)),
-        ('unix_home_path', re.compile(r'(?:^|\s)/(?:Users|home)/[A-Za-z0-9._-]+')),
+        ('unix_home_path', re.compile(r"""(?:^|[\s"'`(])/(?:Users|home)/[A-Za-z0-9._-]+""")),
         ('win_endpoint_id', re.compile(r'\{0\.0\.[01]\.00000000\}', re.I)),
         ('guid', re.compile(r'\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}', re.I)),
         ('hostname', re.compile(r'DESKTOP-[A-Z0-9]+|LAPTOP-[A-Z0-9]+', re.I)),

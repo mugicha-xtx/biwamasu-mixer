@@ -233,7 +233,7 @@ function Convert-BwOctToQ([double]$bw, [string]$desc) {
 function Parse-PeaceBandDefs {
     param([string]$Path)
     if (!(Test-Path -LiteralPath $Path)) { throw "Peace file not found: $Path" }
-    $lines = Get-Content -Encoding UTF8 -LiteralPath $Path
+    $lines = @(Get-Content -Encoding UTF8 -LiteralPath $Path)
     $isIni = $Path.EndsWith('.peace', [StringComparison]::OrdinalIgnoreCase)
     $presetCommentName = ''
     foreach ($line in $lines) {
@@ -257,15 +257,15 @@ function Parse-PeaceBandDefs {
             if ($t -match '^\[([^\]]+)\]$') { $sec = $matches[1].Trim(); continue }
             if ($sec -ieq 'General' -and $t -match '^PreAmp\s*=\s*(.+)$') {
                 $preampDb = Parse-StrictDouble $matches[1] "Line $($ln + 1) PreAmp"
-            } elseif ($sec -ieq 'Frequencies' -and $t -match '^Frequency(\d+)\s*=\s*(.+)$') {
+            } elseif ($sec -ieq 'Frequencies' -and $t -match '^(?:Frequency)?(\d+)\s*=\s*(.+)$') {
                 $freqs[[int]$matches[1]] = Parse-StrictDouble $matches[2] "Line $($ln + 1) Frequency"
-            } elseif ($sec -ieq 'Gains' -and $t -match '^Gain(\d+)\s*=\s*(.+)$') {
+            } elseif ($sec -ieq 'Gains' -and $t -match '^(?:Gain)?(\d+)\s*=\s*(.+)$') {
                 $gains[[int]$matches[1]] = Parse-StrictDouble $matches[2] "Line $($ln + 1) Gain"
-            } elseif ($sec -ieq 'Qualities' -and $t -match '^Quality(\d+)\s*=\s*(.+)$') {
+            } elseif ($sec -ieq 'Qualities' -and $t -match '^(?:Quality)?(\d+)\s*=\s*(.+)$') {
                 $quals[[int]$matches[1]] = Parse-StrictDouble $matches[2] "Line $($ln + 1) Quality"
-            } elseif ($sec -ieq 'Filters' -and $t -match '^Filter(\d+)\s*=\s*([+-]?\d+)$') {
+            } elseif ($sec -ieq 'Filters' -and $t -match '^(?:Filter)?(\d+)\s*=\s*([+-]?\d+)$') {
                 $filts[[int]$matches[1]] = [int]$matches[2]
-            } elseif ($sec -ieq 'Disabled' -and $t -match '^Disabled(\d+)\s*=\s*(\d+)$') {
+            } elseif ($sec -ieq 'Disabled' -and $t -match '^(?:Disabled)?(\d+)\s*=\s*(\d+)$') {
                 if ([int]$matches[2] -ne 0) { $dis[[int]$matches[1]] = $true }
             }
         }
@@ -273,17 +273,18 @@ function Parse-PeaceBandDefs {
             $fc = $freqs[$sIdx]
             $gdb = if ($gains.ContainsKey($sIdx)) { $gains[$sIdx] } else { 0.0 }
             $fcode = if ($filts.ContainsKey($sIdx)) { $filts[$sIdx] } else { 0 }
-            $enabled = (-not $dis.ContainsKey($sIdx)) -and ($fcode -ge 0)
-            if (-not $enabled) { continue }
+            $enabled = (-not $dis.ContainsKey($sIdx))
+            if ($fcode -lt 0) { continue }
             $kind = if ($fcode -eq 0) { 'PK' }
                 elseif ($fcode -in @(4, 8, 14, 16)) { 'LSC' }
                 elseif ($fcode -in @(5, 9, 15, 17)) { 'HSC' }
+                elseif (-not $enabled) { continue }
                 elseif ([Math]::Abs($gdb) -lt 0.001) { continue }
                 else { throw "Unsupported Peace filter code $fcode on slider $sIdx" }
             $defQ = if ($kind -eq 'PK') { 1.41 } else { 0.71 }
             $q = if ($quals.ContainsKey($sIdx)) { $quals[$sIdx] } else { $defQ }
             if (($fcode -eq 8 -or $fcode -eq 9) -and $q -gt 3.0) { $q = 0.71 }
-            $specs += [PSCustomObject]@{ Kind = $kind; Enabled = $true; Fc = $fc; Gain = $gdb; Q = $q }
+            $specs += [PSCustomObject]@{ Kind = $kind; Enabled = $enabled; Fc = $fc; Gain = $gdb; Q = $q }
         }
     } else {
         for ($ln = 0; $ln -lt $lines.Count; $ln++) {
@@ -313,13 +314,13 @@ function Parse-PeaceBandDefs {
                 $rawKind = $matches[2].ToUpperInvariant()
                 $rest = if ($matches[3]) { $matches[3].Trim() } else { '' }
                 if ($rawKind -eq 'NONE') { continue }
-                if ($rawKind -notin @('PK', 'PEQ', 'LSC', 'LS', 'HSC', 'HS')) {
+                if ($rawKind -notin @('PK', 'PEQ', 'LSC', 'LS', 'LSQ', 'HSC', 'HS', 'HSQ')) {
                     if (-not $isOn) { continue }
                     throw "Line $($ln + 1): Unsupported active filter type '$rawKind' ('$rawLine')"
                 }
-                $kind = if ($rawKind -in @('LSC', 'LS')) { 'LSC' } elseif ($rawKind -in @('HSC', 'HS')) { 'HSC' } else { 'PK' }
-                if (-not $isOn) { continue }
+                $kind = if ($rawKind -in @('LSC', 'LS', 'LSQ')) { 'LSC' } elseif ($rawKind -in @('HSC', 'HS', 'HSQ')) { 'HSC' } else { 'PK' }
                 if ($rest -notmatch '^Fc\s+([^\s]+)\s*Hz\s+Gain\s+([^\s]+)\s*dB(?:\s+(?:Q\s+([^\s]+)|BW\s+Oct\s+([^\s]+)))?\s*$') {
+                    if (-not $isOn) { continue }
                     throw "Line $($ln + 1): Malformed Filter parameters ('$rawLine')"
                 }
                 $fc = Parse-StrictDouble $matches[1] "Line $($ln + 1) Fc"
@@ -328,7 +329,7 @@ function Parse-PeaceBandDefs {
                 $q = if ($matches[3]) { Parse-StrictDouble $matches[3] "Line $($ln + 1) Q" }
                      elseif ($matches[4]) { Convert-BwOctToQ (Parse-StrictDouble $matches[4] "Line $($ln + 1) BW Oct") "Line $($ln + 1)" }
                      else { $defQ }
-                $specs += [PSCustomObject]@{ Kind = $kind; Enabled = $true; Fc = $fc; Gain = $gdb; Q = $q }
+                $specs += [PSCustomObject]@{ Kind = $kind; Enabled = $isOn; Fc = $fc; Gain = $gdb; Q = $q }
                 continue
             }
         }
@@ -339,13 +340,14 @@ function Parse-PeaceBandDefs {
     }
     if ($specs.Count -eq 0) { throw "No active PK/LSC/HSC filters found in $Path" }
     if ($specs.Count -gt 11) {
-        $nonZero = @($specs | Where-Object { [Math]::Abs($_.Gain) -gt 0.001 })
-        $zeros   = @($specs | Where-Object { [Math]::Abs($_.Gain) -le 0.001 })
+        $nonZero = @($specs | Where-Object { $_.Enabled -and [Math]::Abs($_.Gain) -gt 0.001 })
+        $rest    = @($specs | Where-Object { -not ($_.Enabled -and [Math]::Abs($_.Gain) -gt 0.001) })
         if ($nonZero.Count -gt 11) { throw "Found $($nonZero.Count) non-zero filters, maximum supported is 11" }
-        $specs = @($nonZero + $zeros) | Select-Object -First 11
+        $specs = @($nonZero + $rest) | Select-Object -First 11
     }
 
     foreach ($s in $specs) {
+        if (-not $s.Enabled) { continue }
         if ($s.Fc -lt 10.0 -or $s.Fc -gt 23500.0 -or $s.Gain -lt -30.0 -or $s.Gain -gt 24.0 -or $s.Q -lt 0.10 -or $s.Q -gt 20.0) {
             throw "Filter out of range (Fc=$($s.Fc) Hz, Gain=$($s.Gain) dB, Q=$($s.Q))"
         }
@@ -372,10 +374,11 @@ function Parse-PeaceBandDefs {
 }
 
 function Clamp-Int32([double]$val, [int]$minVal, [int]$maxVal) {
-    $v = [int][Math]::Round($val)
-    if ($v -lt $minVal) { return $minVal }
-    if ($v -gt $maxVal) { return $maxVal }
-    return $v
+    if ([double]::IsNaN($val)) { throw 'Numeric value is NaN' }
+    # Clamp as double first so [int] never overflows on extreme input.
+    if ($val -le $minVal) { return $minVal }
+    if ($val -ge $maxVal) { return $maxVal }
+    return [int][Math]::Round($val, [MidpointRounding]::AwayFromZero)
 }
 
 function Format-UsbBcdVersion([uint16]$bcd) {
@@ -431,8 +434,9 @@ function Decode-NullTermUtf8([byte[]]$raw, [int]$offset, [int]$maxLen) {
 if ($CheckOnly) {
     $samplePeace = Join-Path $root 'presets/sample-peace.txt'
     $parsed = if (Test-Path -LiteralPath $samplePeace) { Parse-PeaceBandDefs -Path $samplePeace } else { $null }
+    $passed = ($null -ne ('BiwamasuHid' -as [type])) -and ($null -ne $parsed)
     [ordered]@{
-        CheckOnlyPassed = ($null -ne ('BiwamasuHid' -as [type])) -and ($null -ne $parsed)
+        CheckOnlyPassed = $passed
         HidClassCompiled = ($null -ne ('BiwamasuHid' -as [type]))
         SamplePeaceLoaded = ($null -ne $parsed)
         SamplePreampDb = if ($parsed) { $parsed.PreampDb } else { $null }
@@ -440,7 +444,7 @@ if ($CheckOnly) {
         TargetUsbVid = "0x$vidHex"
         TargetUsbPid = "0x$pidHex"
     } | ConvertTo-Json -Depth 3
-    exit 0
+    exit $(if ($passed) { 0 } else { 1 })
 }
 
 if ($vidHex -eq '0000' -or $pidHex -eq '0000') {
@@ -454,6 +458,13 @@ if ($Bootsel) {
 }
 
 if ($TargetTx) {
+    $rxOnlyParams = @('Slot', 'SaveToSlot', 'ProfileName', 'MasterDb', 'GameDb', 'PcTrimDb', 'MicSend', 'MicSendDb', 'PreampDb',
+        'Eq', 'EqTarget', 'MuteMaster', 'MuteGame', 'MutePc', 'MuteMicSend', 'PeaceFile', 'TestTone', 'ListProfiles',
+        'ShowEq', 'Save', 'Revert', 'ResetDefaults', 'FactoryResetAll', 'ClearClips')
+    $ignored = @($PSBoundParameters.Keys | Where-Object { $_ -in $rxOnlyParams })
+    if ($ignored.Count -gt 0) {
+        throw "-TargetTx only reads Pico1 status; these PC-side (Pico2) options cannot be combined with it: $($ignored -join ', ')"
+    }
     $txRaw = [BiwamasuHid]::Exchange($vidHex, $pidHex, $null, $true, 'S2B5')
     $txBcd = [uint16]($txRaw[8] -bor ([uint16]$txRaw[61] -shl 8))
     $lbits = $txRaw[7]
@@ -481,7 +492,15 @@ if ($TargetTx) {
 if ($FactoryResetAll) {
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x52, 0xa5, 0x01), $false, $null)
     Start-Sleep -Milliseconds 180
-} elseif ($ResetDefaults) {
+}
+
+# Switch slots first so -ResetDefaults / -Revert / edits below act on the requested slot.
+if ($null -ne $Slot) {
+    [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x30, [byte]($Slot - 1)), $false, $null)
+    Start-Sleep -Milliseconds 120
+}
+
+if ($ResetDefaults -and -not $FactoryResetAll) {
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x52, 0xa5, 0x00), $false, $null)
     Start-Sleep -Milliseconds 30
 }
@@ -493,11 +512,6 @@ if ($Revert) {
 
 if ($ClearClips) {
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x53, 0xa5), $false, $null)
-}
-
-if ($null -ne $Slot) {
-    [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x30, [byte]($Slot - 1)), $false, $null)
-    Start-Sleep -Milliseconds 120
 }
 
 if ($TestTone -ne '') {
@@ -537,6 +551,8 @@ if ($PeaceFile -ne '') {
     [BiwamasuHid]::ExchangeBatch($vidHex, $pidHex, $batch.ToArray())
 }
 
+$doSave = $Save -or ($null -ne $SaveToSlot)
+$utf8Name = $null
 if ($ProfileName -ne '') {
     $encObj = [Text.Encoding]::UTF8
     $accBytes = New-Object System.Collections.Generic.List[byte]
@@ -546,12 +562,16 @@ if ($ProfileName -ne '') {
         if ($accBytes.Count + $elemBytes.Length -gt 31) { break }
         $accBytes.AddRange($elemBytes)
     }
-    $utf8 = $accBytes.ToArray()
-    $ncmd = New-Object byte[] (2 + $utf8.Length)
-    $ncmd[0] = 0x31
-    $ncmd[1] = 0xff
-    [Array]::Copy($utf8, 0, $ncmd, 2, $utf8.Length)
-    [void][BiwamasuHid]::Exchange($vidHex, $pidHex, $ncmd, $false, $null)
+    $utf8Name = $accBytes.ToArray()
+    # When saving, the name travels with the 0x50 save command (applies to the destination slot atomically).
+    # Otherwise rename only the live (RAM) name of the active profile.
+    if (-not $doSave) {
+        $ncmd = New-Object byte[] (2 + $utf8Name.Length)
+        $ncmd[0] = 0x31
+        $ncmd[1] = 0xff
+        [Array]::Copy($utf8Name, 0, $ncmd, 2, $utf8Name.Length)
+        [void][BiwamasuHid]::Exchange($vidHex, $pidHex, $ncmd, $false, $null)
+    }
 }
 
 $needParamWrite = ($null -ne $MasterDb) -or
@@ -602,7 +622,6 @@ if ($needParamWrite) {
 }
 
 $beforeSaves = $null
-$doSave = $Save -or ($null -ne $SaveToSlot)
 if ($doSave) {
     $pre0 = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 0)
     $beforeSaves = [BitConverter]::ToUInt32($pre0, 49)
@@ -613,7 +632,13 @@ if ($doSave) {
     } else {
         [byte]0xff
     }
-    [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x50, 0xa5, $targetSlotByte), $false, $null)
+    $saveCmd = New-Object System.Collections.Generic.List[byte]
+    $saveCmd.AddRange([byte[]]@(0x50, 0xa5, $targetSlotByte))
+    if ($null -ne $utf8Name -and $utf8Name.Length -gt 0) {
+        $saveCmd.Add([byte]1)
+        $saveCmd.AddRange($utf8Name)
+    }
+    [void][BiwamasuHid]::Exchange($vidHex, $pidHex, $saveCmd.ToArray(), $false, $null)
     Start-Sleep -Milliseconds 120
 }
 

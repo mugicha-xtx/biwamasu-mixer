@@ -9,7 +9,7 @@ Third-party libraries and toolchains retain their own licenses and copyright not
 | Component | Pinned Version / Commit | Role | License & Notice File |
 |---|---|---|---|
 | **Raspberry Pi Pico SDK** | `2.2.0` (`a1438dff1d38bd9c65dbd693f0e5db4b9ae91779`) | RP2350 runtime, GPIO/UART/PIO/DMA/Multicore/Flash HAL (`PICO_BOARD=pico2`) | **BSD-3-Clause** — `licenses/pico-sdk-BSD-3-Clause.txt` (individual SDK file notices also apply) |
-| **ARM CMSIS Headers** (via Pico SDK) | Bundled with Pico SDK `2.2.0` | Cortex-M33 intrinsics / core headers | **Apache-2.0** — `licenses/cmsis-Apache-2.0.txt` |
+| **ARM CMSIS Headers** (via Pico SDK) | Bundled with Pico SDK `2.2.0` | Cortex-M33 intrinsics / core headers | **Apache-2.0** (`Copyright (c) 2009-2024 Arm Limited. All rights reserved.`) — `licenses/cmsis-Apache-2.0.txt` |
 | **pico_printf** (via Pico SDK) | Bundled with Pico SDK `2.2.0` | Minimal printf support if referenced by SDK runtime | **MIT** (`Copyright (c) 2014 Marco Paland`) — `licenses/pico-printf-MIT.txt` |
 | **TinyUSB** | `8692556e335a0bf3b0a054a959efd2a3ee677cb6` | UAC1 / Dual-UAC2 / HID USB device stack, RP2040/RP2350 DCD driver, and descriptor macros | **MIT** (`Copyright (c) 2012-2026 Ha Thach; 2020 Reinhard Panhuber, Jerzy Kasenberg; 2023-2026 HiFiPhile (Zixun LI); 2026 Zhenjiang Zhang; 2020 Raspberry Pi (Trading) Ltd.`) — `licenses/tinyusb-MIT.txt` |
 | **Arm GNU Toolchain (`libgcc` + `newlib`)** | `14.2.Rel1` (GCC `14.2.1`, Newlib `4.4.0`) | Cross-compiler and linked compiler/C runtime (`libgcc`, `newlib`) | **`libgcc`: GPL-3.0-or-later WITH GCC-exception-3.1**; **`newlib`: verbatim upstream `COPYING.NEWLIB` (`4.4.0`)** — `licenses/newlib-COPYING.txt` |

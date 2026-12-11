@@ -32,7 +32,8 @@ typedef struct {
 } state_t;
 
 static volatile state_t s;
-static uint32_t baud, last_status, last_mic_tx_us, rx_poll_last, last_s2mic_us;
+static volatile uint32_t last_mic_tx_us;
+static uint32_t baud, last_status, rx_poll_last, last_s2mic_us;
 static uint32_t last_reported_link_bits = 0xffffffffu;
 static bool s2mic_ever = false;
 static bool status_dirty = true;
@@ -380,11 +381,12 @@ bool tud_audio_set_itf_cb(uint8_t port, const tusb_control_request_t *r) {
     uint8_t alt = TU_U16_LOW(r->wValue);
     if (alt > 1u) return false;
     if (itf == 1u) {
+        uint32_t irq1 = save_and_disable_interrupts();
         s.suspended = false;
-        if ((alt != 0u) != s.alt) {
-            s.alt = (alt != 0u);
-            transition(s.alt ? 2 : 1, 0);
-        }
+        bool alt_changed = ((alt != 0u) != s.alt);
+        if (alt_changed) s.alt = (alt != 0u);
+        restore_interrupts(irq1);
+        if (alt_changed) transition(s.alt ? 2 : 1, 0);
         return true;
     }
     if (itf == 2u && g_tx_usb_mic_enabled) {
@@ -411,7 +413,9 @@ bool tud_audio_set_itf_close_ep_cb(uint8_t port, const tusb_control_request_t *r
     uint8_t itf = TU_U16_LOW(r->wIndex);
     uint8_t alt = TU_U16_LOW(r->wValue);
     if (itf == 1u && alt == 0u) {
+        uint32_t irq1 = save_and_disable_interrupts();
         s.alt = false;
+        restore_interrupts(irq1);
         transition(1, 0);
         return true;
     }
@@ -444,8 +448,11 @@ static void reset_host_usb(uint8_t next_state) {
 }
 
 void tud_mount_cb(void) {
+    uint32_t irq = save_and_disable_interrupts();
     s.suspended = false;
-    if (!s.alt) transition(1, 0);
+    bool need_transition = !s.alt;
+    restore_interrupts(irq);
+    if (need_transition) transition(1, 0);
 }
 
 void tud_event_hook_cb(uint8_t port, uint32_t event, bool in_isr) {
@@ -591,7 +598,8 @@ void tud_hid_set_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, cons
     (void)itf;
     if (!id && (type == HID_REPORT_TYPE_FEATURE || type == HID_REPORT_TYPE_OUTPUT) &&
         len >= 2u && b[0] == 0x7fu && b[1] == 0xa5u) {
-        boot_requested = time_us_32();
+        uint32_t boot_t = time_us_32();
+        boot_requested = boot_t ? boot_t : 1u;
     }
 }
 #endif
@@ -630,7 +638,7 @@ int main(void) {
         uint32_t post_now = time_us_32();
 
         // Automatically revert to Speaker-Only when PC/Pico2 power is off or Jumper #2 is unplugged (>2s no S2MIC001)
-        if (g_tx_usb_mic_enabled && (!s2mic_ever || (uint32_t)(post_now - last_s2mic_us) > 2000000u)) {
+        if ((g_tx_usb_mic_enabled || desired_usb_mic) && (!s2mic_ever || (uint32_t)(post_now - last_s2mic_us) > 2000000u)) {
             desired_usb_mic = false;
         }
 

@@ -5,6 +5,7 @@ import ctypes
 import json
 import os
 import pathlib
+import shutil
 import struct
 import subprocess
 import sys
@@ -12,7 +13,8 @@ import tempfile
 
 
 def ascii_path(p: pathlib.Path) -> pathlib.Path:
-    s = str(p.resolve())
+    # abspath (not resolve): resolve() on Windows expands a subst drive back to the non-ASCII real path.
+    s = os.path.abspath(str(p))
     if os.name == 'nt' and not s.isascii():
         buf = ctypes.create_unicode_buffer(1024)
         if ctypes.windll.kernel32.GetShortPathNameW(s, buf, 1024):
@@ -25,6 +27,16 @@ deps = pathlib.Path(os.environ.get('BRIDGE_DEPS_DIR', str(root / '.deps')))
 if not (deps / 'bin/arm-none-eabi-gcc.exe').exists():
     deps = root.parent / '.deps'
 deps = ascii_path(deps)
+
+
+def find_gcc() -> str:
+    local = deps / 'bin/arm-none-eabi-gcc.exe'
+    if local.exists():
+        return str(local)
+    found = shutil.which('arm-none-eabi-gcc')
+    if found:
+        return found
+    raise RuntimeError('arm-none-eabi-gcc not found. Run .\\scripts\\Setup-Toolchain.ps1 or add it to PATH.')
 
 with tempfile.TemporaryDirectory(prefix='biwamasu-tx-core-') as tmp_dir:
     out = pathlib.Path(tmp_dir)
@@ -118,12 +130,37 @@ uint32_t tx_core_selftest(void) {
     CHECK(out_s == 47u && real_s == 47u);
     for (unsigned i = 0; i < 94u; i++) CHECK(usb_out[i] == 0u);
 
+    // 7. Ring drained by normal takes: next poll is a counted underflow (not a silent no-op)
+    bridge_mic_ring_init(&g_ring);
+    g_ring.active = true;
+    for (unsigned k = 0; k < 3u; k++) {
+        a_len = bridge_mic_encode(wire, 1u, 1u, (uint16_t)(30u + k), pcm, 96u);
+        bridge_mic_feed(&g_parser, wire, a_len, on_pkt, &cb_count);
+    }
+    CHECK(bridge_mic_ring_level(&g_ring) == 144u);
+    out_s = bridge_mic_ring_packet_unlocked(&g_ring, usb_out, &real_s);   // 49
+    out_s = bridge_mic_ring_packet_unlocked(&g_ring, usb_out, &real_s);   // 48
+    out_s = bridge_mic_ring_packet_unlocked(&g_ring, usb_out, &real_s);   // 47 -> ring empty
+    CHECK(real_s == 47u && g_ring.underflows == 0u);
+    out_s = bridge_mic_ring_packet_unlocked(&g_ring, usb_out, &real_s);
+    CHECK(real_s == 0u && out_s == 48u && g_ring.underflows == 1u);
+
+    // 8. bridge_encode clamps an oversize payload to BRIDGE_PCM
+    {
+        static bridge_pcm_t big;
+        memset(&big, 0, sizeof(big));
+        big.size = 250u;
+        uint8_t enc[256];
+        unsigned n = bridge_encode(enc, &big, 1u, 1u, 0u, 0u);
+        CHECK(n == (BRIDGE_HEADER + 4u) + BRIDGE_PCM);
+    }
+
     return 0;
 }
 ''', encoding='utf-8')
 
     subprocess.run([
-        str(deps / 'bin/arm-none-eabi-gcc.exe'),
+        find_gcc(),
         '-mcpu=cortex-m33', '-mfloat-abi=soft', '-mthumb', '-Os', '-ffreestanding', '-fno-builtin', '-nostdlib',
         '-Wall', '-Wextra', '-Werror',
         '-Ifirmware/tx-bridge',

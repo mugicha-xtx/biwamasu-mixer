@@ -32,28 +32,39 @@ typedef struct {
 
 _Static_assert(sizeof(pack_journal_hdr_t) == FLASH_PAGE_SIZE, "pack_journal_hdr_t must be 256 bytes");
 
+// Returns the byte length of one valid printable UTF-8 sequence at s (0 = invalid/control/truncated).
+static unsigned utf8_valid_seq_len(const uint8_t *s, unsigned avail) {
+    uint8_t c = s[0];
+    if (c < 0x20u || c == 0x7fu) return 0u;
+    if (c < 0x80u) return 1u;
+    unsigned need;
+    uint32_t cp;
+    if (c >= 0xc2u && c <= 0xdfu) { need = 2u; cp = c & 0x1fu; }
+    else if (c >= 0xe0u && c <= 0xefu) { need = 3u; cp = c & 0x0fu; }
+    else if (c >= 0xf0u && c <= 0xf4u) { need = 4u; cp = c & 0x07u; }
+    else return 0u;
+    if (avail < need) return 0u;
+    for (unsigned i = 1; i < need; i++) {
+        if ((s[i] & 0xc0u) != 0x80u) return 0u;
+        cp = (cp << 6) | (s[i] & 0x3fu);
+    }
+    if (need == 3u && cp < 0x800u) return 0u;
+    if (need == 4u && (cp < 0x10000u || cp > 0x10ffffu)) return 0u;
+    if (cp >= 0xd800u && cp <= 0xdfffu) return 0u;
+    return need;
+}
+
 void flash_cfg_sanitize_name(char dst[DSP_PROFILE_NAME_LEN], const char *src, unsigned fallback_idx) {
     memset(dst, 0, DSP_PROFILE_NAME_LEN);
     if (src && src[0] != '\0') {
-        for (unsigned i = 0; i < DSP_PROFILE_NAME_LEN - 1u && src[i] != '\0'; i++) {
-            dst[i] = src[i];
-        }
-        // Trim any incomplete trailing UTF-8 sequence (including a solitary leading byte at byte 30)
-        unsigned len = (unsigned)strlen(dst);
-        while (len > 0u) {
-            unsigned lead = len - 1u;
-            while (lead > 0u && ((uint8_t)dst[lead] & 0xc0u) == 0x80u) lead--;
-            uint8_t c = (uint8_t)dst[lead];
-            if (c < 0x80u) break;
-            unsigned need = (c >= 0xf0u && c <= 0xf4u) ? 4u :
-                            (c >= 0xe0u && c <= 0xefu) ? 3u :
-                            (c >= 0xc2u && c <= 0xdfu) ? 2u : 5u;
-            if (len - lead < need) {
-                memset(dst + lead, 0, DSP_PROFILE_NAME_LEN - lead);
-                len = lead;
-                continue;
-            }
-            break;
+        unsigned srclen = 0;
+        while (srclen < DSP_PROFILE_NAME_LEN - 1u && src[srclen] != '\0') srclen++;
+        unsigned pos = 0;
+        while (pos < srclen) {
+            unsigned n = utf8_valid_seq_len((const uint8_t *)src + pos, srclen - pos);
+            if (n == 0u) break; // stop at the first invalid/control/truncated sequence
+            for (unsigned k = 0; k < n; k++) dst[pos + k] = src[pos + k];
+            pos += n;
         }
         if (dst[0] != '\0') return;
     }
@@ -90,7 +101,12 @@ static bool profile_valid_and_clean(pack_profile_t *p, unsigned slot_idx) {
         if (!dsp_eq_band_def_sanitize(&d) || !dsp_compute_rbj_biquad(&d, &c)) return false;
     }
     p->name[DSP_PROFILE_NAME_LEN - 1u] = '\0';
-    if (p->name[0] == '\0') flash_cfg_sanitize_name(p->name, NULL, slot_idx);
+    char clean_name[DSP_PROFILE_NAME_LEN];
+    flash_cfg_sanitize_name(clean_name, p->name, slot_idx);
+    if (memcmp(clean_name, p->name, DSP_PROFILE_NAME_LEN) != 0) {
+        memcpy(p->name, clean_name, DSP_PROFILE_NAME_LEN);
+        p->crc32 = dsp_crc32((const uint8_t *)p, sizeof(*p) - sizeof(uint32_t));
+    }
     return true;
 }
 
@@ -159,6 +175,7 @@ void flash_cfg_apply_slot_to_mixer(pack_profile_store_t *store, uint8_t slot, ds
         mixer->eq.reset_pending = true;
         mixer->eq.cur_preamp = mixer->eq.preamp_linear;
         mixer->eq.cur_mix = np.eq_enabled ? 1.0f : 0.0f;
+        mixer->eq.last_mix = mixer->eq.cur_mix;
         mixer->cur_pc_eq_split = (np.eq_target == DSP_EQ_TARGET_GAME_ONLY) ? 0.0f : 1.0f;
     }
     dsp_unlock_irq(irq);
@@ -290,11 +307,22 @@ bool flash_cfg_save_store(pack_profile_store_t *store) {
 }
 
 bool flash_cfg_save_slot(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer) {
+    return flash_cfg_save_slot_named(store, slot, mixer, NULL);
+}
+
+bool flash_cfg_save_slot_named(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer, const char *name_override) {
     if (slot >= DSP_PROFILE_SLOTS) slot = store->active_slot;
     static pack_profile_store_t cand;
     cand = *store;
     pack_profile_t captured;
     flash_cfg_capture_from_mixer(store, mixer, &captured);
+    if (name_override && name_override[0] != '\0') {
+        flash_cfg_sanitize_name(captured.name, name_override, slot);
+    } else if (slot != store->active_slot) {
+        // Copying to another slot must not rename it after the source slot.
+        memcpy(captured.name, store->slots[slot].name, DSP_PROFILE_NAME_LEN);
+    }
+    captured.crc32 = dsp_crc32((const uint8_t *)&captured, sizeof(captured) - sizeof(uint32_t));
     cand.active_slot = slot;
     cand.slots[slot] = captured;
     memcpy(cand.live_name, captured.name, DSP_PROFILE_NAME_LEN);

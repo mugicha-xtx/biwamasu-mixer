@@ -5,23 +5,23 @@ name: Deploy WebHID Setting Tool to GitHub Pages
 on:
   push:
     branches: ["main"]
+  pull_request:
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.ref) || 'pages' }}
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  # Build and test run with a read-only token; only the deploy job below receives Pages/OIDC write access.
+  build:
     runs-on: windows-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,7 +31,17 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $idsText = Get-Content -Raw -LiteralPath include/usb_ids.h
-          $hasOfficialIds = ($idsText -notmatch '0x0000u')
+          function Get-UsbId([string]$name) {
+            # Only the top-level default definitions (column 0); the indented ALLOW_DEV_USB_IDS block is ignored.
+            if ($idsText -match "(?m)^#define\s+$name\s+0x([0-9a-fA-F]+)u?") { return [Convert]::ToUInt32($matches[1], 16) }
+            return 0
+          }
+          $vid  = Get-UsbId 'USB_VID'
+          $bpid = Get-UsbId 'BRIDGE_USB_PID'
+          $mpid = Get-UsbId 'MIXER_USB_PID'
+          $hasOfficialIds = ($vid -ne 0 -and $vid -ne 0xcafe -and $vid -lt 0xffff -and
+                             $bpid -ne 0 -and $bpid -lt 0xffff -and
+                             $mpid -ne 0 -and $mpid -lt 0xffff -and $bpid -ne $mpid)
 
           if ($hasOfficialIds) {
             .\scripts\Setup-Toolchain.ps1
@@ -39,7 +49,9 @@ jobs:
             Copy-Item -Recurse -Force -Path "dist/release/web" -Destination "_site"
           } else {
             python tests/test_web_tool.py
+            if ($LASTEXITCODE -ne 0) { throw "tests/test_web_tool.py failed (exit code $LASTEXITCODE)" }
             python tests/verify_release_clean.py
+            if ($LASTEXITCODE -ne 0) { throw "tests/verify_release_clean.py failed (exit code $LASTEXITCODE)" }
             New-Item -ItemType Directory -Force -Path "_site/licenses" | Out-Null
             Copy-Item -LiteralPath "web/index.html" -Destination "_site/index.html" -Force
             Copy-Item -LiteralPath "LICENSE", "THIRD_PARTY_NOTICES.md" -Destination "_site" -Force
@@ -47,10 +59,22 @@ jobs:
           }
 
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: "_site"
 
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

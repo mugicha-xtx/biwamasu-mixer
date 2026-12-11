@@ -3,6 +3,8 @@
 # Portable build toolchain setup under .deps/ only. No installers, registry edits, or system PATH changes.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+# git rev-parse legitimately exits 1 on an unborn HEAD; never let PowerShell 7.4+ turn that into a terminating error.
+$PSNativeCommandUseErrorActionPreference = $false
 $root = Split-Path $PSScriptRoot -Parent
 Push-Location $root
 try {
@@ -27,11 +29,17 @@ try {
     $lock = Get-Content -Raw -LiteralPath $lockPath | ConvertFrom-Json
     foreach ($d in $downloads) {
         $zip = Join-Path '.deps' $d[0]
+        $expected = $lock.($d[0])
+        if ((Test-Path -LiteralPath $zip) -and $expected -and ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected)) {
+            Write-Host "Removing incomplete or corrupt $($d[0]) and downloading again..."
+            Remove-Item -Force -LiteralPath $zip
+        }
         if (!(Test-Path -LiteralPath $zip)) {
             Write-Host "Downloading $($d[0])..."
-            Invoke-WebRequest -UseBasicParsing $d[1] -OutFile $zip
+            $part = "$zip.part"
+            Invoke-WebRequest -UseBasicParsing $d[1] -OutFile $part
+            Move-Item -Force -LiteralPath $part -Destination $zip
         }
-        $expected = $lock.($d[0])
         if (!$expected -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
             throw "Checksum mismatch: $zip. Delete the incomplete file and retry."
         }

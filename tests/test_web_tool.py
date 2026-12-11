@@ -141,7 +141,224 @@ def find_node_exe() -> str:
     raise AssertionError("Node.js is required for WebHID JS unit tests. Run .\\scripts\\Setup-Toolchain.ps1 first.")
 
 
-def run_node_js_tests(js_code: str, html_ids: set) -> dict:
+# Async regression suite (plain string, NOT an f-string, so JS braces stay literal). It drives the real page
+# logic against a fake UAP2 mixer to catch lock/ordering bugs (self-deadlock, stale poll overwrite, lost edits).
+HID_REGRESSION_JS = r"""
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+function withDeadline(p, ms, msg) {
+  let t;
+  return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(msg)), ms); })])
+    .finally(() => clearTimeout(t));
+}
+const decodeName = (arr, from) => {
+  const out = [];
+  for (let i = from; i < arr.length && arr[i] !== 0; i++) out.push(arr[i]);
+  return new TextDecoder().decode(new Uint8Array(out));
+};
+
+function makeFakeMixer() {
+  const fw = {
+    slot: 0, saves: 100, master: -4500, liveName: 'xm6',
+    names: ['xm6', 'paraII', 'Profile 3', 'Profile 4', 'Profile 5', 'Profile 6'],
+    page: 0, cmds: [], failSwitch: false, delay: 3
+  };
+  const enc = (s) => Array.from(new TextEncoder().encode(s));
+  function page(p) {
+    const buf = new Uint8Array(63);
+    const dv = new DataView(buf.buffer);
+    buf.set([0x55, 0x41, 0x50, 0x32], 0);
+    buf[4] = 2; buf[5] = p;
+    if (p === 0) {
+      buf[6] = 0x08 | 0x10; buf[7] = fw.slot;
+      dv.setInt16(8, fw.master, true);
+      dv.setUint32(48, fw.saves, true);
+    } else if (p === 1) {
+      buf.set(enc(fw.liveName), 8);
+    } else if (p >= 2 && p <= 7) {
+      dv.setInt16(10, -4500, true);
+      buf.set(enc(fw.names[p - 2]), 24);
+    } else if (p >= 8 && p <= 10) {
+      const n = p === 10 ? 3 : 4;
+      for (let k = 0; k < n; k++) {
+        const o = 8 + k * 12;
+        buf[o] = 0; buf[o + 1] = 1;
+        dv.setInt16(o + 2, 0, true);
+        dv.setFloat32(o + 4, 1000, true);
+        dv.setFloat32(o + 8, 1.41, true);
+      }
+    }
+    return new DataView(buf.buffer);
+  }
+  const dev = {
+    opened: true,
+    fw,
+    sendFeatureReport: async (_id, data) => {
+      await sleep(fw.delay);
+      const b = Array.from(data);
+      fw.cmds.push(b);
+      if (b[0] === 0x10) fw.page = b[1];
+      else if (b[0] === 0x30) {
+        if (fw.failSwitch) throw new Error('boom');
+        if (b[1] !== fw.slot) { fw.slot = b[1]; fw.liveName = fw.names[fw.slot]; fw.saves++; }
+      } else if (b[0] === 0x31) {
+        const name = decodeName(b, 2);
+        if (b[1] === 0xff) fw.liveName = name;
+        else { fw.names[b[1]] = name; if (b[1] === fw.slot) fw.liveName = name; fw.saves++; }
+      } else if (b[0] === 0x40) {
+        fw.master = ((b[2] | (b[3] << 8)) << 16) >> 16;
+      } else if (b[0] === 0x50) {
+        const slot = b[2] < 6 ? b[2] : fw.slot;
+        if (b[3] === 1 && b[4]) fw.names[slot] = decodeName(b, 4);
+        else if (slot === fw.slot) fw.names[slot] = fw.liveName;
+        fw.slot = slot; fw.liveName = fw.names[slot]; fw.saves++;
+      }
+    },
+    receiveFeatureReport: async () => { await sleep(fw.delay); return page(fw.page); }
+  };
+  return dev;
+}
+
+async function runHidRegression() {
+  const alerts = [];
+  globalThis.alert = (m) => { alerts.push(String(m)); };
+  globalThis.confirm = () => true;
+  const sel = elements.get('selSlotQuick');
+  const idxOf = (cmds, op) => cmds.findIndex(c => c[0] === op);
+
+  // --- Profile switch must finish (old code self-deadlocked in waitForSaveIncrement) and UI must follow the device
+  let dev = makeFakeMixer();
+  T.state.dev = dev;
+  await withDeadline(T.syncFullDeviceState(), 4000, 'initial sync hung');
+  assert.strictEqual(T.state.activeSlot, 0);
+  assert.strictEqual(T.state.liveName, 'xm6');
+  T.state.dirty = false;
+  await withDeadline(T.switchSlot(1), 6000, 'switchSlot deadlocked');
+  assert.strictEqual(T.state.activeSlot, 1);
+  assert.strictEqual(T.state.liveName, 'paraII');
+  assert.strictEqual(sel.value, '1');
+  assert(dev.fw.cmds.some(c => c[0] === 0x30 && c[1] === 1), 'switchSlot must send 0x30');
+  assert.strictEqual(T.state.slotBusy, false);
+  assert.strictEqual(sel.disabled, false);
+
+  // --- Failed switch rolls the dropdown back and reports the error
+  dev.fw.failSwitch = true;
+  alerts.length = 0;
+  sel.value = '2';
+  await withDeadline(T.switchSlot(2), 6000, 'failing switchSlot hung');
+  dev.fw.failSwitch = false;
+  assert.strictEqual(sel.value, String(T.state.activeSlot), 'dropdown must roll back after a failed switch');
+  assert.strictEqual(T.state.slotBusy, false);
+  assert.strictEqual(alerts.length, 1);
+
+  // --- Save: pending debounced edits are flushed BEFORE the 0x50; name + slot travel atomically; no source-slot pollution
+  dev.fw.cmds.length = 0;
+  T.state.bands[2].gain = 3;
+  T.scheduleBandSend(2);
+  T.state.masterDb = -33;
+  T.scheduleParamsSend();
+  T.state.saveTargetSlot = 3;
+  elements.get('inpSaveName').value = 'Other';
+  await withDeadline(T.confirmSaveDialog(), 8000, 'confirmSaveDialog deadlocked');
+  const iBand = idxOf(dev.fw.cmds, 0x41), iPar = idxOf(dev.fw.cmds, 0x40), iSave = idxOf(dev.fw.cmds, 0x50);
+  assert(iBand >= 0 && iPar >= 0 && iSave >= 0, 'band, params and save commands must all be sent');
+  assert(iBand < iSave && iPar < iSave, 'unsent edits must be flushed before saving');
+  const saveCmd = dev.fw.cmds[iSave];
+  assert.deepStrictEqual(saveCmd.slice(0, 4), [0x50, 0xa5, 3, 1]);
+  assert.strictEqual(decodeName(saveCmd, 4), 'Other');
+  assert.strictEqual(dev.fw.names[1], 'paraII', 'source slot name must not be overwritten by a copy-save');
+  assert.strictEqual(T.state.activeSlot, 3);
+  assert.strictEqual(T.state.liveName, 'Other');
+  assert.strictEqual(T.state.saveBusy, false);
+  assert.strictEqual(elements.get('btnConfirmSave').disabled, false);
+
+  // --- Rename: active and inactive slots both complete and persist
+  globalThis.prompt = () => 'Renamed';
+  await withDeadline(T.promptRenameSlot(3), 6000, 'rename of active slot hung');
+  assert.strictEqual(dev.fw.names[3], 'Renamed');
+  assert.strictEqual(T.state.liveName, 'Renamed');
+  globalThis.prompt = () => 'Zero';
+  await withDeadline(T.promptRenameSlot(0), 6000, 'rename of inactive slot hung');
+  assert.strictEqual(dev.fw.names[0], 'Zero');
+  assert.strictEqual(T.state.saveBusy, false);
+
+  // --- A poll that started before a user edit must not roll the edit back
+  T.state.dirty = false;
+  T.state.masterDb = -45;
+  dev.fw.master = -4500;
+  dev.fw.cmds.length = 0;
+  const pollP = T.pollLoop();
+  T.state.masterDb = -30;
+  T.scheduleParamsSend();
+  await withDeadline(pollP, 4000, 'pollLoop hung');
+  assert.strictEqual(T.state.masterDb, -30, 'stale poll must not overwrite a pending edit');
+  await sleep(120);
+  const parCmd = dev.fw.cmds.find(c => c[0] === 0x40);
+  assert(parCmd, 'edited params must be sent');
+  assert.strictEqual(((parCmd[2] | (parCmd[3] << 8)) << 16) >> 16, -3000);
+  await withDeadline(T.pollLoop(), 4000, 'second pollLoop hung');
+  assert.strictEqual(T.state.masterDb, -30);
+
+  // --- HID plumbing
+  const tx = new Uint8Array(64);
+  tx.set([0x00, 0x53, 0x32, 0x42, 0x35], 0);
+  const txView = T.normalizeReportView(new DataView(tx.buffer));
+  assert.strictEqual(String.fromCharCode(txView.getUint8(0), txView.getUint8(1), txView.getUint8(2)), 'S2B');
+  assert.throws(() => T.normalizeReportView(new DataView(new ArrayBuffer(62))));
+  T.state.dev = null;
+  await assert.rejects(T.readHidPage(0));
+
+  // --- EQ text import / export round trip and input validation
+  const lsq = T.parseEqText('Preamp: -2.0 dB\nFilter 1: ON LSQ Fc 100 Hz Gain 3.0 dB Q 0.71\nFilter 2: OFF PK Fc 500 Hz Gain 0.0 dB Q 1.41\nFilter 3: ON HSQ Fc 8000 Hz Gain -2.0 dB Q 0.71\n', false);
+  assert.strictEqual(lsq.bands[0].type, 1);
+  assert.strictEqual(lsq.bands[1].enabled, false);
+  assert.strictEqual(lsq.bands[1].fc, 500);
+  assert.strictEqual(lsq.bands[2].type, 2);
+  const mid = [];
+  for (let i = 0; i < 11; i++) mid.push(`Filter ${i + 1}: ${i === 4 ? 'OFF' : 'ON'} PK Fc ${100 * (i + 1)} Hz Gain ${i === 4 ? '0.0' : '1.5'} dB Q 1.41`);
+  const rt = T.parseEqText(mid.join('\r\n'), false);
+  assert.strictEqual(rt.bands.length, 11);
+  assert.strictEqual(rt.bands[4].enabled, false);
+  assert.strictEqual(rt.bands[4].fc, 500);
+  assert.strictEqual(rt.bands[5].fc, 600);
+  const allOff = T.parseEqText('Filter 1: OFF PK Fc 1000 Hz Gain 0.0 dB Q 1.41\n', false);
+  assert.strictEqual(allOff.bands[0].enabled, false);
+  const comma = T.parseEqText('Filter 1: ON PK Fc 1,000 Hz Gain 2.0 dB Q 1.41\n', false);
+  assert.strictEqual(comma.bands[0].fc, 1000);
+  for (const bad of [
+    'Filter 1: ON PK Fc 1000 Hz Gain abc dB Q 1.41',
+    'Filter 1: ON PK Fc 1,5 Hz Gain 2.0 dB Q 1.41',
+    'Filter 1: ON PK Fc 1000 Hz Gain 2.0 dB BW Oct 0',
+    'Filter 1: ON PK Fc 1000 Hz Gain 2.0 dB Q ...',
+    'Filter 1: ON HP Fc 80 Hz',
+    'Filter 1: ON PK Fc'
+  ]) {
+    assert.throws(() => T.parseEqText(bad, false), undefined, `must reject: ${bad}`);
+  }
+
+  // --- Peak search must not miss a narrow Q=20 peak near the band edges
+  const savedBands = T.state.bands.map(b => Object.assign({}, b));
+  const savedPre = T.state.preampDb;
+  T.state.preampDb = 0;
+  for (const fc of [15, 22000, 3333]) {
+    T.state.bands = T.state.bands.map(b => Object.assign({}, b, { enabled: false, gain: 0 }));
+    T.state.bands[5] = { type: 0, enabled: true, fc, gain: 12, q: 20 };
+    const pk = T.computeEqPeaks();
+    assert(pk.rawPeak > 11.9, `peak at ${fc} Hz underestimated: ${pk.rawPeak}`);
+  }
+  T.state.bands = savedBands;
+  T.state.preampDb = savedPre;
+
+  // --- A factory placeholder only counts for its own slot number
+  T.applyLang('ja');
+  assert.strictEqual(T.displaySlotName('Profile 3', 0), 'Profile 3');
+  assert.strictEqual(T.displaySlotName('Profile 3', 2), 'プロファイル 3');
+
+  T.state.dev = null;
+}
+"""
+
+
+def run_node_js_tests(js_code: str, html_ids: set, i18n_keys=()) -> dict:
     node_exe = find_node_exe()
 
     # Instrument the IIFE right before its closing line so internal helpers can be unit-tested
@@ -153,12 +370,15 @@ def run_node_js_tests(js_code: str, html_ids: set) -> dict:
   globalThis.__TEST_EXPORTS__ = {
     state, I18N, HID_USAGE_PAGE, RX_HID_USAGE, TX_HID_USAGE, isRxMixerHid, isTxBridgeHid,
     POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang, syncMicRowEnabled, switchTab,
-    openModal, closeModal, bindModalBackdrop, updateStatusUi,
+    openModal, closeModal, bindModalBackdrop, updateStatusUi, blockWheelValueChange,
     parseFiniteOr, truncateUtf8Bytes,
     formatBcd, formatFwVersionState, computeBiquad, magDbForCoeffs,
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
     parseEqText, parseUf2Image, parseUf2ToSectors, makePicobootCmd,
-    askFlashConfirmation, rebootPicobootDeviceNormal
+    askFlashConfirmation, rebootPicobootDeviceNormal,
+    withHidLock, readHidPage, syncFullDeviceState, normalizeReportView, computeEqPeaks,
+    switchSlot, confirmSaveDialog, promptRenameSlot, pollLoop, scheduleParamsSend, scheduleBandSend,
+    applyParsedEq, renderSaveSlotList, sldGame, sldPc, sldMic
   };
 """
     instrumented_js = js_code.replace(hook_target, export_snippet + hook_target, 1)
@@ -181,6 +401,7 @@ def run_node_js_tests(js_code: str, html_ids: set) -> dict:
 'use strict';
 const assert = require('assert');
 const htmlIds = new Set({json.dumps(sorted(html_ids))});
+const htmlI18nKeys = {json.dumps(sorted(i18n_keys))};
 
 function makeMockEl(id) {{
   const classes = new Set();
@@ -242,6 +463,8 @@ globalThis.window.self = globalThis.window;
 globalThis.window.top = globalThis.window;
 globalThis.document = {{
   documentElement: {{ lang: 'ja' }},
+  activeElement: null,
+  addEventListener: () => {{}},
   getElementById: (id) => {{
     if (elements.has(id)) return elements.get(id);
     if (dynamicIdPattern.test(id)) {{
@@ -275,6 +498,37 @@ globalThis.Blob = class {{}};
 assert.deepStrictEqual(missingIds, [], 'Missing DOM IDs referenced in JS: ' + missingIds.join(', '));
 
 const T = globalThis.__TEST_EXPORTS__;
+
+// Both languages must define exactly the same keys, and every data-i18n key in the HTML must exist in both.
+assert.deepStrictEqual(Object.keys(T.I18N.ja).sort(), Object.keys(T.I18N.en).sort(), 'I18N ja/en key sets differ');
+for (const k of htmlI18nKeys) {{
+  assert(k in T.I18N.ja, `Missing ja i18n key: ${{k}}`);
+  assert(k in T.I18N.en, `Missing en i18n key: ${{k}}`);
+}}
+{HID_REGRESSION_JS}
+// Balance sliders: all three share a symmetric -24..+24 dB scale (0 dB centered); -60 dB stays reachable without a jump
+for (const s of [T.sldGame, T.sldPc, T.sldMic]) {{
+  assert.strictEqual(s.minDb, -24);
+  assert.strictEqual(s.maxDb, 24);
+  assert.deepStrictEqual(s.ticks, [-24, -12, 0, 12, 24]);
+  assert.strictEqual(s.dbToX(0, 12, 400), 212);
+}}
+assert.strictEqual(T.sldGame.valueMinDb, -60);
+assert.strictEqual(T.sldMic.valueMinDb, -60);
+{{
+  T.sldGame.enabled = true;
+  elements.get('numGame').value = '-45.0';
+  elements.get('numGame').dispatch('change', {{}});
+  assert.strictEqual(T.state.gameDb, -45);
+  assert.strictEqual(T.sldGame.value, -45);
+  elements.get('cvsGame').dispatch('pointerdown', {{ button: 0, clientX: 300, pointerId: 1 }});
+  assert.strictEqual(T.state.gameDb, -42, 'track click below -24 dB must page-step, not jump');
+  assert.strictEqual(T.sldGame.value, -42);
+  T.sldGame.enabled = false;
+  T.state.gameDb = 0;
+  T.sldGame.value = 0;
+  if (T.state.paramDebounce) {{ clearTimeout(T.state.paramDebounce); T.state.paramDebounce = null; }}
+}}
 assert.strictEqual(T.formatBcd(0x0100), 'v1.0.0');
 assert.strictEqual(T.formatBcd(0x0090), 'v0.9.0');
 
@@ -522,6 +776,20 @@ assert.strictEqual(btnSaveEl.classList.contains('wf-btn-primary'), false);
 T.state.dev = null;
 T.updateStatusUi();
 
+// EQ graph canvas must be removed; mouse-wheel value increment/decrement must be disabled on focused controls
+assert.strictEqual(htmlIds.has('eqCanvas'), false, 'eqCanvas must be completely removed');
+assert.strictEqual(elements.has('lblModalPeak'), true, 'Peak headroom readout must remain');
+
+const mockNumInput = {{ tagName: 'INPUT', type: 'number' }};
+let wheelPrevented = false;
+globalThis.document.activeElement = mockNumInput;
+T.blockWheelValueChange({{ target: mockNumInput, preventDefault: () => {{ wheelPrevented = true; }} }});
+assert.strictEqual(wheelPrevented, true, 'Wheel on focused number input must be prevented');
+let unfocusedPrevented = false;
+globalThis.document.activeElement = null;
+T.blockWheelValueChange({{ target: mockNumInput, preventDefault: () => {{ unfocusedPrevented = true; }} }});
+assert.strictEqual(unfocusedPrevented, false, 'Wheel on unfocused number input must allow normal page scroll');
+
 // Mock WebUSB PICOBOOT device to verify rebootPicobootDeviceNormal sends 0x01 (EXCLUSIVE) + 0x0a (PC_REBOOT2 dFlags=0) and zero erase/write
 (async () => {{
   const sentCmds = [];
@@ -556,6 +824,7 @@ T.updateStatusUi();
   assert.strictEqual(c1.getUint32(16, true), 0x10); // REBOOT2_FLAG_REBOOT_TYPE_NORMAL | REBOOT2_FLAG_REBOOT_TO_ARM
   assert.strictEqual(c1.getUint32(20, true), 150);
   assert.strictEqual(c1.getUint32(24, true), 0);
+  await runHidRegression();
   console.log(JSON.stringify({{ node_ran: true, missing_ids: missingIds.length, tested_sectors: secs.length, normal_reboot_tested: true }}));
 }})().catch(e => {{ console.error(e); process.exit(1); }});
 """
@@ -603,7 +872,7 @@ def main() -> int:
     for k in sorted(i18n_keys):
         assert re.search(rf"\b{re.escape(k)}\s*:", js_code), f"Missing i18n key in JS: {k}"
 
-    node_res = run_node_js_tests(js_code, inspector.ids)
+    node_res = run_node_js_tests(js_code, inspector.ids, i18n_keys)
     print(json.dumps({
         "web_tool_test": "passed",
         "html_ids": len(inspector.ids),

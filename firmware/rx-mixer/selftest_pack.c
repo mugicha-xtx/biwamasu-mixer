@@ -265,6 +265,92 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
     unsigned hb_sz = dsp_s2mic_encode(s2mic_pkt, 2u, 0u, 7u, NULL, 0u);
     CHECK(hb_sz == 20u && memcmp(s2mic_pkt, "S2MIC001", 8) == 0);
 
+    // 8. Gain/Fc/Q extremes (+24 / -30 dB shelves reach |b1| ~ 31.7) must still produce valid, stable biquads,
+    //    including the fc > 18 kHz branch of sin_cos_w0().
+    {
+        static const float fcs[] = { 10.0f, 20000.0f, 23500.0f };
+        static const float qs[] = { 0.1f, 20.0f };
+        static const float gains[] = { 24.0f, -30.0f };
+        for (unsigned t = 0; t <= DSP_EQ_FILT_HSC; t++) {
+            for (unsigned fi = 0; fi < 3u; fi++) {
+                for (unsigned qi = 0; qi < 2u; qi++) {
+                    for (unsigned gi = 0; gi < 2u; gi++) {
+                        dsp_eq_band_def_t d = { (uint8_t)t, 1u, 0u, fcs[fi], gains[gi], qs[qi] };
+                        dsp_biquad_coeff_t c;
+                        CHECK(dsp_compute_rbj_biquad(&d, &c));
+                        CHECK(dsp_biquad_stable(&c));
+                    }
+                }
+            }
+        }
+        const dsp_eq_band_def_t hsc24 = { DSP_EQ_FILT_HSC, 1u, 0u, 1000.0f, 24.0f, 0.71f };
+        dsp_biquad_coeff_t c24;
+        CHECK(dsp_compute_rbj_biquad(&hsc24, &c24));
+        CHECK(c24.b1 < -20.0f);
+    }
+
+    // 9. Per-band state reset on enable flip / type change / large Fc jump (no stale z1/z2 click).
+    dsp_mixer_init(m);
+    eq = &m->eq;
+    {
+        dsp_eq_band_def_t d3 = { DSP_EQ_FILT_PK, 1u, 0u, 1000.0f, 6.0f, 1.41f }; // default band 3 is PK 250 Hz
+        CHECK(dsp_eq_set_band_def(eq, 3u, &d3));
+        CHECK((eq->band_reset_mask & (1u << 3)) != 0u);
+        eq->states[3].z1_l = 0.5f;
+        eq->states[3].z2_r = -0.25f;
+        float rl = 0.0f, rr = 0.0f;
+        dsp_eq_process_stereo(eq, &rl, &rr);
+        CHECK(eq->band_reset_mask == 0u && eq->states[3].z1_l == 0.0f && eq->states[3].z2_r == 0.0f);
+        dsp_eq_band_def_t d3b = d3;
+        d3b.fc_hz = 1100.0f; // small move: keep state
+        CHECK(dsp_eq_set_band_def(eq, 3u, &d3b));
+        CHECK((eq->band_reset_mask & (1u << 3)) == 0u);
+        d3b.enabled = 0u;
+        CHECK(dsp_eq_set_band_def(eq, 3u, &d3b));
+        CHECK((eq->band_reset_mask & (1u << 3)) != 0u);
+    }
+
+    // 10. Gain smoothing must land exactly on its target (no 0.99999 stall / subnormal tail).
+    dsp_mixer_init(m);
+    p = m->params;
+    p.eq_target = DSP_EQ_TARGET_GAME_ONLY;
+    dsp_mixer_set_params(m, &p);
+    for (unsigned blk = 0; blk < 300u; blk++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+    CHECK(m->cur_pc_eq_split == 0.0f);
+    p.eq_target = DSP_EQ_TARGET_ALL;
+    dsp_mixer_set_params(m, &p);
+    for (unsigned blk = 0; blk < 300u; blk++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+    CHECK(m->cur_pc_eq_split == 1.0f);
+
+    // 11. Chat mic packetizer never emits a fragment: a short ring is an underflow + re-prime, and a ring drained
+    //     by normal 47..49 takes is counted as an underflow on the next poll.
+    dsp_mixer_init(m);
+    dsp_chat_set_usb_active(m, true);
+    dsp_chat_set_uart_stream_active(m, true);
+    for (unsigned k = 0; k < 3u; k++) dsp_chat_push_s16le(m, pcm, 48u);
+    CHECK(dsp_chat_pop_mono_packet(m, mono_out) == 98u);  // 144 -> 49 samples
+    CHECK(dsp_chat_pop_mono_packet(m, mono_out) == 96u);  // 95 -> 48 samples
+    CHECK(dsp_chat_pop_mono_packet(m, mono_out) == 94u);  // 47 -> 47 samples, ring now empty
+    CHECK(m->chat.underflows == 0u);
+    CHECK(dsp_chat_pop_mono_packet(m, mono_out) == 0u);
+    CHECK(m->chat.underflows == 1u && !m->chat.primed);
+    for (unsigned k = 0; k < 3u; k++) dsp_chat_push_s16le(m, pcm, 48u);
+    CHECK(dsp_chat_pop_mono_packet(m, mono_out) == 98u);
+    m->chat.read += 60u; // leave 35 samples: must not be sent as a fragment
+    CHECK(dsp_chat_pop_mono_packet(m, mono_out) == 0u);
+    CHECK(m->chat.underflows == 2u);
+
+    // 12. OBS capture ring: underflow is counted both for a partial take and for an empty ring after normal takes.
+    rx_usb_init(mic);
+    rx_usb_set_active(mic, true);
+    mic->primed = true;
+    mic->write = 94u;
+    CHECK(rx_usb_take(mic, usb_out) == 47u);
+    CHECK(rx_usb_take(mic, usb_out) == 47u);
+    CHECK(mic->underflow == 0u);
+    CHECK(rx_usb_take(mic, usb_out) == 0u);
+    CHECK(mic->underflow == 1u);
+
     // Clean re-init so caller boots into untouched defaults (EQ off, -45 dB)
     dsp_mixer_init(m);
     rx_usb_init(mic);

@@ -25,7 +25,7 @@ foreach(def USB_VID BRIDGE_USB_PID MIXER_USB_PID ALLOW_DEV_USB_IDS)
     target_compile_definitions(pico_audio_pack PRIVATE ${def}=${${def}})
   endif()
 endforeach()
-target_compile_options(pico_audio_pack PRIVATE -Wall -Wextra -Werror)
+target_compile_options(pico_audio_pack PRIVATE -Wall -Wextra -Werror -fno-tree-loop-distribute-patterns)
 target_link_libraries(pico_audio_pack
   pico_stdlib
   pico_multicore

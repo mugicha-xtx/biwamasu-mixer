@@ -58,6 +58,7 @@ uint32_t bridge_crc(const uint8_t *p, unsigned n) {
 }
 
 unsigned bridge_encode(uint8_t out[256], const bridge_pcm_t *p, uint8_t type, uint16_t flags, uint32_t drops, uint32_t bad) {
+    uint16_t sz = p->size > BRIDGE_PCM ? (uint16_t)BRIDGE_PCM : p->size;
     memset(out, 0, BRIDGE_HEADER);
     memcpy(out, "S2AUD002", 8);
     out[8] = 2;
@@ -68,14 +69,14 @@ unsigned bridge_encode(uint8_t out[256], const bridge_pcm_t *p, uint8_t type, ui
     bridge_put32(out + 20, p->seq);
     put64(out + 24, p->index);
     bridge_put32(out + 32, p->us);
-    out[36] = (uint8_t)p->size;
-    out[37] = (uint8_t)(p->size >> 8);
-    out[38] = (uint8_t)(type == 1 ? p->size / 4 : 0);
+    out[36] = (uint8_t)sz;
+    out[37] = (uint8_t)(sz >> 8);
+    out[38] = (uint8_t)(type == 1 ? sz / 4 : 0);
     bridge_put32(out + 40, drops);
     bridge_put32(out + 44, bad);
-    memcpy(out + BRIDGE_HEADER, p->pcm, p->size);
-    bridge_put32(out + BRIDGE_HEADER + p->size, bridge_crc(out, BRIDGE_HEADER + p->size));
-    return (BRIDGE_HEADER + 4) + p->size;
+    memcpy(out + BRIDGE_HEADER, p->pcm, sz);
+    bridge_put32(out + BRIDGE_HEADER + sz, bridge_crc(out, BRIDGE_HEADER + sz));
+    return (BRIDGE_HEADER + 4) + sz;
 }
 
 unsigned bridge_mic_encode(uint8_t out[128], uint8_t type, uint16_t flags, uint16_t seq, const uint8_t *pcm, uint16_t size) {
@@ -255,6 +256,7 @@ unsigned bridge_mic_ring_packet_unlocked(bridge_mic_ring_t *r, uint8_t out[100],
                 if (!r->ended) r->underflows++;
                 bridge_mic_ring_flush_unlocked(r);
             } else {
+                if (take < want && !r->ended) r->underflows++;
                 uint16_t g = r->gain_q15;
                 uint32_t rd = r->read;
                 if (g == 32768u) {
@@ -275,7 +277,8 @@ unsigned bridge_mic_ring_packet_unlocked(bridge_mic_ring_t *r, uint8_t out[100],
                 real = take;
                 unsigned rem = bridge_mic_ring_level(r);
                 if (rem < r->low) r->low = rem;
-                if (rem == 0u) r->primed = false;
+                // Stay primed after a normal take so a truly empty ring is counted as an underflow next time.
+                if (rem == 0u && (r->ended || take < want)) r->primed = false;
             }
         }
     }

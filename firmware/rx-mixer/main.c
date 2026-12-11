@@ -62,13 +62,15 @@ static uint32_t uart_errors, dma_overrun, dma_faults, dma_unread_high;
 static uint32_t source_drops, source_bad, source_state;
 static uint32_t usb_mic_frames, usb_mic_packets, usb_zlp, usb_bad, short_writes, usb_silence;
 static uint32_t pc_usb_packets, chat_usb_packets, mic_starts, spk_starts, chat_starts, bus_resets, mic_recoveries, timeout_count;
-static uint32_t last_mic_tx_us;
+static volatile uint32_t last_mic_tx_us;
 
 static bool tx_uart_pin_armed = false;
 static bool prev_mic_stream_active = false;
 static bool pending_mic_end_pkt = false;
 static uint16_t s2mic_seq = 0;
 static uint32_t last_s2mic_tx_us = 0;
+static uint32_t last_s2mic_audio_us = 0;
+static bool s2mic_pacing_active = false;
 static uint32_t s2mic_audio_pkts = 0;
 static uint32_t s2mic_heartbeats = 0;
 static uint8_t s2mic_wire[128];
@@ -84,10 +86,13 @@ static bool save_store_only_requested = false;
 static bool force_s2mic_hb_now = false;
 static bool revert_requested = false;
 static int8_t reset_mode_requested = -1;
-static bool spk_active = false;
-static bool mic_active = false;
-static bool chat_active = false;
-static bool suspended = false;
+static char save_slot_name_override[DSP_PROFILE_NAME_LEN];
+static bool save_slot_has_name = false;
+// Shared with USBCTRL_IRQ (tud_event_hook_cb / set_itf callbacks): must be volatile.
+static volatile bool spk_active = false;
+static volatile bool mic_active = false;
+static volatile bool chat_active = false;
+static volatile bool suspended = false;
 static volatile uint8_t usb_bus_reset_req = 0; // bit0=reset pending, bit1=count bus reset
 static bool timed_out = false;
 static int16_t win_vol_q8[3] = {0, 0, 0};
@@ -157,6 +162,7 @@ static void disarm_uart_tx_pin(void) {
     tx_uart_pin_armed = false;
     prev_mic_stream_active = false;
     pending_mic_end_pkt = false;
+    s2mic_pacing_active = false;
     dsp_chat_set_uart_stream_active(&mixer, false);
 }
 
@@ -184,6 +190,9 @@ static void arm_uart_tx_pin_if_locked(uint32_t now) {
 
 static void uart_dma_start(void) {
     safe_abort_dma_channel(uart_dma_ch);
+    // Drain only after the RX DMA is stopped so it cannot race the CPU for UART0->DR.
+    while (uart_is_readable(uart0)) (void)uart_get_hw(uart0)->dr;
+    uart_get_hw(uart0)->rsr = 0;
     dma_channel_config c = dma_channel_get_default_config((uint)uart_dma_ch);
     channel_config_set_transfer_data_size(&c, DMA_SIZE_16);
     channel_config_set_read_increment(&c, false);
@@ -211,11 +220,10 @@ static void uart_rx_setup(void) {
     uart_dma_start();
 }
 
-// Re-synchronize RX UART ring after a Flash erase/program stall without dropping GP0 TX
+// Re-synchronize RX UART ring after a Flash erase/program stall without dropping GP0 TX.
+// The link-lock flag is kept (1.2 s silence timeout still disarms) so an in-call mic stream is not cut.
 static void uart_rx_resync_after_flash(void) {
-    while (uart_is_readable(uart0)) (void)uart_get_hw(uart0)->dr;
-    uart_get_hw(uart0)->rsr = 0;
-    rx_parser_reset(&parser);
+    parser.used = 0;
     rx_usb_flush(&mic);
     dsp_sw_flush(&mixer);
     uart_dma_start();
@@ -419,18 +427,32 @@ static void uart_poll(void) {
 #define S2MIC_FLAG_USB_ENABLE 0x0010u
 #define S2MIC_FLAG_CFG_VALID  0x0020u
 
+static bool win_mask_all_muted(uint8_t mask) {
+    return (mask & 1u) != 0u || (mask & 6u) == 6u;
+}
+
+// Effective Windows volume shown in diagnostics: master + louder of L/R, in centi-dB.
+static int16_t win_eff_vol_db_x100(const int32_t v[3]) {
+    int32_t side = v[1] > v[2] ? v[1] : v[2];
+    int32_t db = v[0] + side;
+    if (db < -6000) db = -6000;
+    if (db > 0) db = 0;
+    return (int16_t)db;
+}
+
 static void reverse_uart_poll(uint32_t now) {
     if (!tx_uart_pin_armed || uart_tx_dma_ch < 0) return;
 
     uint16_t cfg_flags = S2MIC_FLAG_CFG_VALID | (profile_store.mic_send_enabled ? S2MIC_FLAG_USB_ENABLE : 0u);
     bool tx_mic_host_active = parser.locked && ((source_state & 0x0200u) != 0u);
     bool user_mic_unmuted = ((mixer.params.user_mute_mask & DSP_MUTE_MIC_SEND) == 0u) &&
-                            ((mixer.params.chat_win_mute_mask & 1u) == 0u);
+                            !win_mask_all_muted(mixer.params.chat_win_mute_mask);
     bool want_stream = profile_store.mic_send_enabled && chat_active && !suspended && user_mic_unmuted && tx_mic_host_active;
 
     if (prev_mic_stream_active && !want_stream) {
         pending_mic_end_pkt = true;
     }
+    if (!want_stream) s2mic_pacing_active = false;
     prev_mic_stream_active = want_stream;
     dsp_chat_set_uart_stream_active(&mixer, want_stream);
 
@@ -447,15 +469,24 @@ static void reverse_uart_poll(uint32_t now) {
     }
 
     if (want_stream) {
-        uint8_t mono_pcm[DSP_S2MIC_MAX_PCM];
-        unsigned pcm_bytes = dsp_chat_pop_mono_packet(&mixer, mono_pcm);
-        if (pcm_bytes > 0u) {
-            unsigned len = dsp_s2mic_encode(s2mic_wire, 1u, (uint16_t)(1u | cfg_flags), s2mic_seq++, mono_pcm, (uint16_t)pcm_bytes);
-            dma_channel_set_read_addr((uint)uart_tx_dma_ch, s2mic_wire, false);
-            dma_channel_set_trans_count((uint)uart_tx_dma_ch, len, true);
-            s2mic_audio_pkts++;
-            last_s2mic_tx_us = now;
-            return;
+        // USB OUT delivers 48 frames every 1 ms; pace packets at 1 ms so the ring keeps a 47/48/49 cushion
+        // instead of being drained into 48/47/1-sample bursts.
+        bool due = !s2mic_pacing_active || (uint32_t)(now - last_s2mic_audio_us) >= 1000u;
+        if (due) {
+            uint8_t mono_pcm[DSP_S2MIC_MAX_PCM];
+            unsigned pcm_bytes = dsp_chat_pop_mono_packet(&mixer, mono_pcm);
+            if (pcm_bytes > 0u) {
+                unsigned len = dsp_s2mic_encode(s2mic_wire, 1u, (uint16_t)(1u | cfg_flags), s2mic_seq++, mono_pcm, (uint16_t)pcm_bytes);
+                dma_channel_set_read_addr((uint)uart_tx_dma_ch, s2mic_wire, false);
+                dma_channel_set_trans_count((uint)uart_tx_dma_ch, len, true);
+                s2mic_audio_pkts++;
+                last_s2mic_tx_us = now;
+                if (!s2mic_pacing_active || (uint32_t)(now - last_s2mic_audio_us) >= 2000u) last_s2mic_audio_us = now;
+                else last_s2mic_audio_us += 1000u;
+                s2mic_pacing_active = true;
+                return;
+            }
+            s2mic_pacing_active = false;
         }
     }
 
@@ -475,8 +506,13 @@ static void pio_clock_servo_poll(uint32_t now) {
     last_servo_us = now;
 
     int32_t delta = 0;
-    if (mixer.sw_primed) {
-        uint32_t lvl = dsp_sw_level(&mixer);
+    uint32_t irq = 0;
+    dsp_lock_irq(&irq);
+    bool sw_primed_now = mixer.sw_primed;
+    uint32_t sw_lvl_now = dsp_sw_level(&mixer);
+    dsp_unlock_irq(irq);
+    if (sw_primed_now) {
+        uint32_t lvl = sw_lvl_now;
         sw_lvl_lp += 0.10f * ((float)lvl - sw_lvl_lp);
         float err = sw_lvl_lp - (float)DSP_SW_TARGET;
         if (err > 12.0f) {
@@ -863,11 +899,11 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, 
         int16_t pc_db     = (int16_t)mixer.params.pc_trim_db_x100;
         int16_t mic_db    = (int16_t)mixer.params.mic_send_db_x100;
         int16_t pre_db    = mixer.eq.preamp_db_x100;
-        int16_t wspk_db   = (int16_t)mixer.params.win_vol_db_x100[0];
-        int16_t wchat_db  = (int16_t)mixer.params.chat_win_vol_db_x100[0];
-        uint8_t wmute = (uint8_t)(((mixer.params.win_mute_mask != 0u) ? 1u : 0u) |
-                                  ((mic.mute_mask != 0u) ? 2u : 0u) |
-                                  ((mixer.params.chat_win_mute_mask != 0u) ? 4u : 0u));
+        int16_t wspk_db   = win_eff_vol_db_x100(mixer.params.win_vol_db_x100);
+        int16_t wchat_db  = win_eff_vol_db_x100(mixer.params.chat_win_vol_db_x100);
+        uint8_t wmute = (uint8_t)((win_mask_all_muted(mixer.params.win_mute_mask) ? 1u : 0u) |
+                                  (win_mask_all_muted(mic.mute_mask) ? 2u : 0u) |
+                                  (win_mask_all_muted(mixer.params.chat_win_mute_mask) ? 4u : 0u));
         uint32_t clips = mixer.clip_count;
         dsp_unlock_irq(irq);
 
@@ -899,9 +935,15 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, 
         put32(b + 56, selftest_line);
     } else if (hid_page == 1u) {
         memcpy(b + 8, profile_store.live_name, DSP_PROFILE_NAME_LEN);
-        put32(b + 40, dsp_sw_level(&mixer));
-        put32(b + 44, dsp_pc_level(&mixer));
-        put32(b + 48, rx_usb_level(&mic));
+        uint32_t irq1 = 0;
+        dsp_lock_irq(&irq1);
+        uint32_t sw_lvl = dsp_sw_level(&mixer);
+        uint32_t pc_lvl = dsp_pc_level(&mixer);
+        uint32_t mic_lvl = rx_usb_level(&mic);
+        dsp_unlock_irq(irq1);
+        put32(b + 40, sw_lvl);
+        put32(b + 44, pc_lvl);
+        put32(b + 48, mic_lvl);
         put32(b + 52, i2s_isr_max_us);
         put32(b + 56, loop_max_us);
     } else if (hid_page >= 2u && hid_page < 2u + DSP_PROFILE_SLOTS) {
@@ -942,10 +984,19 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, 
             put32(b + 56, dsp_crc32(crc_buf, sizeof(crc_buf)));
         }
     } else if (hid_page == 11u) {
+        uint32_t irq11 = 0;
+        dsp_lock_irq(&irq11);
+        uint32_t mic_received = mic.received;
+        uint32_t mic_underflow = mic.underflow;
+        uint32_t sw_underflows = mixer.sw_underflows;
+        uint32_t pc_underflows = mixer.pc_underflows;
+        uint32_t chat_underflows = mixer.chat.underflows;
+        uint32_t pc_step = mixer.pc_step_q16;
+        dsp_unlock_irq(irq11);
         uint32_t v[13] = {
             parser.audio, parser.status, parser.crc, s2mic_audio_pkts, s2mic_heartbeats,
-            mic.received, mic.underflow, mixer.sw_underflows, mixer.pc_underflows,
-            mixer.chat.underflows, pio_cur_div_256, mixer.pc_step_q16, bus_resets
+            mic_received, mic_underflow, sw_underflows, pc_underflows,
+            chat_underflows, pio_cur_div_256, pc_step, bus_resets
         };
         for (unsigned i = 0; i < 13u; i++) put32(b + 8u + i * 4u, v[i]);
     }
@@ -992,11 +1043,15 @@ void tud_hid_set_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, cons
             unsigned max_copy = len - 2u;
             if (max_copy > DSP_PROFILE_NAME_LEN - 1u) max_copy = DSP_PROFILE_NAME_LEN - 1u;
             memcpy(tmp, b + 2u, max_copy);
-            if (slot == profile_store.active_slot) {
+            if (b[1] == 0xffu) {
+                // Active-slot live name only (RAM): used by Peace '# Preset:' import before an explicit save.
                 flash_cfg_sanitize_name(profile_store.live_name, tmp, slot);
             } else {
                 flash_cfg_sanitize_name(profile_store.slots[slot].name, tmp, slot);
                 profile_store.slots[slot].crc32 = dsp_crc32((const uint8_t *)&profile_store.slots[slot], sizeof(pack_profile_t) - 4u);
+                if (slot == profile_store.active_slot) {
+                    memcpy(profile_store.live_name, profile_store.slots[slot].name, DSP_PROFILE_NAME_LEN);
+                }
                 save_store_only_requested = true;
             }
         }
@@ -1049,6 +1104,15 @@ void tud_hid_set_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, cons
         }
     } else if (b[0] == 0x50u && b[1] == 0xa5u) {
         uint8_t slot = (len >= 3u && b[2] < DSP_PROFILE_SLOTS) ? b[2] : profile_store.active_slot;
+        save_slot_has_name = false;
+        if (len >= 5u && b[3] == 1u) {
+            // Extended form: [0x50, 0xa5, slot, 1, name...] saves slot and name atomically.
+            memset(save_slot_name_override, 0, sizeof(save_slot_name_override));
+            unsigned max_copy = len - 4u;
+            if (max_copy > DSP_PROFILE_NAME_LEN - 1u) max_copy = DSP_PROFILE_NAME_LEN - 1u;
+            memcpy(save_slot_name_override, b + 4u, max_copy);
+            save_slot_has_name = (save_slot_name_override[0] != '\0');
+        }
         save_slot_requested = (int16_t)slot;
     } else if (b[0] == 0x51u && b[1] == 0xa5u) {
         revert_requested = true;
@@ -1061,7 +1125,8 @@ void tud_hid_set_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, cons
         dsp_unlock_irq(irq);
     } else if (b[0] == 0x7fu && len >= 2u && b[1] == 0xa5u) {
         gpio_put(PIN_AUDIO_MUTE, 0);
-        boot_requested = time_us_32();
+        uint32_t boot_t = time_us_32();
+        boot_requested = boot_t ? boot_t : 1u;
     }
 }
 
@@ -1211,9 +1276,10 @@ int main(void) {
             uint8_t slot = (uint8_t)save_slot_requested;
             save_slot_requested = -1;
             save_store_only_requested = false;
-            if (flash_cfg_save_slot(&profile_store, slot, &mixer)) {
+            if (flash_cfg_save_slot_named(&profile_store, slot, &mixer, save_slot_has_name ? save_slot_name_override : NULL)) {
                 flash_saves++;
             }
+            save_slot_has_name = false;
             uart_rx_resync_after_flash();
             loop_last = time_us_32();
         } else if (save_store_only_requested) {

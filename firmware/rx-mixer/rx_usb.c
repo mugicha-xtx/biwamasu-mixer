@@ -166,22 +166,32 @@ void rx_usb_set_vol_q8(rx_usb_audio_t *a, uint8_t ch, int16_t vol_q8) {
 }
 
 void rx_route_packet(rx_usb_audio_t *mic, dsp_mixer_t *mixer, const rx_packet_t *p) {
+    uint32_t irq = 0;
     if (p->type == 2) {
+        bool end_mark = false;
+        dsp_lock_irq(&irq);
         if (mic->have && p->session == mic->session && (p->flags & 8u)) {
             if (p->index > mic->expected) {
                 mic->tail_missing += (uint32_t)(p->index - mic->expected);
                 mic->source_errors++;
             }
             mic->ended = true;
-            if (mixer) dsp_sw_mark_ended(mixer);
+            end_mark = true;
         }
+        dsp_unlock_irq(irq);
+        if (end_mark && mixer) dsp_sw_mark_ended(mixer);
         return;
     }
 
+    // All mic-ring state is shared with the USB IN ISR (rx_usb_take); mutate it under the DSP lock.
+    // dsp_sw_* take the same lock themselves, so they run outside this critical section.
     unsigned n = p->size / 4u;
+    bool flush_sw = false;
+    bool duplicate = false;
+    dsp_lock_irq(&irq);
     if (!mic->have || p->session != mic->session) {
-        rx_usb_flush(mic);
-        if (mixer) dsp_sw_flush(mixer);
+        rx_usb_flush_unlocked(mic);
+        flush_sw = true;
         mic->have = true;
         mic->session = p->session;
         mic->expected = p->index;
@@ -190,41 +200,43 @@ void rx_route_packet(rx_usb_audio_t *mic, dsp_mixer_t *mixer, const rx_packet_t 
     }
     if (p->index < mic->expected) {
         mic->duplicates++;
-        return;
-    }
-    bool gap = (p->index != mic->expected) || (p->seq != mic->expected_seq);
-    if (p->index > mic->expected) mic->missing += (uint32_t)(p->index - mic->expected);
-    if (p->seq != mic->expected_seq) mic->sequence_errors++;
-    if (gap) {
-        rx_usb_flush(mic);
-        if (mixer) dsp_sw_flush(mixer);
-    }
-    if (p->flags & 6u) mic->source_errors++;
-    mic->ended = false;
-    mic->expected = p->index + n;
-    mic->expected_seq = p->seq + 1u;
-    mic->received += n;
+        duplicate = true;
+    } else {
+        bool gap = (p->index != mic->expected) || (p->seq != mic->expected_seq);
+        if (p->index > mic->expected) mic->missing += (uint32_t)(p->index - mic->expected);
+        if (p->seq != mic->expected_seq) mic->sequence_errors++;
+        if (gap) {
+            rx_usb_flush_unlocked(mic);
+            flush_sw = true;
+        }
+        if (p->flags & 6u) mic->source_errors++;
+        mic->ended = false;
+        mic->expected = p->index + n;
+        mic->expected_seq = p->seq + 1u;
+        mic->received += n;
 
-    // Always feed Switch headphone I2S path regardless of USB mic client state.
+        if (!mic->active) {
+            mic->discarded += n;
+        } else {
+            if (rx_usb_level(mic) + n > RX_HARD_HIGH) {
+                mic->overflow++;
+                rx_usb_flush_unlocked(mic);
+            }
+            for (unsigned i = 0; i < n; i++) {
+                memcpy(mic->pcm[(mic->write + i) % RX_CAPACITY], p->pcm + i * 4u, 4u);
+            }
+            mic->write += n;
+            unsigned level = rx_usb_level(mic);
+            if (level > mic->high) mic->high = level;
+        }
+    }
+    dsp_unlock_irq(irq);
+
     if (mixer) {
-        dsp_sw_push_s16le(mixer, p->pcm, n);
+        if (flush_sw) dsp_sw_flush(mixer);
+        // Always feed Switch headphone I2S path regardless of USB mic client state.
+        if (!duplicate) dsp_sw_push_s16le(mixer, p->pcm, n);
     }
-
-    if (!mic->active) {
-        mic->discarded += n;
-        return;
-    }
-    if (rx_usb_level(mic) + n > RX_HARD_HIGH) {
-        mic->overflow++;
-        rx_usb_flush(mic);
-    }
-    for (unsigned i = 0; i < n; i++) {
-        memcpy(mic->pcm[(mic->write + i) % RX_CAPACITY], p->pcm + i * 4u, 4u);
-    }
-    __atomic_thread_fence(__ATOMIC_RELEASE);
-    mic->write += n;
-    unsigned level = rx_usb_level(mic);
-    if (level > mic->high) mic->high = level;
 }
 
 unsigned rx_usb_take(rx_usb_audio_t *a, uint8_t out[196]) {
@@ -245,6 +257,7 @@ unsigned rx_usb_take(rx_usb_audio_t *a, uint8_t out[196]) {
         if (level) {
             n = level;
             a->partial_packets++;
+            if (!a->ended) a->underflow++;
         } else {
             if (!a->ended) a->underflow++;
             rx_usb_flush(a);
@@ -280,7 +293,8 @@ unsigned rx_usb_take(rx_usb_audio_t *a, uint8_t out[196]) {
     else if (n == 49u) a->large++;
     unsigned left = rx_usb_level(a);
     if (left < a->low) a->low = left;
-    if (!left) a->primed = false;
+    // Stay primed after a normal 47..49-frame take so a genuinely empty ring is counted as underflow next time.
+    if (!left && (a->ended || n < 47u)) a->primed = false;
     return n;
 }
 

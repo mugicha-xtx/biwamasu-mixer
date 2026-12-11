@@ -39,7 +39,7 @@
 - `dist/release/biwamasu-mixer-release.zip`（GitHub Releases 配布用アーカイブ。両 `.uf2`・`web/`・PowerShell CLI・設定見本・README・ハードウェア資料・配線画像・`SHA256SUMS.txt`・ライセンス一式を自動同梱）
 
 ### 再配布・GitHub Releases 公開時のライセンス同梱要件
-`THIRD_PARTY_NOTICES.md` の条件を満たすため、コンパイル済み `.uf2` バイナリを配布する際は以下を必ず同梱してください（`dist/biwamasu-mixer-release.zip` にはすべて自動同梱されます）：
+`THIRD_PARTY_NOTICES.md` の条件を満たすため、コンパイル済み `.uf2` バイナリを配布する際は以下を必ず同梱してください（`dist/release/biwamasu-mixer-release.zip` にはすべて自動同梱されます）：
 - `LICENSE`
 - `THIRD_PARTY_NOTICES.md`
 - `licenses/` フォルダ内の全ライセンス・著作権通知ファイル

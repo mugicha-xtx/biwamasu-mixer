@@ -41,3 +41,7 @@
 #if (BRIDGE_USB_PID == MIXER_USB_PID)
 #  error "BRIDGE_USB_PID and MIXER_USB_PID must be two distinct USB Product IDs."
 #endif
+
+#if (USB_VID >= 0xffffu) || (BRIDGE_USB_PID >= 0xffffu) || (MIXER_USB_PID >= 0xffffu)
+#  error "USB VID/PID must be in 0x0001..0xFFFE (0xFFFF is reserved)."
+#endif

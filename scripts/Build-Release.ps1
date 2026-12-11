@@ -75,6 +75,9 @@ if (!$DevTestIds -and $effVid -eq 0xcafe) {
 if ($effBridgePid -eq $effMixerPid) {
     throw "BRIDGE_USB_PID and MIXER_USB_PID must be distinct (both were 0x$('{0:x4}' -f $effBridgePid))."
 }
+if ($effVid -ge 0xffff -or $effBridgePid -ge 0xffff -or $effMixerPid -ge 0xffff) {
+    throw 'USB VID/PID must be in 0x0001..0xFFFE (0xFFFF is reserved).'
+}
 if (!$DevTestIds -and !$AllowDirty -and (Get-Command git -ErrorAction SilentlyContinue)) {
     $dirtyLines = git -C $root status --porcelain
     if ($dirtyLines) {
@@ -149,8 +152,10 @@ try {
     if ($LASTEXITCODE) { throw 'test_rx_dsp_arm.py failed' }
     & $python "$posixRoot/tests/test_web_tool.py"
     if ($LASTEXITCODE) { throw 'test_web_tool.py failed' }
+    # Validate the header only when it actually carries configured IDs; CLI-supplied IDs never touch the source tree.
+    $headerHasIds = ($headerVid -ne 0 -or $headerBridgePid -ne 0 -or $headerMixerPid -ne 0)
     $cleanArgs = @('--allow-build-dirs')
-    if (!$DevTestIds) { $cleanArgs += '--allow-configured-usb-ids' }
+    if ($headerHasIds) { $cleanArgs += '--allow-configured-usb-ids' }
     & $python "$posixRoot/tests/verify_release_clean.py" @cleanArgs
     if ($LASTEXITCODE) { throw 'verify_release_clean.py failed' }
     $null = & (Join-Path $root 'scripts/Control-BiwamasuMixer.ps1') -DevTestIds -CheckOnly
@@ -244,19 +249,29 @@ try {
     Get-ChildItem -LiteralPath (Join-Path $root 'licenses') -File |
         Copy-Item -Destination (Join-Path $bundleDir 'licenses') -Force
 
-    $stampedUsbIds = $usbIdsText `
-        -replace '(#define\s+USB_VID\s+)0x[0-9a-fA-F]+u?', "`${1}$('0x{0:x4}u' -f $effVid)" `
-        -replace '(#define\s+BRIDGE_USB_PID\s+)0x[0-9a-fA-F]+u?', "`${1}$('0x{0:x4}u' -f $effBridgePid)" `
-        -replace '(#define\s+MIXER_USB_PID\s+)0x[0-9a-fA-F]+u?', "`${1}$('0x{0:x4}u' -f $effMixerPid)"
+    # Stamp only the first (default) #define of each ID so the ALLOW_DEV_USB_IDS block keeps its dev values.
+    function Set-FirstUsbDefine([string]$text, [string]$name, [int]$value) {
+        $rx = [regex]::new("(#define\s+$name\s+)0x[0-9a-fA-F]+u?")
+        return $rx.Replace($text, ('${1}' + ('0x{0:x4}u' -f $value)), 1)
+    }
+    $stampedUsbIds = Set-FirstUsbDefine $usbIdsText 'USB_VID' $effVid
+    $stampedUsbIds = Set-FirstUsbDefine $stampedUsbIds 'BRIDGE_USB_PID' $effBridgePid
+    $stampedUsbIds = Set-FirstUsbDefine $stampedUsbIds 'MIXER_USB_PID' $effMixerPid
     [IO.File]::WriteAllText((Join-Path $bundleDir 'include/usb_ids.h'), $stampedUsbIds, [Text.UTF8Encoding]::new($false))
 
     $txHash = (Get-FileHash -LiteralPath $txUf2 -Algorithm SHA256).Hash.ToLowerInvariant()
     $rxHash = (Get-FileHash -LiteralPath $rxUf2 -Algorithm SHA256).Hash.ToLowerInvariant()
     $webHash = (Get-FileHash -LiteralPath (Join-Path $distWeb 'index.html') -Algorithm SHA256).Hash.ToLowerInvariant()
+    $webTxHash = (Get-FileHash -LiteralPath (Join-Path $distWeb 'biwamasu-mixer-tx.uf2') -Algorithm SHA256).Hash.ToLowerInvariant()
+    $webRxHash = (Get-FileHash -LiteralPath (Join-Path $distWeb 'biwamasu-mixer-rx.uf2') -Algorithm SHA256).Hash.ToLowerInvariant()
+    $cliHash = (Get-FileHash -LiteralPath (Join-Path $root 'scripts/Control-BiwamasuMixer.ps1') -Algorithm SHA256).Hash.ToLowerInvariant()
     $sumsLines = @(
         "$txHash  biwamasu-mixer-tx.uf2",
         "$rxHash  biwamasu-mixer-rx.uf2",
-        "$webHash  web/index.html"
+        "$webHash  web/index.html",
+        "$webTxHash  web/biwamasu-mixer-tx.uf2",
+        "$webRxHash  web/biwamasu-mixer-rx.uf2",
+        "$cliHash  scripts/Control-BiwamasuMixer.ps1"
     ) -join "`n"
     [IO.File]::WriteAllText((Join-Path $bundleDir 'SHA256SUMS.txt'), "$sumsLines`n", [Text.UTF8Encoding]::new($false))
 

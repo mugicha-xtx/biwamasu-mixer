@@ -7,6 +7,7 @@ import math
 import os
 import pathlib
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -14,7 +15,8 @@ import tempfile
 
 
 def ascii_path(p: pathlib.Path) -> pathlib.Path:
-    s = str(p.resolve())
+    # abspath (not resolve): resolve() on Windows expands a subst drive back to the non-ASCII real path.
+    s = os.path.abspath(str(p))
     if os.name == 'nt' and not s.isascii():
         buf = ctypes.create_unicode_buffer(1024)
         if ctypes.windll.kernel32.GetShortPathNameW(s, buf, 1024):
@@ -60,6 +62,16 @@ deps = pathlib.Path(os.environ.get('BRIDGE_DEPS_DIR', str(root / '.deps')))
 if not (deps / 'bin/arm-none-eabi-gcc.exe').exists():
     deps = root.parent / '.deps'
 deps = ascii_path(deps)
+
+
+def find_gcc() -> str:
+    local = deps / 'bin/arm-none-eabi-gcc.exe'
+    if local.exists():
+        return str(local)
+    found = shutil.which('arm-none-eabi-gcc')
+    if found:
+        return found
+    raise RuntimeError('arm-none-eabi-gcc not found. Run .\\scripts\\Setup-Toolchain.ps1 or add it to PATH.')
 
 peace_path = root / 'presets/sample-peace.txt'
 peace_text = peace_path.read_text(encoding='utf-8')
@@ -222,6 +234,31 @@ int full_m33_suite(void) {
     if (rebooted2.active_slot != 3u) return 9016;      // Must boot into Slot 3
     if (rebooted2.slots[0].master_db_x100 == -900) return 9017; // Unsaved edit on Slot 0 must NOT overwrite Slot 0
 
+    // 6. Name sanitizer drops stray continuation bytes / control characters and falls back to 'Profile N'
+    char nm1[DSP_PROFILE_NAME_LEN];
+    flash_cfg_sanitize_name(nm1, "A\\x80\\x80", 0u);
+    if (strlen(nm1) != 1u || nm1[0] != 'A') return 9020;
+    flash_cfg_sanitize_name(nm1, "A\\r\\nB", 0u);
+    if (strlen(nm1) != 1u || nm1[0] != 'A') return 9021;
+    flash_cfg_sanitize_name(nm1, "\\x80", 0u);
+    if (strlen(nm1) != 9u || nm1[8] != '1') return 9022;
+
+    // 7. Named save: copying to another slot keeps that slot's own name unless a name is given explicitly
+    memset(mock_xip_sectors, 0xff, sizeof(mock_xip_sectors));
+    static pack_profile_store_t st2;
+    flash_cfg_init_defaults(&st2);
+    dsp_mixer_init(&mx);
+    memset(st2.slots[2].name, 0, DSP_PROFILE_NAME_LEN);
+    memcpy(st2.slots[2].name, "Dest", 5);
+    memset(st2.live_name, 0, DSP_PROFILE_NAME_LEN);
+    memcpy(st2.live_name, "Src", 4);
+    if (!flash_cfg_save_slot_named(&st2, 2u, &mx, NULL)) return 9030;
+    if (memcmp(st2.slots[2].name, "Dest", 5) != 0 || st2.active_slot != 2u) return 9031;
+    if (!flash_cfg_save_slot_named(&st2, 2u, &mx, "Renamed")) return 9032;
+    if (memcmp(st2.slots[2].name, "Renamed", 8) != 0) return 9033;
+    if (memcmp(st2.live_name, "Renamed", 8) != 0) return 9034;
+    if (memcmp(st2.slots[0].name, "Profile 1", 10) != 0) return 9035;
+
     return 0;
 }
 ''', encoding='utf-8')
@@ -265,7 +302,7 @@ extern uint8_t mock_xip_sectors[2][4096];
 ''', encoding='utf-8')
 
     subprocess.run([
-        str(deps / 'bin/arm-none-eabi-gcc.exe'),
+        find_gcc(),
         '-mcpu=cortex-m33', '-mthumb', '-mfpu=fpv5-sp-d16', '-mfloat-abi=hard',
         '-O2', '-ffreestanding', '-nostdlib',
         '-Wall', '-Wextra', '-Werror', '-DSELFTEST_STANDALONE',

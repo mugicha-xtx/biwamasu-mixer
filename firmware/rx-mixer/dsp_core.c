@@ -101,6 +101,14 @@ DSP_INLINE_CRITICAL float dsp_flush_tiny(float x) {
     return (x > -1.0e-20f && x < 1.0e-20f) ? 0.0f : x;
 }
 
+// Snap to target once within 1e-5 so smoothing never stalls at 0.99999.. or lingers in subnormals.
+DSP_INLINE_CRITICAL float dsp_smooth_step(float cur, float target, float alpha) {
+    float diff = target - cur;
+    if (diff > -1.0e-5f && diff < 1.0e-5f) return target;
+    float next = cur + alpha * diff;
+    return (next == cur) ? target : next;
+}
+
 DSP_INLINE_CRITICAL uint16_t peak_u16_from_abs(float a) {
     if (a <= 0.0f) return 0u;
     if (a >= 1.0f) return 32768u;
@@ -115,10 +123,11 @@ bool dsp_float_sane(float x) {
 bool dsp_biquad_stable(const dsp_biquad_coeff_t *c) {
     if (!dsp_float_sane(c->b0) || !dsp_float_sane(c->b1) || !dsp_float_sane(c->b2) ||
         !dsp_float_sane(c->a1) || !dsp_float_sane(c->a2)) return false;
-    if (!(c->b0 > -20.0f && c->b0 < 20.0f &&
-          c->b1 > -20.0f && c->b1 < 20.0f &&
-          c->b2 > -20.0f && c->b2 < 20.0f &&
-          c->a1 > -20.0f && c->a1 < 20.0f)) return false;
+    // +24 dB shelves reach |b1| ~ 31.7; stability is decided by the poles (a1, a2) only.
+    if (!(c->b0 > -64.0f && c->b0 < 64.0f &&
+          c->b1 > -64.0f && c->b1 < 64.0f &&
+          c->b2 > -64.0f && c->b2 < 64.0f &&
+          c->a1 > -2.0f && c->a1 < 2.0f)) return false;
     if (!(c->a2 > -1.0f && c->a2 < 1.0f)) return false;
     float abs_a1 = c->a1 < 0.0f ? -c->a1 : c->a1;
     return (1.0f + c->a2) > abs_a1;
@@ -240,12 +249,11 @@ static void put_u32le(uint8_t *p, uint32_t v) {
     p[3] = (uint8_t)(v >> 24);
 }
 
+// volatile stores keep GCC from turning the clear into a Flash-resident memset() (Core 1 runs during Flash erase).
 DSP_INLINE_CRITICAL void zero_eq_states_inline(dsp_eq_t *eq) {
-    for (unsigned b = 0; b < DSP_EQ_BANDS; b++) {
-        eq->states[b].z1_l = 0.0f;
-        eq->states[b].z2_l = 0.0f;
-        eq->states[b].z1_r = 0.0f;
-        eq->states[b].z2_r = 0.0f;
+    volatile float *p = (volatile float *)eq->states;
+    for (unsigned i = 0; i < DSP_EQ_BANDS * 4u; i++) {
+        p[i] = 0.0f;
     }
 }
 
@@ -263,10 +271,11 @@ DSP_INLINE_CRITICAL void dsp_eq_apply_pending_resets(dsp_eq_t *eq) {
         eq->band_reset_mask = 0;
         for (unsigned b = 0; b < DSP_EQ_BANDS; b++) {
             if (mask & (uint16_t)(1u << b)) {
-                eq->states[b].z1_l = 0.0f;
-                eq->states[b].z2_l = 0.0f;
-                eq->states[b].z1_r = 0.0f;
-                eq->states[b].z2_r = 0.0f;
+                volatile float *p = (volatile float *)&eq->states[b];
+                p[0] = 0.0f;
+                p[1] = 0.0f;
+                p[2] = 0.0f;
+                p[3] = 0.0f;
             }
         }
     }
@@ -303,6 +312,7 @@ void dsp_eq_init_flat(dsp_eq_t *eq, bool enabled) {
     eq->preamp_linear = 1.0f;
     eq->cur_preamp = 1.0f;
     eq->cur_mix = enabled ? 1.0f : 0.0f;
+    eq->last_mix = eq->cur_mix;
     dsp_eq_default_defs(eq->defs);
     for (unsigned b = 0; b < DSP_EQ_BANDS; b++) {
         eq->coeffs[b] = (dsp_biquad_coeff_t){ 1.0f, 0.0f, 0.0f, 0.0f, 0.0f };
@@ -323,6 +333,13 @@ void dsp_eq_set_preamp_db_x100(dsp_eq_t *eq, int32_t preamp_db_x100) {
     dsp_unlock_irq(irq);
 }
 
+// Large jumps (enable flip, type change, Fc ratio > 1.5) would otherwise release stale z1/z2 as a click.
+static bool band_needs_state_reset(const dsp_eq_band_def_t *o, const dsp_eq_band_def_t *n) {
+    if (!o->enabled && !n->enabled) return false;
+    if (o->enabled != n->enabled || o->type != n->type) return true;
+    return n->fc_hz > o->fc_hz * 1.5f || o->fc_hz > n->fc_hz * 1.5f;
+}
+
 bool dsp_eq_set_band_def(dsp_eq_t *eq, unsigned band, const dsp_eq_band_def_t *def) {
     if (band >= DSP_EQ_BANDS || !def) return false;
     dsp_eq_band_def_t clean = *def;
@@ -332,6 +349,9 @@ bool dsp_eq_set_band_def(dsp_eq_t *eq, unsigned band, const dsp_eq_band_def_t *d
 
     uint32_t irq = 0;
     dsp_lock_irq(&irq);
+    if (band_needs_state_reset(&eq->defs[band], &clean)) {
+        eq->band_reset_mask |= (uint16_t)(1u << band);
+    }
     eq->defs[band] = clean;
     if (!coeff_equal(&eq->coeffs[band], &coeff)) {
         eq->coeffs[band] = coeff;
@@ -363,6 +383,9 @@ void dsp_eq_commit_defs(dsp_eq_t *eq, int32_t preamp_db_x100, const dsp_eq_band_
     eq->preamp_db_x100 = (int16_t)preamp_db_x100;
     eq->preamp_linear = lin;
     for (unsigned b = 0; b < DSP_EQ_BANDS; b++) {
+        if (band_needs_state_reset(&eq->defs[b], &clean_defs[b])) {
+            eq->band_reset_mask |= (uint16_t)(1u << b);
+        }
         eq->defs[b] = clean_defs[b];
         if (!coeff_equal(&eq->coeffs[b], &coeffs[b])) {
             eq->coeffs[b] = coeffs[b];
@@ -442,7 +465,7 @@ void dsp_mixer_set_params(dsp_mixer_t *m, const dsp_params_t *p) {
     bool turning_on = (!m->params.eq_enabled && p->eq_enabled);
     m->params = *p;
     m->eq.enabled = p->eq_enabled;
-    if (turning_on && m->eq.cur_mix <= 1.0e-4f) m->eq.reset_pending = true;
+    if (turning_on && m->eq.last_mix <= 1.0e-4f) m->eq.reset_pending = true;
     recompute_gains_unlocked(m);
     dsp_unlock_irq(irq);
 }
@@ -498,7 +521,7 @@ void dsp_mixer_set_eq_enabled(dsp_mixer_t *m, bool enabled) {
         bool turning_on = (!m->eq.enabled && enabled);
         m->eq.enabled = enabled;
         m->params.eq_enabled = enabled;
-        if (turning_on && m->eq.cur_mix <= 1.0e-4f) m->eq.reset_pending = true;
+        if (turning_on && m->eq.last_mix <= 1.0e-4f) m->eq.reset_pending = true;
     }
     dsp_unlock_irq(irq);
 }
@@ -507,8 +530,7 @@ void dsp_mixer_set_test_tone(dsp_mixer_t *m, bool enabled) {
     uint32_t irq = 0;
     dsp_lock_irq(&irq);
     m->test_tone_enabled = enabled;
-    m->tone_phase_l = 0;
-    m->tone_phase_r = 0;
+    m->tone_reset_pending = true; // Core 1 owns the phase accumulators
     dsp_unlock_irq(irq);
 }
 
@@ -747,20 +769,20 @@ unsigned dsp_chat_pop_mono_packet(dsp_mixer_t *m, uint8_t out_pcm[DSP_S2MIC_MAX_
     }
     unsigned want = (avail > DSP_CHAT_TARGET + 32u) ? 49u :
                     (avail < DSP_CHAT_TARGET - 32u) ? 47u : 48u;
-    unsigned take = avail < want ? avail : want;
-    if (take == 0u) {
+    if (avail < want) {
+        // Never emit a fragment: treat as underrun and re-prime.
         c->underflows++;
         dsp_chat_flush_unlocked(c);
         dsp_unlock_irq(irq);
         return 0u;
     }
+    unsigned take = want;
     uint32_t r = c->read;
     for (unsigned i = 0; i < take; i++) {
         put_u16le(out_pcm + i * 2u, (uint16_t)c->ring[(r + i) & DSP_RING_MASK]);
     }
     c->read = r + take;
     c->consumed += take;
-    if (c->write == c->read) c->primed = false;
     dsp_unlock_irq(irq);
     return take * 2u;
 }
@@ -830,6 +852,8 @@ void DSP_TIME_CRITICAL(dsp_render_i2s_block)(dsp_mixer_t *m, int32_t *out_i2s, u
     }
     dsp_eq_apply_pending_resets(&m->eq);
     tone_on = m->test_tone_enabled;
+    bool reset_tone = m->tone_reset_pending;
+    m->tone_reset_pending = false;
 
     uint32_t sw_avail = m->sw_write - m->sw_read;
     if (!m->sw_primed) {
@@ -912,6 +936,11 @@ void DSP_TIME_CRITICAL(dsp_render_i2s_block)(dsp_mixer_t *m, int32_t *out_i2s, u
     }
     dsp_unlock_irq(irq);
 
+    if (reset_tone) {
+        m->tone_phase_l = 0;
+        m->tone_phase_r = 0;
+    }
+
     const float inv_s16 = 1.0f / 32768.0f;
     const float out_scale = 2147483648.0f;
     const float target_pc_split = (eq_target_mode == DSP_EQ_TARGET_GAME_ONLY) ? 0.0f : 1.0f;
@@ -979,11 +1008,11 @@ void DSP_TIME_CRITICAL(dsp_render_i2s_block)(dsp_mixer_t *m, int32_t *out_i2s, u
         }
 
         // Smooth gains and EQ routing per sample
-        m->cur_game_gain += 0.004f * (g_game - m->cur_game_gain);
-        m->cur_pc_gain_l += 0.004f * (g_pc_l - m->cur_pc_gain_l);
-        m->cur_pc_gain_r += 0.004f * (g_pc_r - m->cur_pc_gain_r);
-        m->cur_master_gain += 0.004f * (g_master - m->cur_master_gain);
-        m->cur_pc_eq_split += 0.005f * (target_pc_split - m->cur_pc_eq_split);
+        m->cur_game_gain = dsp_smooth_step(m->cur_game_gain, g_game, 0.004f);
+        m->cur_pc_gain_l = dsp_smooth_step(m->cur_pc_gain_l, g_pc_l, 0.004f);
+        m->cur_pc_gain_r = dsp_smooth_step(m->cur_pc_gain_r, g_pc_r, 0.004f);
+        m->cur_master_gain = dsp_smooth_step(m->cur_master_gain, g_master, 0.004f);
+        m->cur_pc_eq_split = dsp_smooth_step(m->cur_pc_eq_split, target_pc_split, 0.005f);
 
         float game_bus_l = sw_l * m->cur_game_gain;
         float game_bus_r = sw_r * m->cur_game_gain;
@@ -1006,8 +1035,8 @@ void DSP_TIME_CRITICAL(dsp_render_i2s_block)(dsp_mixer_t *m, int32_t *out_i2s, u
         float bypass_r = pc_bus_r * (1.0f - split);
 
         float target_mix = eq_target_on ? 1.0f : 0.0f;
-        m->eq.cur_preamp += 0.010f * (g_preamp - m->eq.cur_preamp);
-        m->eq.cur_mix += 0.010f * (target_mix - m->eq.cur_mix);
+        m->eq.cur_preamp = dsp_smooth_step(m->eq.cur_preamp, g_preamp, 0.010f);
+        m->eq.cur_mix = dsp_smooth_step(m->eq.cur_mix, target_mix, 0.010f);
         if (eq_target_on || m->eq.cur_mix > 1.0e-4f) {
             float wet_l = eq_in_l;
             float wet_r = eq_in_r;
@@ -1074,6 +1103,7 @@ void DSP_TIME_CRITICAL(dsp_render_i2s_block)(dsp_mixer_t *m, int32_t *out_i2s, u
         m->pc_phase_q16 = pc_phase & 0xffffu;
     }
     m->clip_count += blk_clips;
+    m->eq.last_mix = m->eq.cur_mix;
     if (p_sw_l > m->meters.sw_l) m->meters.sw_l = p_sw_l;
     if (p_sw_r > m->meters.sw_r) m->meters.sw_r = p_sw_r;
     if (p_pc_l > m->meters.pc_l) m->meters.pc_l = p_pc_l;
