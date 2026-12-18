@@ -1,0 +1,118 @@
+{
+  "valid": [
+    {
+      "name": "apo_lsc_slope_10_8",
+      "isIni": false,
+      "body": "Filter 1: ON LSC 10.8 dB Fc 300 Hz Gain 5.0 dB\n",
+      "preampDb": 0.0,
+      "expectBands": [
+        { "kind": "LSC", "enabled": true, "fc": 300.0, "gain": 5.0, "q": 0.6694, "fcTol": 0.1, "qTol": 0.002 }
+      ]
+    },
+    {
+      "name": "apo_hsc_slope_6db_nospace",
+      "isIni": false,
+      "body": "Preamp: -2.0 dB\nFilter 1: ON HSC 6dB Fc 8000 Hz Gain -4.0 dB\n",
+      "preampDb": -2.0,
+      "expectBands": [
+        { "kind": "HSC", "enabled": true, "fc": 8000.0, "gain": -4.0, "q": 0.4967, "fcTol": 0.1, "qTol": 0.002 }
+      ]
+    },
+    {
+      "name": "apo_ls_corner_slope_6db",
+      "isIni": false,
+      "body": "Filter 1: ON LS 6 dB Fc 100 Hz Gain 6.0 dB\n",
+      "preampDb": 0.0,
+      "expectBands": [
+        { "kind": "LSC", "enabled": true, "fc": 141.2538, "gain": 6.0, "q": 0.4926, "fcTol": 0.2, "qTol": 0.002 }
+      ]
+    },
+    {
+      "name": "apo_ls_corner_q_vs_lsc_center_q",
+      "isIni": false,
+      "body": "Filter 1: ON LS Fc 100 Hz Gain 3.0 dB Q 0.71\nFilter 2: ON LSC Fc 100 Hz Gain 3.0 dB Q 0.71\n",
+      "preampDb": 0.0,
+      "expectBands": [
+        { "kind": "LSC", "enabled": true, "fc": 108.99, "gain": 3.0, "q": 0.71, "fcTol": 0.3, "qTol": 0.002 },
+        { "kind": "LSC", "enabled": true, "fc": 100.0, "gain": 3.0, "q": 0.71, "fcTol": 0.1, "qTol": 0.002 }
+      ]
+    },
+    {
+      "name": "apo_ls_default_center_s09",
+      "isIni": false,
+      "body": "Filter 1: ON LS Fc 100 Hz Gain 3.0 dB\n",
+      "preampDb": 0.0,
+      "expectBands": [
+        { "kind": "LSC", "enabled": true, "fc": 100.0, "gain": 3.0, "q": 0.6703, "fcTol": 0.1, "qTol": 0.002 }
+      ]
+    },
+    {
+      "name": "peace_ini_shelf_codes_4_8_14_16",
+      "isIni": true,
+      "body": "[General]\nPreAmp=-3.0\n[Frequencies]\nFrequency1=100\nFrequency2=300\nFrequency3=500\nFrequency4=100\n[Gains]\nGain1=3.5\nGain2=5.0\nGain3=4.0\nGain4=3.0\n[Qualities]\nQuality1=99.0\nQuality2=10.8\nQuality3=0.71\nQuality4=0.71\n[Filters]\nFilter1=4\nFilter2=8\nFilter3=14\nFilter4=16\n",
+      "preampDb": -3.0,
+      "expectBands": [
+        { "kind": "LSC", "enabled": true, "fc": 100.0, "gain": 3.5, "q": 0.6701, "fcTol": 0.1, "qTol": 0.002 },
+        { "kind": "LSC", "enabled": true, "fc": 300.0, "gain": 5.0, "q": 0.6694, "fcTol": 0.1, "qTol": 0.002 },
+        { "kind": "LSC", "enabled": true, "fc": 500.0, "gain": 4.0, "q": 0.71, "fcTol": 0.1, "qTol": 0.002 },
+        { "kind": "LSC", "enabled": true, "fc": 108.99, "gain": 3.0, "q": 0.71, "fcTol": 0.3, "qTol": 0.002 }
+      ]
+    },
+    {
+      "name": "peace_ini_disabled_lpf_is_ignored",
+      "isIni": true,
+      "body": "[Frequencies]\nFrequency1=8000\nFrequency2=1000\n[Gains]\nGain1=0\nGain2=2.0\n[Qualities]\nQuality1=0.707\nQuality2=1.41\n[Filters]\nFilter1=1\nFilter2=0\n[Disabled]\nDisabled1=1\n",
+      "preampDb": 0.0,
+      "expectBands": [
+        { "kind": "PK", "enabled": true, "fc": 1000.0, "gain": 2.0, "q": 1.41, "fcTol": 0.1, "qTol": 0.002 }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "name": "peace_ini_active_lpf_zero_gain_must_reject",
+      "isIni": true,
+      "body": "[Frequencies]\nFrequency1=8000\nFrequency2=1000\n[Gains]\nGain1=0\nGain2=2.0\n[Qualities]\nQuality1=0.707\nQuality2=1.41\n[Filters]\nFilter1=1\nFilter2=0\n"
+    },
+    {
+      "name": "peace_ini_active_hpf_zero_gain_must_reject",
+      "isIni": true,
+      "body": "[Frequencies]\nFrequency1=80\n[Gains]\nGain1=0\n[Qualities]\nQuality1=0.707\n[Filters]\nFilter1=2\n"
+    },
+    {
+      "name": "peace_ini_butterworth_lp_must_reject",
+      "isIni": true,
+      "body": "[Frequencies]\nFrequency1=6000\n[Gains]\nGain1=0\n[Qualities]\nQuality1=4\n[Filters]\nFilter1=10\n"
+    },
+    {
+      "name": "peace_ini_unrepresentable_slope_72db",
+      "isIni": true,
+      "body": "[Frequencies]\nFrequency1=300\n[Gains]\nGain1=12.0\n[Qualities]\nQuality1=72.0\n[Filters]\nFilter1=8\n"
+    },
+    {
+      "name": "apo_lpq_must_reject",
+      "isIni": false,
+      "body": "Filter 1: ON LPQ Fc 8000 Hz Q 0.707\nFilter 2: ON PK Fc 1000 Hz Gain 2.0 dB Q 1.41\n"
+    },
+    {
+      "name": "apo_shelf_bw_oct_must_reject",
+      "isIni": false,
+      "body": "Filter 1: ON LSC Fc 100 Hz Gain 3.0 dB BW Oct 1.0\n"
+    },
+    {
+      "name": "apo_unrepresentable_slope_72db",
+      "isIni": false,
+      "body": "Filter 1: ON LSC 72 dB Fc 300 Hz Gain 12.0 dB\n"
+    },
+    {
+      "name": "apo_gain_out_of_range_must_reject",
+      "isIni": false,
+      "body": "Filter 1: ON PK Fc 1000 Hz Gain 30.0 dB Q 1.41\n"
+    },
+    {
+      "name": "apo_preamp_out_of_range_must_reject",
+      "isIni": false,
+      "body": "Preamp: -40.0 dB\nFilter 1: ON PK Fc 1000 Hz Gain 3.0 dB Q 1.41\n"
+    }
+  ]
+}

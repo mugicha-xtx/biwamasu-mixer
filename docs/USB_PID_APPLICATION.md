@@ -22,15 +22,21 @@
 #endif
 ```
 
-続けて PowerShell で以下を実行します（システム環境変数やレジストリは変更せず、すべて `.deps/` フォルダ内にポータブル展開されます）：
+続けて、`include/usb_ids.h` の変更をコミットしたうえで PowerShell から以下を実行します（`Build-Release.ps1` は未コミット変更がある状態での公開ビルドを安全のため拒否します。システム環境変数やレジストリは変更せず、依存ツールはすべて `.deps/` フォルダ内にポータブル展開されます）：
 
 ```powershell
-# 初回のみ依存ツール（Pico SDK 2.2.0 / TinyUSB / Arm GNU Toolchain 等）を .deps/ に取得・SHA-256検証
+# 1. 正規 USB ID を設定した include/usb_ids.h をコミットする
+git add include/usb_ids.h
+git commit -m "Configure official USB VID/PID"
+
+# 2. 初回のみ依存ツール（Pico SDK 2.2.0 / TinyUSB / Arm GNU Toolchain 等）を .deps/ に取得・SHA-256検証
 .\scripts\Setup-Toolchain.ps1
 
-# 単体テスト一式＋送信側・受信側の両ファームウェアをビルド＆自動検査し dist/ に出力
+# 3. 単体テスト一式＋送信側・受信側の両ファームウェアをビルド＆自動検査し dist/release/ に出力
 .\scripts\Build-Release.ps1
 ```
+
+（※ 一時的なローカル確認などで未コミット状態のまま試す場合のみ `-AllowDirty` スイッチを付けられますが、公開配布物の作成時は必ずコミット済み状態で実行してください。）
 
 完了すると `dist/release/` フォルダ内に以下の成果物と `SHA256SUMS.txt` が出力されます（実行ファイル `.exe` は一切含まれません）：
 - `dist/release/biwamasu-mixer-tx.uf2`（Switch 2 側 `Pico①` 用）

@@ -14,6 +14,7 @@
 extern const tusb_desc_device_t probe_device_descriptor;
 
 static bridge_queue_t queue;
+static bridge_queue_t pending_queue; // M-10: holds newly arrived PCM during session-start transition
 static bridge_mic_parser_t mic_parser;
 static bridge_mic_ring_t mic_ring;
 
@@ -33,9 +34,11 @@ typedef struct {
 
 static volatile state_t s;
 static volatile uint32_t last_mic_tx_us;
-static uint32_t baud, last_status, rx_poll_last, last_s2mic_us;
+static uint32_t baud, last_status, rx_poll_last;
+static uint64_t last_s2mic_us64 = 0;
 static uint32_t last_reported_link_bits = 0xffffffffu;
-static bool s2mic_ever = false;
+static bool s2mic_link_alive = false;
+static bool s2mic_mic_alive = false;
 static bool status_dirty = true;
 static int channel_tx = -1, channel_rx = -1, active = -1, ready = -1;
 static unsigned rx_cursor = 0, rx_prev_write = 0, rx_available = 0;
@@ -45,6 +48,8 @@ static bridge_pcm_t ready_meta;
 static uint32_t dma_started = 0;
 static uint32_t boot_requested = 0;
 static bool end_sent = false;
+static uint16_t last_hid_tag = 0;
+static uint32_t last_hid_crc = 0;
 
 volatile bool g_tx_usb_mic_enabled = false;
 static volatile bool desired_usb_mic = false;
@@ -61,6 +66,9 @@ static void safe_abort_dma(int ch) {
 
 static void rx_dma_start(void) {
     safe_abort_dma(channel_rx);
+    // #7: Drain residual UART0 RX FIFO bytes and clear sticky error flags after DMA stops.
+    while (uart_is_readable(uart0)) (void)uart_get_hw(uart0)->dr;
+    uart_get_hw(uart0)->rsr = 0;
     dma_channel_config cr = dma_channel_get_default_config((uint)channel_rx);
     channel_config_set_transfer_data_size(&cr, DMA_SIZE_16);
     channel_config_set_read_increment(&cr, false);
@@ -110,6 +118,10 @@ static void transition(uint8_t state, uint16_t reason) {
     s.target_state = state;
     s.flags |= reason;
     s.pending_flags |= reason;
+    if (state != 2u && state != 5u) {
+        bridge_pcm_t drop_p;
+        while (bridge_pop(&pending_queue, &drop_p)) {}
+    }
     restore_interrupts(irq);
 }
 
@@ -120,9 +132,12 @@ static state_t snapshot(void) {
     return x;
 }
 
-static uint32_t current_link_bits(uint32_t now) {
-    bool rx_ok = s2mic_ever && ((uint32_t)(now - last_s2mic_us) <= 1500000u);
-    return (rx_ok ? BRIDGE_LINK_BIT_RX_OK : 0u) |
+static uint32_t current_link_bits(uint64_t now64) {
+    // M-03: Latch expiration in 64-bit time so 32-bit timer wrap (~71m35s) never re-enables RX_OK.
+    if (s2mic_link_alive && (now64 - last_s2mic_us64) > 1500000u) {
+        s2mic_link_alive = false;
+    }
+    return (s2mic_link_alive ? BRIDGE_LINK_BIT_RX_OK : 0u) |
            (s.alt_mic && !s.suspended && g_tx_usb_mic_enabled ? BRIDGE_LINK_BIT_MIC_ACTIVE : 0u) |
            (g_tx_usb_mic_enabled ? BRIDGE_LINK_BIT_MIC_ENABLED : 0u);
 }
@@ -141,14 +156,17 @@ static void fill_tx_mic(void) {
 
 static void on_mic_uart_pkt(const bridge_mic_pkt_t *pkt, void *ctx) {
     (void)ctx;
-    last_s2mic_us = time_us_32();
-    s2mic_ever = true;
+    last_s2mic_us64 = time_us_64();
+    s2mic_link_alive = true;
+    s2mic_mic_alive = true;
     if ((pkt->flags & BRIDGE_MIC_FLAG_CFG_VALID) != 0u) {
         desired_usb_mic = (pkt->flags & BRIDGE_MIC_FLAG_USB_ENABLE) != 0u;
     }
     uint32_t irq = save_and_disable_interrupts();
     if (g_tx_usb_mic_enabled && pkt->type == 1u && pkt->size > 0u) {
-        bridge_mic_ring_push_unlocked(&mic_ring, pkt->pcm, pkt->size);
+        bridge_mic_ring_push_seq_unlocked(&mic_ring, pkt->seq, pkt->pcm, pkt->size);
+    } else if (pkt->type == 2u) {
+        bridge_mic_ring_note_ctrl_seq_unlocked(&mic_ring, pkt->seq, (pkt->flags & 2u) != 0u);
     }
     if (pkt->flags & 2u) {
         mic_ring.ended = true;
@@ -204,7 +222,7 @@ static void rx_poll(void) {
         bridge_mic_feed(&mic_parser, &byte, 1u, on_mic_uart_pkt, NULL);
     }
 
-    uint32_t lbits = current_link_bits(time_us_32());
+    uint32_t lbits = current_link_bits(time_us_64());
     if (lbits != last_reported_link_bits) {
         status_dirty = true;
     }
@@ -232,9 +250,10 @@ static void start_ready(void) {
 }
 
 static void status_packet(bool end) {
-    uint32_t now = time_us_32();
+    uint64_t now64 = time_us_64();
+    uint32_t now = (uint32_t)now64;
     state_t x = snapshot();
-    uint32_t lbits = current_link_bits(now);
+    uint32_t lbits = current_link_bits(now64);
     last_reported_link_bits = lbits;
     status_dirty = false;
 
@@ -284,6 +303,8 @@ static void pump(void) {
             return;
         }
         uint32_t irq = save_and_disable_interrupts();
+        uint64_t now64 = time_us_64();
+        uint32_t now32 = (uint32_t)now64;
         s.session++;
         if (!s.session) s.session = 1;
         s.index = 0;
@@ -292,7 +313,25 @@ static void pump(void) {
         s.state = s.target_state;
         s.flags = s.pending_flags;
         s.pending_flags = 0;
-        s.enabled = s.alt && (s.target_state == 2 || s.target_state == 5);
+        bool next_enabled = s.alt && (s.target_state == 2u || s.target_state == 5u);
+        // M-10: Replay PCM that arrived during the start-of-session transition into the new session.
+        bridge_pcm_t staged_p;
+        while (bridge_pop(&pending_queue, &staged_p)) {
+            if (!next_enabled || (uint32_t)(now32 - staged_p.us) >= 4000u) {
+                s.stale += staged_p.size / 4u;
+                continue;
+            }
+            staged_p.session = s.session;
+            staged_p.index = s.index;
+            staged_p.seq = s.seq++;
+            s.index += staged_p.size / 4u;
+            s.last_rx = now64;
+            s.state = 3;
+            if (!bridge_push(&queue, &staged_p)) {
+                s.qdrop += staged_p.size / 4u;
+            }
+        }
+        s.enabled = next_enabled;
         s.pending = false;
         restore_interrupts(irq);
         end_sent = false;
@@ -334,7 +373,21 @@ bool tud_audio_rx_done_isr(uint8_t port, uint16_t n, uint8_t func, uint8_t ep, u
     if (n > BRIDGE_PCM || n % 4u || tud_audio_available() != n) goto bad;
     if (tud_audio_read(p.pcm, n) != n || tud_audio_available() != 0u) goto bad;
     if (!n) { s.zlp++; goto done; }
-    if (!s.enabled) { s.boundary_drop += n / 4u; goto done; }
+    if (!s.enabled) {
+        if (s.pending && s.alt && (s.target_state == 2u || s.target_state == 5u)) {
+            p.session = 0;
+            p.index = 0;
+            p.seq = 0;
+            p.us = start;
+            p.size = n;
+            if (!bridge_push(&pending_queue, &p)) {
+                s.boundary_drop += n / 4u;
+            }
+        } else {
+            s.boundary_drop += n / 4u;
+        }
+        goto done;
+    }
     uint64_t now = time_us_64();
     if (s.last_rx && now - s.last_rx > 2000u) s.gaps++;
     p.session = s.session;
@@ -411,15 +464,15 @@ bool tud_audio_set_itf_cb(uint8_t port, const tusb_control_request_t *r) {
 bool tud_audio_set_itf_close_ep_cb(uint8_t port, const tusb_control_request_t *r) {
     (void)port;
     uint8_t itf = TU_U16_LOW(r->wIndex);
-    uint8_t alt = TU_U16_LOW(r->wValue);
-    if (itf == 1u && alt == 0u) {
+    // #9: Clean up the closing interface regardless of the incoming alt setting (handles alt=1 -> alt=1 resets).
+    if (itf == 1u) {
         uint32_t irq1 = save_and_disable_interrupts();
         s.alt = false;
         restore_interrupts(irq1);
         transition(1, 0);
         return true;
     }
-    if (itf == 2u && alt == 0u) {
+    if (itf == 2u) {
         uint32_t irq = save_and_disable_interrupts();
         s.alt_mic = false;
         mic_ring.active = false;
@@ -568,7 +621,7 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, 
     (void)itf;
     if (id || (type != HID_REPORT_TYPE_FEATURE && type != HID_REPORT_TYPE_INPUT)) return 0;
     state_t x = snapshot();
-    uint32_t lbits = current_link_bits(time_us_32());
+    uint32_t lbits = current_link_bits(time_us_64());
     uint8_t r[63] = {0};
     memcpy(r, "S2B5", 4);
     r[4] = 3;
@@ -596,8 +649,18 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, 
 
 void tud_hid_set_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, const uint8_t *b, uint16_t len) {
     (void)itf;
-    if (!id && (type == HID_REPORT_TYPE_FEATURE || type == HID_REPORT_TYPE_OUTPUT) &&
-        len >= 2u && b[0] == 0x7fu && b[1] == 0xa5u) {
+    // B-06: Require full 63-byte report with framing marker, fresh non-zero tag, and IEEE CRC32.
+    if (id || (type != HID_REPORT_TYPE_FEATURE && type != HID_REPORT_TYPE_OUTPUT) || len != 63u) return;
+    if (b[56] != 0xb2u) return;
+    uint16_t req_tag = (uint16_t)((uint16_t)b[57] | ((uint16_t)b[58] << 8));
+    uint32_t crc = (uint32_t)b[59] | ((uint32_t)b[60] << 8) |
+                   ((uint32_t)b[61] << 16) | ((uint32_t)b[62] << 24);
+    if (req_tag == 0u || bridge_crc(b, 59u) != crc) return;
+    if (req_tag == last_hid_tag && crc == last_hid_crc) return;
+    last_hid_tag = req_tag;
+    last_hid_crc = crc;
+
+    if (b[0] == 0x7fu && b[1] == 0xa5u) {
         uint32_t boot_t = time_us_32();
         boot_requested = boot_t ? boot_t : 1u;
     }
@@ -635,10 +698,14 @@ int main(void) {
         pump();
         tud_task();
 
-        uint32_t post_now = time_us_32();
+        uint64_t post_now64 = time_us_64();
+        uint32_t post_now = (uint32_t)post_now64;
 
         // Automatically revert to Speaker-Only when PC/Pico2 power is off or Jumper #2 is unplugged (>2s no S2MIC001)
-        if ((g_tx_usb_mic_enabled || desired_usb_mic) && (!s2mic_ever || (uint32_t)(post_now - last_s2mic_us) > 2000000u)) {
+        if (s2mic_mic_alive && (post_now64 - last_s2mic_us64) > 2000000u) {
+            s2mic_mic_alive = false;
+        }
+        if ((g_tx_usb_mic_enabled || desired_usb_mic) && !s2mic_mic_alive) {
             desired_usb_mic = false;
         }
 

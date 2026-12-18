@@ -24,6 +24,8 @@ _Static_assert(sizeof(pack_profile_t) == 256, "pack_profile_t must fit one 256-b
 typedef struct {
     uint8_t active_slot;
     bool mic_send_enabled;
+    uint8_t saved_active_slot;     // Last persisted active slot in Flash (P1-02 RAM/Flash separation)
+    bool saved_mic_send_enabled;   // Last persisted mic_send_enabled in Flash
     bool flash_loaded;
     uint8_t next_sector_idx; // 0 = 0x3FD000, 1 = 0x3FE000
     uint32_t seq;
@@ -41,5 +43,9 @@ void flash_cfg_capture_from_mixer(const pack_profile_store_t *store, const dsp_m
 bool flash_cfg_is_dirty(const pack_profile_store_t *store, const dsp_mixer_t *mixer);
 bool flash_cfg_save_slot(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer);
 // name_override: NULL/empty keeps the destination slot's own name (or live_name when saving the active slot).
+// Rejects slot >= DSP_PROFILE_SLOTS (returns false without modifying store or Flash).
 bool flash_cfg_save_slot_named(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer, const char *name_override);
+bool flash_cfg_save_slot_named_ex(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer,
+                                  const char *name_override, bool *out_did_write);
 bool flash_cfg_save_store(pack_profile_store_t *store);
+bool flash_cfg_save_store_ex(pack_profile_store_t *store, bool *out_did_write);

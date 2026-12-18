@@ -112,8 +112,10 @@ $oldPath = $env:PATH
 
 try {
     $asciiRoot = Map-AsciiPath $root
-    if ($resolvedDeps.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) {
-        $relDeps = $resolvedDeps.Substring($root.Length).TrimStart('\')
+    $rootWithSep = $root.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    if ($resolvedDeps.Equals($root, [StringComparison]::OrdinalIgnoreCase) -or
+        $resolvedDeps.StartsWith($rootWithSep, [StringComparison]::OrdinalIgnoreCase)) {
+        $relDeps = $resolvedDeps.Substring($root.Length).TrimStart('\', '/')
         $asciiDeps = Join-Path $asciiRoot $relDeps
     } else {
         $depsParent = Split-Path $resolvedDeps -Parent

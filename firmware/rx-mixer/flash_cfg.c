@@ -91,20 +91,37 @@ static bool profile_valid_and_clean(pack_profile_t *p, unsigned slot_idx) {
     if (p->crc32 != dsp_crc32((const uint8_t *)p, sizeof(*p) - sizeof(uint32_t))) return false;
     if (p->eq_enabled > 1u || p->eq_target > DSP_EQ_TARGET_GAME_ONLY) return false;
     if (p->master_db_x100 < DSP_MASTER_DB_MIN_X100 || p->master_db_x100 > DSP_MASTER_DB_MAX_X100) return false;
-    if (p->game_db_x100 < DSP_GAME_DB_MIN_X100 || p->game_db_x100 > DSP_GAME_DB_MAX_X100) return false;
-    if (p->pc_trim_db_x100 < DSP_PC_TRIM_DB_MIN_X100 || p->pc_trim_db_x100 > DSP_PC_TRIM_DB_MAX_X100) return false;
-    if (p->mic_send_db_x100 < DSP_MIC_SEND_DB_MIN_X100 || p->mic_send_db_x100 > DSP_MIC_SEND_DB_MAX_X100) return false;
     if (p->preamp_db_x100 < DSP_PREAMP_DB_MIN_X100 || p->preamp_db_x100 > DSP_PREAMP_DB_MAX_X100) return false;
+    // Accept legacy Flash trim bounds (-60..+25 dB) and clamp in-place to current -25..+25 dB so
+    // upgrading firmware preserves existing profiles without leaving them permanently dirty.
+    if (p->game_db_x100 < -6000 || p->game_db_x100 > 2500) return false;
+    if (p->pc_trim_db_x100 < -6000 || p->pc_trim_db_x100 > 2500) return false;
+    if (p->mic_send_db_x100 < -6000 || p->mic_send_db_x100 > 2500) return false;
+    bool dirty_fix = false;
+    if (p->game_db_x100 < DSP_GAME_DB_MIN_X100) { p->game_db_x100 = DSP_GAME_DB_MIN_X100; dirty_fix = true; }
+    else if (p->game_db_x100 > DSP_GAME_DB_MAX_X100) { p->game_db_x100 = DSP_GAME_DB_MAX_X100; dirty_fix = true; }
+    if (p->pc_trim_db_x100 < DSP_PC_TRIM_DB_MIN_X100) { p->pc_trim_db_x100 = DSP_PC_TRIM_DB_MIN_X100; dirty_fix = true; }
+    else if (p->pc_trim_db_x100 > DSP_PC_TRIM_DB_MAX_X100) { p->pc_trim_db_x100 = DSP_PC_TRIM_DB_MAX_X100; dirty_fix = true; }
+    if (p->mic_send_db_x100 < DSP_MIC_SEND_DB_MIN_X100) { p->mic_send_db_x100 = DSP_MIC_SEND_DB_MIN_X100; dirty_fix = true; }
+    else if (p->mic_send_db_x100 > DSP_MIC_SEND_DB_MAX_X100) { p->mic_send_db_x100 = DSP_MIC_SEND_DB_MAX_X100; dirty_fix = true; }
     for (unsigned b = 0; b < DSP_EQ_BANDS; b++) {
         dsp_eq_band_def_t d = p->bands[b];
-        dsp_biquad_coeff_t c;
-        if (!dsp_eq_band_def_sanitize(&d) || !dsp_compute_rbj_biquad(&d, &c)) return false;
+        dsp_svf_coeff_t c;
+        if (!dsp_eq_band_def_sanitize(&d) || !dsp_compute_svf(&d, &c)) return false;
+        // #10: Write sanitized band back so loaded store matches mixer capture and never stays permanently dirty.
+        if (memcmp(&d, &p->bands[b], sizeof(d)) != 0) {
+            p->bands[b] = d;
+            dirty_fix = true;
+        }
     }
     p->name[DSP_PROFILE_NAME_LEN - 1u] = '\0';
     char clean_name[DSP_PROFILE_NAME_LEN];
     flash_cfg_sanitize_name(clean_name, p->name, slot_idx);
     if (memcmp(clean_name, p->name, DSP_PROFILE_NAME_LEN) != 0) {
         memcpy(p->name, clean_name, DSP_PROFILE_NAME_LEN);
+        dirty_fix = true;
+    }
+    if (dirty_fix) {
         p->crc32 = dsp_crc32((const uint8_t *)p, sizeof(*p) - sizeof(uint32_t));
     }
     return true;
@@ -130,6 +147,8 @@ void flash_cfg_init_defaults(pack_profile_store_t *store) {
     memset(store, 0, sizeof(*store));
     store->active_slot = 0u;
     store->mic_send_enabled = false;
+    store->saved_active_slot = 0u;
+    store->saved_mic_send_enabled = false;
     store->flash_loaded = false;
     store->next_sector_idx = 0u;
     store->seq = 0u;
@@ -143,23 +162,27 @@ void flash_cfg_reset_all_keep_seq(pack_profile_store_t *store) {
     uint32_t prev_seq = store->seq;
     uint8_t prev_next = store->next_sector_idx;
     bool prev_loaded = store->flash_loaded;
+    uint8_t prev_saved_slot = store->saved_active_slot;
+    bool prev_saved_mic = store->saved_mic_send_enabled;
     flash_cfg_init_defaults(store);
     store->seq = prev_seq;
     store->next_sector_idx = prev_next;
     store->flash_loaded = prev_loaded;
+    store->saved_active_slot = prev_saved_slot;
+    store->saved_mic_send_enabled = prev_saved_mic;
 }
 
 void flash_cfg_apply_slot_to_mixer(pack_profile_store_t *store, uint8_t slot, dsp_mixer_t *mixer, bool instant_gains) {
-    if (slot >= DSP_PROFILE_SLOTS) slot = 0u;
+    if (slot >= DSP_PROFILE_SLOTS) return;
     store->active_slot = slot;
     const pack_profile_t *prof = &store->slots[slot];
     memcpy(store->live_name, prof->name, DSP_PROFILE_NAME_LEN);
 
-    dsp_eq_commit_defs(&mixer->eq, prof->preamp_db_x100, prof->bands);
-
     uint32_t irq = 0;
     dsp_lock_irq(&irq);
     dsp_params_t np = mixer->params;
+    dsp_unlock_irq(irq);
+
     np.master_db_x100 = prof->master_db_x100;
     np.game_db_x100 = prof->game_db_x100;
     np.pc_trim_db_x100 = prof->pc_trim_db_x100;
@@ -169,26 +192,9 @@ void flash_cfg_apply_slot_to_mixer(pack_profile_store_t *store, uint8_t slot, ds
     if (instant_gains) {
         np.user_mute_mask = 0u;
     }
-    mixer->params = np;
-    mixer->eq.enabled = np.eq_enabled;
-    if (instant_gains) {
-        mixer->eq.reset_pending = true;
-        mixer->eq.cur_preamp = mixer->eq.preamp_linear;
-        mixer->eq.cur_mix = np.eq_enabled ? 1.0f : 0.0f;
-        mixer->eq.last_mix = mixer->eq.cur_mix;
-        mixer->cur_pc_eq_split = (np.eq_target == DSP_EQ_TARGET_GAME_ONLY) ? 0.0f : 1.0f;
-    }
-    dsp_unlock_irq(irq);
 
-    dsp_mixer_recompute_gains(mixer);
-    if (instant_gains) {
-        dsp_lock_irq(&irq);
-        mixer->cur_game_gain = mixer->target_game_gain;
-        mixer->cur_pc_gain_l = mixer->target_pc_gain_l;
-        mixer->cur_pc_gain_r = mixer->target_pc_gain_r;
-        mixer->cur_master_gain = mixer->target_master_gain;
-        dsp_unlock_irq(irq);
-    }
+    // Atomically commit params, eq_enabled, preamp, and band defs together (prevents A-03 / A-04).
+    dsp_mixer_apply_profile_atomic(mixer, &np, prof->preamp_db_x100, prof->bands, instant_gains);
 }
 
 bool flash_cfg_load_store(pack_profile_store_t *store, dsp_mixer_t *mixer) {
@@ -226,6 +232,8 @@ bool flash_cfg_load_store(pack_profile_store_t *store, dsp_mixer_t *mixer) {
         memcpy(store->slots, slots_a, sizeof(store->slots));
     }
 
+    store->saved_active_slot = store->active_slot;
+    store->saved_mic_send_enabled = store->mic_send_enabled;
     store->flash_loaded = true;
     flash_cfg_apply_slot_to_mixer(store, store->active_slot, mixer, true);
     return true;
@@ -257,6 +265,10 @@ void flash_cfg_capture_from_mixer(const pack_profile_store_t *store, const dsp_m
 
 bool flash_cfg_is_dirty(const pack_profile_store_t *store, const dsp_mixer_t *mixer) {
     if (store->active_slot >= DSP_PROFILE_SLOTS) return false;
+    if (store->active_slot != store->saved_active_slot ||
+        store->mic_send_enabled != store->saved_mic_send_enabled) {
+        return true;
+    }
     pack_profile_t cur;
     flash_cfg_capture_from_mixer(store, mixer, &cur);
     return memcmp(&cur, &store->slots[store->active_slot], sizeof(pack_profile_t)) != 0;
@@ -273,7 +285,24 @@ static void __no_inline_not_in_flash_func(commit_journal_sector)(uint32_t sector
     restore_interrupts(irq);
 }
 
-bool flash_cfg_save_store(pack_profile_store_t *store) {
+static bool current_flash_matches(const pack_profile_store_t *store, const uint8_t *sector_buf) {
+    if (!store->flash_loaded) return false;
+    uint32_t cur_off = ((store->next_sector_idx ^ 1u) == 0u) ? SECTOR_A_OFFSET : SECTOR_B_OFFSET;
+    const uint8_t *base = (const uint8_t *)(XIP_BASE + cur_off);
+    pack_journal_hdr_t existing_hdr;
+    memcpy(&existing_hdr, base, sizeof(existing_hdr));
+    if (existing_hdr.magic != JOURNAL_MAGIC || existing_hdr.version != JOURNAL_VERSION) return false;
+    if (existing_hdr.crc32 != dsp_crc32((const uint8_t *)&existing_hdr, sizeof(existing_hdr) - sizeof(uint32_t))) return false;
+    if (existing_hdr.active_slot != store->active_slot) return false;
+    if (existing_hdr.mic_send_enabled != (store->mic_send_enabled ? 1u : 0u)) return false;
+    if (existing_hdr.slot_valid_mask != ((1u << DSP_PROFILE_SLOTS) - 1u)) return false;
+    return memcmp(base + FLASH_PAGE_SIZE, sector_buf + FLASH_PAGE_SIZE, DSP_PROFILE_SLOTS * FLASH_PAGE_SIZE) == 0;
+}
+
+bool flash_cfg_save_store_ex(pack_profile_store_t *store, bool *out_did_write) {
+    if (out_did_write) *out_did_write = false;
+    if (store->active_slot >= DSP_PROFILE_SLOTS) return false;
+
     static uint8_t sector_buf[JOURNAL_PAGES * FLASH_PAGE_SIZE];
     pack_journal_hdr_t hdr;
     memset(&hdr, 0, sizeof(hdr));
@@ -292,8 +321,17 @@ bool flash_cfg_save_store(pack_profile_store_t *store) {
     hdr.crc32 = dsp_crc32((const uint8_t *)&hdr, sizeof(hdr) - sizeof(uint32_t));
     memcpy(sector_buf, &hdr, sizeof(hdr));
 
+    // M-01: Skip Flash erase & program when active XIP sector already stores identical content.
+    if (current_flash_matches(store, sector_buf)) {
+        store->saved_active_slot = store->active_slot;
+        store->saved_mic_send_enabled = store->mic_send_enabled;
+        return true;
+    }
+
     uint32_t target_off = (store->next_sector_idx == 0u) ? SECTOR_A_OFFSET : SECTOR_B_OFFSET;
     commit_journal_sector(target_off, sector_buf);
+    // #7: XIP and Core 0 stalled during erase/program regardless of readback outcome, so notify caller first.
+    if (out_did_write) *out_did_write = true;
 
     // Verify readback from XIP before advancing generation or marking clean
     if (memcmp((const void *)(XIP_BASE + target_off), sector_buf, sizeof(sector_buf)) != 0) {
@@ -302,16 +340,25 @@ bool flash_cfg_save_store(pack_profile_store_t *store) {
 
     store->seq = hdr.seq;
     store->next_sector_idx ^= 1u;
+    store->saved_active_slot = store->active_slot;
+    store->saved_mic_send_enabled = store->mic_send_enabled;
     store->flash_loaded = true;
     return true;
+}
+
+bool flash_cfg_save_store(pack_profile_store_t *store) {
+    return flash_cfg_save_store_ex(store, NULL);
 }
 
 bool flash_cfg_save_slot(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer) {
     return flash_cfg_save_slot_named(store, slot, mixer, NULL);
 }
 
-bool flash_cfg_save_slot_named(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer, const char *name_override) {
-    if (slot >= DSP_PROFILE_SLOTS) slot = store->active_slot;
+bool flash_cfg_save_slot_named_ex(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer,
+                                  const char *name_override, bool *out_did_write) {
+    if (out_did_write) *out_did_write = false;
+    // B-07: Reject invalid destination slot rather than falling back to active_slot.
+    if (slot >= DSP_PROFILE_SLOTS) return false;
     static pack_profile_store_t cand;
     cand = *store;
     pack_profile_t captured;
@@ -326,9 +373,13 @@ bool flash_cfg_save_slot_named(pack_profile_store_t *store, uint8_t slot, const 
     cand.active_slot = slot;
     cand.slots[slot] = captured;
     memcpy(cand.live_name, captured.name, DSP_PROFILE_NAME_LEN);
-    if (!flash_cfg_save_store(&cand)) {
+    if (!flash_cfg_save_store_ex(&cand, out_did_write)) {
         return false;
     }
     *store = cand;
     return true;
+}
+
+bool flash_cfg_save_slot_named(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer, const char *name_override) {
+    return flash_cfg_save_slot_named_ex(store, slot, mixer, name_override, NULL);
 }

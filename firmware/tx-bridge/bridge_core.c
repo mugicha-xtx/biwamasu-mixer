@@ -197,8 +197,31 @@ void bridge_mic_ring_flush_unlocked(bridge_mic_ring_t *r) {
     r->read = r->write;
     r->primed = false;
     r->ended = false;
+    r->have_seq = false;
+    r->last_sample = 0;
     r->prime_ticks = 0;
     r->low = BRIDGE_MIC_CAPACITY;
+}
+
+static void mic_push_conceal_samples_unlocked(bridge_mic_ring_t *r, unsigned count) {
+    if (!count || !r->active) return;
+    unsigned lvl = bridge_mic_ring_level(r);
+    if (lvl + count > BRIDGE_MIC_HARD_HIGH) {
+        r->overflows++;
+        bridge_mic_ring_flush_unlocked(r);
+        return;
+    }
+    int16_t tail = r->last_sample;
+    uint32_t w = r->write;
+    for (unsigned i = 0; i < count; i++) {
+        tail = (int16_t)((tail * 7) / 8);
+        r->samples[(w + i) & BRIDGE_MIC_MASK] = tail;
+    }
+    r->last_sample = tail;
+    r->write = w + count;
+    r->received += count;
+    lvl = bridge_mic_ring_level(r);
+    if (lvl > r->high) r->high = lvl;
 }
 
 void bridge_mic_ring_push_unlocked(bridge_mic_ring_t *r, const uint8_t *pcm, unsigned size) {
@@ -211,13 +234,64 @@ void bridge_mic_ring_push_unlocked(bridge_mic_ring_t *r, const uint8_t *pcm, uns
         bridge_mic_ring_flush_unlocked(r);
     }
     uint32_t w = r->write;
+    int16_t last = 0;
     for (unsigned i = 0; i < samples; i++) {
-        r->samples[(w + i) & BRIDGE_MIC_MASK] = (int16_t)get_u16le(pcm + i * 2u);
+        last = (int16_t)get_u16le(pcm + i * 2u);
+        r->samples[(w + i) & BRIDGE_MIC_MASK] = last;
     }
+    r->last_sample = last;
     r->write = w + samples;
     r->received += samples;
     lvl = bridge_mic_ring_level(r);
     if (lvl > r->high) r->high = lvl;
+}
+
+// #8: Validate control-frame sequence numbers against active stream before advancing expected_seq.
+void bridge_mic_ring_note_ctrl_seq_unlocked(bridge_mic_ring_t *r, uint16_t seq, bool is_end) {
+    if (r->have_seq) {
+        uint16_t diff = (uint16_t)(seq - r->expected_seq);
+        if (diff >= 0x8000u) {
+            return; // Stale or duplicate control frame: never rewind expected_seq or terminate active stream.
+        }
+        if (is_end) {
+            r->expected_seq = (uint16_t)(seq + 1u);
+            r->ended = true;
+            r->have_seq = false;
+            return;
+        }
+        if (diff <= 4u) {
+            r->expected_seq = (uint16_t)(seq + 1u);
+        }
+        return;
+    }
+    r->expected_seq = (uint16_t)(seq + 1u);
+    if (is_end) {
+        r->ended = true;
+    }
+}
+
+// M-02: Validate reverse-mic S2MIC001 sequence numbers and conceal short packet loss with smooth decay
+// instead of stitching audio directly across a missing packet gap.
+void bridge_mic_ring_push_seq_unlocked(bridge_mic_ring_t *r, uint16_t seq, const uint8_t *pcm, unsigned size) {
+    unsigned samples = size / 2u;
+    if (!samples || !r->active) return;
+    if (r->have_seq) {
+        uint16_t diff = (uint16_t)(seq - r->expected_seq);
+        if (diff >= 0x8000u) {
+            r->seq_errors++;
+            return; // Duplicate or reordered old packet
+        }
+        if (diff > 4u) {
+            r->seq_errors++;
+            bridge_mic_ring_flush_unlocked(r);
+        } else if (diff >= 1u) {
+            r->seq_errors++;
+            mic_push_conceal_samples_unlocked(r, (unsigned)diff * 48u);
+        }
+    }
+    r->expected_seq = (uint16_t)(seq + 1u);
+    r->have_seq = true;
+    bridge_mic_ring_push_unlocked(r, pcm, size);
 }
 
 void bridge_mic_ring_set_mute_unlocked(bridge_mic_ring_t *r, uint8_t ch, bool muted) {

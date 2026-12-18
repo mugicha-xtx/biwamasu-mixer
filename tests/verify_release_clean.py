@@ -32,9 +32,11 @@ required_files = [
     'tests/check_tx_artifact.py',
     'tests/check_rx_artifact.py',
     '.github/workflows/deploy-pages.yml',
+    '.github/workflows/ci-dev-build.yml',
     'tests/test_tx_bridge_arm.py',
     'tests/test_rx_dsp_arm.py',
     'tests/test_web_tool.py',
+    'tests/eq_import_cases.json',
     'images/overview.jpg',
     'images/wiring-2-omnibus.jpg',
     'images/wiring-2-pico1.jpg',
@@ -60,11 +62,13 @@ def assert_image_metadata_free(path: pathlib.Path, rel: str) -> None:
             assert pos < len(data), f'Truncated JPEG marker in {rel}'
             marker = data[pos]
             pos += 1
-            if marker == 0xda:  # SOS: walk entropy-coded scan stream cleanly until EOI
+            if marker == 0xda:  # SOS: walk entropy-coded scan stream until next marker (supports progressive JPEG)
                 saw_sos = True
                 assert pos + 2 <= len(data), f'Truncated SOS header in {rel}'
                 sos_len = struct.unpack('>H', data[pos:pos + 2])[0]
+                assert sos_len >= 2 and pos + sos_len <= len(data), f'Invalid SOS header length in {rel}'
                 pos += sos_len
+                ended_scan = False
                 while pos < len(data):
                     if data[pos] == 0xff:
                         assert pos + 1 < len(data), f'Truncated marker in JPEG scan data: {rel}'
@@ -75,13 +79,12 @@ def assert_image_metadata_free(path: pathlib.Path, rel: str) -> None:
                         if nxt == 0xff:
                             pos += 1
                             continue
-                        if nxt == 0xd9:
-                            pos += 2
-                            assert pos == len(data), f'Trailing bytes after JPEG EOI in {rel}'
-                            return
-                        raise AssertionError(f'Unexpected marker 0xFF{nxt:02X} inside scan data in {rel}')
+                        # Next JPEG marker reached (EOI 0xD9, or DHT/DQT/DRI/next SOS in progressive JPEGs):
+                        # hand control back to the outer marker loop so metadata markers are still checked.
+                        ended_scan = True
+                        break
                     pos += 1
-                raise AssertionError(f'Missing JPEG EOI in {rel}')
+                assert ended_scan, f'Missing JPEG EOI/marker after SOS in {rel}'
             elif marker == 0x00 or (0xd0 <= marker <= 0xd7):
                 continue
             elif marker == 0xd9:
@@ -138,8 +141,8 @@ if __name__ == '__main__':
             'Official release requires distinct USB IDs in 0x0001..0xFFFE (VID not 0xCAFE) in include/usb_ids.h'
         )
     else:
-        for symbol in ('USB_VID         0x0000u', 'BRIDGE_USB_PID  0x0000u', 'MIXER_USB_PID   0x0000u'):
-            assert symbol in usb_ids_txt, f'include/usb_ids.h must keep 0x0000u default before official allocation ({symbol})'
+        for macro in ('USB_VID', 'BRIDGE_USB_PID', 'MIXER_USB_PID'):
+            assert usb_defaults[macro] == 0, f'include/usb_ids.h must keep 0x0000u default before official allocation ({macro}=0x{usb_defaults[macro]:04x})'
 
     forbidden_binaries = {'.uf2', '.elf', '.bin', '.map', '.wav', '.zip', '.exe', '.dll', '.pdb'}
     image_exts = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.tiff', '.heic'}
@@ -190,7 +193,7 @@ if __name__ == '__main__':
         else:
             txt = p.read_text(encoding='utf-8')
 
-        if ext in spdx_exts or p.name in ('CMakeLists.txt', 'deploy-pages.yml'):
+        if ext in spdx_exts or p.name in ('CMakeLists.txt', 'deploy-pages.yml', 'ci-dev-build.yml'):
             head = txt[:240]
             assert 'SPDX-License-Identifier: MIT' in head, f'Missing SPDX header in {rel}'
             assert 'Copyright (c) 2026 mugicha_xtx' in head, f'Missing copyright header in {rel}'

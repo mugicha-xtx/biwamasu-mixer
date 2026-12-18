@@ -56,6 +56,7 @@ jobs:
             Copy-Item -LiteralPath "web/index.html" -Destination "_site/index.html" -Force
             Copy-Item -LiteralPath "LICENSE", "THIRD_PARTY_NOTICES.md" -Destination "_site" -Force
             Get-ChildItem -LiteralPath "licenses" -File | Copy-Item -Destination "_site/licenses" -Force
+            [IO.File]::WriteAllText("_site/fw-status.json", '{"uf2Hosted":false,"reason":"pending_official_pid"}' + "`n", [Text.UTF8Encoding]::new($false))
           }
 
       - name: Upload Pages artifact

@@ -17,6 +17,7 @@ shentsize, shnum = struct.unpack_from('<HH', elf, 46)
 sections = [struct.unpack_from('<10I', elf, shoff + i * shentsize) for i in range(shnum)]
 symbols = {}
 symbol_addresses = {}
+symbol_sizes = {}
 for s in sections:
     if s[1] != 2:
         continue
@@ -28,9 +29,13 @@ for s in sections:
             continue
         label = names[name:names.find(b'\0', name)].decode(errors='replace')
         symbol_addresses[label] = addr
+        symbol_sizes[label] = size
         section = sections[ndx]
-        start = section[4] + addr - section[3]
-        symbols[label] = elf[start:start + size]
+        if section[1] == 8:  # SHT_NOBITS (.bss): no file bytes, rely on st_size
+            symbols[label] = b''
+        else:
+            start = section[4] + addr - section[3]
+            symbols[label] = elf[start:start + size]
 
 assert 'cyw43_arch_init' not in symbols, 'Must target non-wireless Pico 2 H'
 assert 'flash_range_erase' not in symbols, 'tx-bridge must remain Flash-write-free (no flash_range_erase)'
@@ -95,9 +100,16 @@ assert device in payload, 'Device descriptor (with expected VID:PID) missing fro
 assert config in payload, 'Configuration descriptor missing from tx-bridge UF2'
 assert spk_cfg in payload, 'Speaker-only configuration descriptor missing from tx-bridge UF2'
 
+assert symbol_sizes.get('rx_ring', 0) == 4096, f"Unexpected rx_ring size: {symbol_sizes.get('rx_ring')}"
+
+bad_patterns = ('users\\', 'users/', ':\\users', ':/users', '/home/', 'desktop-', 'laptop-', 'c:/', 'c:\\', 's:/', 'r:/', 't:/')
 for s in re.findall(rb'[ -~]{4,}', payload):
     low = s.decode('ascii', 'ignore').lower()
-    for bad in ('users\\', 'users/', ':\\users', ':/users', '/home/', 'desktop-', 'laptop-', 'c:/', 'c:\\', 's:/', 'r:/', 't:/'):
+    for bad in bad_patterns:
         assert bad not in low, f'Unexpected string leak in UF2 payload: {s!r}'
+for s in re.findall(rb'(?:[ -~]\x00){4,}', payload):
+    low = s.decode('utf-16le', 'ignore').lower()
+    for bad in bad_patterns:
+        assert bad not in low, f'Unexpected UTF-16LE string leak in UF2 payload: {low!r}'
 
 print(f'PASS: tx-bridge VID=0x{exp_vid:04x} PID=0x{exp_pid:04x}, UAC1 Headset+HID {len(config)}B, {blocks} RP2350 UF2 blocks, 0 leaks')

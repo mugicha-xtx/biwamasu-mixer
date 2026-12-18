@@ -13,7 +13,7 @@ project(pico_audio_pack C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 
-add_executable(pico_audio_pack main.c dsp_core.c rx_usb.c flash_cfg.c selftest_pack.c usb_descriptors.c)
+add_executable(pico_audio_pack main.c dsp_core.c rx_usb.c flash_cfg.c hid_queue.c selftest_pack.c usb_descriptors.c)
 pico_generate_pio_header(pico_audio_pack ${CMAKE_CURRENT_LIST_DIR}/i2s_out.pio)
 target_include_directories(pico_audio_pack PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}

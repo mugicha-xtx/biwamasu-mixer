@@ -13,6 +13,8 @@ import subprocess
 import sys
 import tempfile
 
+sys.dont_write_bytecode = True
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WEB_HTML = ROOT / "web" / "index.html"
 SAMPLE_PEACE = ROOT / "presets" / "sample-peace.txt"
@@ -30,6 +32,7 @@ class DomInspector(html.parser.HTMLParser):
     def __init__(self):
         super().__init__()
         self.ids = set()
+        self.id_attrs = {}
         self.duplicate_ids = []
         self.csp = None
         self.external_attrs = []
@@ -44,6 +47,7 @@ class DomInspector(html.parser.HTMLParser):
             if el_id in self.ids:
                 self.duplicate_ids.append(el_id)
             self.ids.add(el_id)
+            self.id_attrs[el_id] = attr_map
 
         if tag == "meta" and attr_map.get("http-equiv", "").lower() == "content-security-policy":
             self.csp = attr_map.get("content", "")
@@ -158,9 +162,10 @@ const decodeName = (arr, from) => {
 
 function makeFakeMixer() {
   const fw = {
-    slot: 0, saves: 100, master: -4500, liveName: 'xm6',
+    slot: 0, saves: 100, lastOpId: 0, master: -4500, liveName: 'xm6',
+    micSend: false, obsActive: false, rxBcd: 0x0100,
     names: ['xm6', 'paraII', 'Profile 3', 'Profile 4', 'Profile 5', 'Profile 6'],
-    page: 0, cmds: [], failSwitch: false, delay: 3
+    page: 0, cmds: [], failSwitch: false, ignoreSwitch: false, ignoreSave: false, failSendOnce: false, delay: 3
   };
   const enc = (s) => Array.from(new TextEncoder().encode(s));
   function page(p) {
@@ -169,9 +174,13 @@ function makeFakeMixer() {
     buf.set([0x55, 0x41, 0x50, 0x32], 0);
     buf[4] = 2; buf[5] = p;
     if (p === 0) {
-      buf[6] = 0x08 | 0x10; buf[7] = fw.slot;
+      buf[6] = 0x08 | 0x10 | (fw.obsActive ? 0x01 : 0);
+      buf[7] = fw.slot;
       dv.setInt16(8, fw.master, true);
+      dv.setUint16(10, fw.lastOpId, true);
       dv.setUint32(48, fw.saves, true);
+      dv.setUint16(60, fw.rxBcd, true);
+      buf[62] = fw.micSend ? 0x02 : 0x00;
     } else if (p === 1) {
       buf.set(enc(fw.liveName), 8);
     } else if (p >= 2 && p <= 7) {
@@ -192,25 +201,40 @@ function makeFakeMixer() {
   const dev = {
     opened: true,
     fw,
+    close: async () => { dev.opened = false; },
     sendFeatureReport: async (_id, data) => {
       await sleep(fw.delay);
       const b = Array.from(data);
+      // B-06: verify 63-byte framing marker (0xB2) + non-zero tag + IEEE CRC32 on every command
+      assert.strictEqual(b.length, 63);
+      assert.strictEqual(b[56], 0xb2, 'HID command must include framing marker 0xB2');
+      const tag = b[57] | (b[58] << 8);
+      assert(tag !== 0, 'HID command tag must be non-zero');
+      const gotCrc = ((b[59]) | (b[60] << 8) | (b[61] << 16) | (b[62] << 24)) >>> 0;
+      assert.strictEqual(gotCrc, T.crc32Bytes(data, 59), 'HID command CRC32 mismatch');
+      if (fw.failSendOnce) { fw.failSendOnce = false; throw new Error('injected send error'); }
       fw.cmds.push(b);
       if (b[0] === 0x10) fw.page = b[1];
+      else if (b[0] === 0x21) { fw.micSend = b[1] === 1; }
       else if (b[0] === 0x30) {
         if (fw.failSwitch) throw new Error('boom');
-        if (b[1] !== fw.slot) { fw.slot = b[1]; fw.liveName = fw.names[fw.slot]; fw.saves++; }
+        if (!fw.ignoreSwitch && b[1] !== fw.slot) { fw.slot = b[1]; fw.liveName = fw.names[fw.slot]; }
       } else if (b[0] === 0x31) {
         const name = decodeName(b, 2);
         if (b[1] === 0xff) fw.liveName = name;
-        else { fw.names[b[1]] = name; if (b[1] === fw.slot) fw.liveName = name; fw.saves++; }
+        else if (!fw.ignoreSave) { fw.names[b[1]] = name; if (b[1] === fw.slot) fw.liveName = name; fw.saves++; fw.lastOpId = tag; }
       } else if (b[0] === 0x40) {
         fw.master = ((b[2] | (b[3] << 8)) << 16) >> 16;
       } else if (b[0] === 0x50) {
-        const slot = b[2] < 6 ? b[2] : fw.slot;
-        if (b[3] === 1 && b[4]) fw.names[slot] = decodeName(b, 4);
-        else if (slot === fw.slot) fw.names[slot] = fw.liveName;
-        fw.slot = slot; fw.liveName = fw.names[slot]; fw.saves++;
+        assert(b[2] < 6, 'B-07: invalid slot must never be sent');
+        if (!fw.ignoreSave) {
+          const slot = b[2];
+          if (b[3] === 1 && b[4]) fw.names[slot] = decodeName(b, 4);
+          else if (slot === fw.slot) fw.names[slot] = fw.liveName;
+          fw.slot = slot; fw.liveName = fw.names[slot]; fw.saves++; fw.lastOpId = tag;
+        }
+      } else if (b[0] === 0x52 && b[1] === 0xa5 && b[2] === 1) {
+        if (!fw.ignoreSave) { fw.slot = 0; fw.saves++; fw.lastOpId = tag; }
       }
     },
     receiveFeatureReport: async () => { await sleep(fw.delay); return page(fw.page); }
@@ -327,6 +351,13 @@ async function runHidRegression() {
   for (const bad of [
     'Filter 1: ON PK Fc 1000 Hz Gain abc dB Q 1.41',
     'Filter 1: ON PK Fc 1,5 Hz Gain 2.0 dB Q 1.41',
+    'Filter 1: ON PK Fc 1000 Hz Gain 0,024 dB Q 1.41',
+    'Preamp: -24,0 dB\nFilter 1: ON PK Fc 1000 Hz Gain 24.0 dB Q 1.41',
+    'If: true\nFilter 1: ON PK Fc 1000 Hz Gain 10.0 dB Q 1.41\nElse:\nFilter 2: ON PK Fc 1000 Hz Gain 10.0 dB Q 1.41\nEndIf:',
+    'Device: Headphones\nFilter 1: ON PK Fc 1000 Hz Gain 3.0 dB Q 1.41',
+    'Preamp -6.0 dB\nFilter 1: ON PK Fc 1000 Hz Gain 3.0 dB Q 1.41',
+    'Pre-amp: -6.0 dB\nFilter 1: ON PK Fc 1000 Hz Gain 3.0 dB Q 1.41',
+    'Filter 1 ON PK Fc 1000 Hz Gain 3.0 dB Q 1.41',
     'Filter 1: ON PK Fc 1000 Hz Gain 2.0 dB BW Oct 0',
     'Filter 1: ON PK Fc 1000 Hz Gain 2.0 dB Q ...',
     'Filter 1: ON HP Fc 80 Hz',
@@ -335,7 +366,14 @@ async function runHidRegression() {
     assert.throws(() => T.parseEqText(bad, false), undefined, `must reject: ${bad}`);
   }
 
-  // --- Peak search must not miss a narrow Q=20 peak near the band edges
+  // --- #18: Benign 'Device: all', fenced AI blocks with comments/prose, and .peace INI rejections
+  const devAll = T.parseEqText('```txt\n- 低音を整える設定\nDevice: all\nPreamp: -3.5 dB // headroom\nFilter 1: ON PK Fc 1000 Hz Gain 3.0 dB Q 1.41 // mid\n```\n', false);
+  assert.strictEqual(devAll.preampDb, -3.5);
+  assert.strictEqual(devAll.bands[0].fc, 1000);
+  assert.throws(() => T.parseEqText('[General]\nGraphicEQ=1\n[Frequencies]\nFrequency1=1000\n[Gains]\nGain1=3\n', true), /GraphicEQ/);
+  assert.throws(() => T.parseEqText('[Speakers]\nSpeakerId0=L\n[Frequencies]\nFrequency1=1000\n[Gains]\nGain1=3\n', true), /Speakers|スピーカー/);
+
+  // --- D-01 & #16: Peak search must not miss narrow Q=20, HSC 18kHz Q20, or sub-10 Hz LSC 10 Hz Q20 resonance
   const savedBands = T.state.bands.map(b => Object.assign({}, b));
   const savedPre = T.state.preampDb;
   T.state.preampDb = 0;
@@ -345,14 +383,408 @@ async function runHidRegression() {
     const pk = T.computeEqPeaks();
     assert(pk.rawPeak > 11.9, `peak at ${fc} Hz underestimated: ${pk.rawPeak}`);
   }
+  T.state.bands = T.state.bands.map(b => Object.assign({}, b, { enabled: false, gain: 0 }));
+  T.state.bands[10] = { type: 2, enabled: true, fc: 18000, gain: 6, q: 20 };
+  const hscPk = T.computeEqPeaks();
+  assert(hscPk.rawPeak > 26.02 && hscPk.rawPeak < 26.03, `D-01 HSC 18kHz Q20 resonance missed: ${hscPk.rawPeak}`);
+  T.state.bands = T.state.bands.map(b => Object.assign({}, b, { enabled: false, gain: 0 }));
+  T.state.bands[0] = { type: 1, enabled: true, fc: 10, gain: 24, q: 20 };
+  const lsc10Pk = T.computeEqPeaks();
+  assert(lsc10Pk.rawPeak > 36.0, `#16 LSC 10Hz +24dB Q20 sub-10Hz peak underestimated: ${lsc10Pk.rawPeak}`);
   T.state.bands = savedBands;
   T.state.preampDb = savedPre;
+
+  // --- M-04: Mic Send status reflects actual PCM streaming (ext bit 6), not just Switch2 mic alt=1
+  dev = makeFakeMixer();
+  T.state.dev = dev;
+  const p0Mute = new Uint8Array(63);
+  const dvMute = new DataView(p0Mute.buffer);
+  dvMute.setUint8(6, 0x08 | 0x10 | 0x20); // rxOk | txOk | swMic
+  dvMute.setUint8(62, 0x02 | (8 << 2));    // micSendEnabled=1, userMute mic=1, micStreaming=0
+  T.parsePage0(dvMute, false, false);
+  assert.strictEqual(T.state.links.micStreaming, false);
+  assert(elements.get('lblMicSendStatus').textContent.includes('ミュート'), 'M-04: muted mic must not show Sending');
+  dvMute.setUint8(62, 0x02 | 0x40);        // micSendEnabled=1, unmuted, micStreaming=1
+  T.parsePage0(dvMute, false, false);
+  assert.strictEqual(T.state.links.micStreaming, true);
+  assert(elements.get('lblMicSendStatus').textContent.includes('送信中'), 'M-04: active PCM must show Sending');
+
+  // --- C-01 / #11: HID cancel/absence must NEVER auto-flash or blindly fall through to an existing BOOTSEL board
+  {
+    const prevUsb = navigator.usb;
+    const prevHid = navigator.hid;
+    let usbRequested = false;
+    let openedOther = false;
+    const otherBoardInBootsel = {
+      vendorId: 0x2e8a, productId: 0x000f,
+      open: async () => { openedOther = true; throw new Error('must not auto-open wrong board'); }
+    };
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: Object.assign({}, navigator, {
+        hid: { getDevices: async () => [], requestDevice: async () => [] },
+        usb: {
+          getDevices: async () => [otherBoardInBootsel],
+          requestDevice: async () => { usbRequested = true; const e = new Error('cancel'); e.name = 'NotFoundError'; throw e; }
+        }
+      })
+    });
+    const txImg = Uint8Array.from(txRoleBytes);
+    await T.flashViaWebUsb(txImg.buffer, 'TX');
+    assert.strictEqual(openedOther, false, 'C-01: must never auto-flash existing BOOTSEL device when TX was not rebooted');
+    assert.strictEqual(usbRequested, false, '#11: HID cancel/miss must not blindly fall through to WebUSB requestDevice');
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: Object.assign({}, navigator, { hid: prevHid, usb: prevUsb })
+    });
+  }
+
+  // --- #11 & #12: PICOBOOT pre-erase role mismatch guard + boot sector 0x10000000 erased first & written LAST
+  {
+    function makeMockPicobootUsb(initialFlashMap) {
+      const ops = [];
+      const flash = new Map();
+      for (const [addr, data] of initialFlashMap) flash.set(addr, Uint8Array.from(data));
+      let pendingCmd = null;
+      return {
+        ops,
+        usb: {
+          productId: 0x000f,
+          configuration: {
+            interfaces: [{
+              interfaceNumber: 1,
+              alternates: [{
+                interfaceClass: 0xff,
+                endpoints: [{ direction: 'out', endpointNumber: 2 }, { direction: 'in', endpointNumber: 3 }]
+              }]
+            }]
+          },
+          open: async () => {},
+          selectConfiguration: async () => {},
+          claimInterface: async () => {},
+          controlTransferOut: async () => ({ status: 'ok' }),
+          transferOut: async (_ep, buf) => {
+            const u8 = new Uint8Array(buf.buffer ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : buf.slice(0));
+            if (u8.byteLength === 32 && new DataView(u8.buffer).getUint32(0, true) === 0x431fd10b) {
+              const dv = new DataView(u8.buffer);
+              const cmdId = dv.getUint8(8);
+              const addr = dv.getUint32(16, true);
+              const len = dv.getUint32(20, true);
+              pendingCmd = { cmdId, addr, len };
+              ops.push({ cmdId, addr, len });
+              if (cmdId === 0x03) {
+                const blank = new Uint8Array(4096); blank.fill(0xff);
+                flash.set(addr, blank);
+              }
+            } else if (pendingCmd && pendingCmd.cmdId === 0x05 && u8.byteLength === 4096) {
+              flash.set(pendingCmd.addr, u8);
+            }
+            return { status: 'ok', bytesWritten: u8.byteLength };
+          },
+          transferIn: async (_ep, len) => {
+            if (pendingCmd && pendingCmd.cmdId === 0x84 && len === 4096) {
+              const sec = flash.get(pendingCmd.addr) || new Uint8Array(4096).fill(0xff);
+              return { status: 'ok', data: new DataView(sec.buffer.slice(0)) };
+            }
+            return { status: 'ok', data: new DataView(new ArrayBuffer(0)) };
+          },
+          close: async () => {}
+        }
+      };
+    }
+
+    // Wrong-board test: existing Flash has RX signature; flashing TX must fail BEFORE any 0x03 ERASE
+    const rxExisting = new Uint8Array(4096).fill(0xff);
+    rxExisting.set(Buffer.from('Biwamasu Mixer\x00', 'latin1'), 64);
+    const wrongBoard = makeMockPicobootUsb([[0x10000000, rxExisting]]);
+    const txSec = new Uint8Array(4096).fill(0xff);
+    txSec.set(Buffer.from('Biwamasu Mixer TX\x00', 'latin1'), 64);
+    await assert.rejects(
+      T.executePicobootSectors(wrongBoard.usb, [[0x10000000, txSec]], 'TX'),
+      /Wrong board|別の基板/
+    );
+    assert.strictEqual(wrongBoard.ops.filter(o => o.cmdId === 0x03).length, 0, '#11: wrong-role flash must issue 0 erase commands');
+    assert.strictEqual(elements.get('btnContinueWebUsb').style.display, 'inline-flex', '#12: failed write must preserve retry button');
+
+    // Boot-sector-last order test on 2-sector image (0x10000000 + 0x10001000) on virgin Flash
+    const virgin = makeMockPicobootUsb([]);
+    const sec0 = new Uint8Array(4096).fill(0xaa);
+    const sec1 = new Uint8Array(4096).fill(0xbb);
+    await T.executePicobootSectors(virgin.usb, [[0x10000000, sec0], [0x10001000, sec1]], 'TX');
+    const erases = virgin.ops.filter(o => o.cmdId === 0x03).map(o => o.addr);
+    const writes = virgin.ops.filter(o => o.cmdId === 0x05).map(o => o.addr);
+    const readsAfterErase = virgin.ops.slice(virgin.ops.findIndex(o => o.cmdId === 0x03)).filter(o => o.cmdId === 0x84).map(o => o.addr);
+    assert.deepStrictEqual(erases, [0x10000000, 0x10001000], '#12: boot sector 0x10000000 must be erased first');
+    assert.deepStrictEqual(writes, [0x10001000, 0x10000000], '#12: boot sector 0x10000000 must be written LAST');
+    assert.deepStrictEqual(readsAfterErase, [0x10001000, 0x10000000], '#12: body sector must verify before boot sector write/verify');
+    assert.strictEqual(virgin.ops[virgin.ops.length - 1].cmdId, 0x0a, '#12: final op must be PC_REBOOT2');
+  }
+
+  // --- #11: Confirmation modal must not be overwritten while already open
+  {
+    T.closeModal('modalFlashConfirm');
+    let firstRan = false, secondRan = false;
+    assert.strictEqual(T.askFlashConfirmation({ title: 'First', lead: 'L1', notes: 'N1', actionLabel: 'Go1', onConfirm: () => { firstRan = true; } }), true);
+    assert.strictEqual(T.askFlashConfirmation({ title: 'Second', lead: 'L2', notes: 'N2', actionLabel: 'Go2', onConfirm: () => { secondRan = true; } }), false);
+    assert.strictEqual(elements.get('dlgFlashTitle').textContent, 'First');
+    T.closeModal('modalFlashConfirm');
+    assert.strictEqual(firstRan || secondRan, false);
+  }
+
+  // --- #14: HID write failure must clear unsentParams and allow subsequent pollLoop() to resync UI
+  {
+    dev = makeFakeMixer();
+    T.state.dev = dev;
+    T.state.connSeq++;
+    await T.syncFullDeviceState();
+    const origSend = dev.sendFeatureReport.bind(dev);
+    let failOnce = true;
+    dev.sendFeatureReport = async (id, data) => {
+      if (failOnce && data[0] === 0x40) {
+        failOnce = false;
+        throw new Error('transient HID write failure');
+      }
+      return origSend(id, data);
+    };
+    T.state.masterDb = -10;
+    T.scheduleParamsSend();
+    for (let i = 0; i < 40 && (T.state.paramDebounce || T.state.pendingWrites > 0 || T.state.syncInFlight); i++) {
+      await sleep(15);
+    }
+    assert.strictEqual(failOnce, false, `#14: injected send failure never fired (slotBusy=${T.state.slotBusy} saveBusy=${T.state.saveBusy} syncInFlight=${T.state.syncInFlight})`);
+    assert.strictEqual(T.state.unsentParams, false, '#14: failed HID write must clear unsentParams');
+    dev.fw.master = -2200;
+    await T.pollLoop();
+    assert.strictEqual(T.state.masterDb, -22, '#14: pollLoop must recover and sync device value after write failure');
+  }
+
+  // --- #15: Explicit full sync (syncInputs=true) MUST update all volumes even when a number box has focus
+  {
+    dev = makeFakeMixer();
+    dev.fw.master = -1800;
+    T.state.dev = dev;
+    T.state.connSeq++;
+    T.state.masterDb = -45;
+    globalThis.document.activeElement = elements.get('numMaster');
+    await T.syncFullDeviceState();
+    globalThis.document.activeElement = null;
+    assert.strictEqual(T.state.masterDb, -18, '#15: syncFullDeviceState must override focused control with real slot volume');
+  }
+
+  // --- #17: Unconnected AI paste must NOT close modal silently; rename must flush unsent edits; chkMicSendEn rolls back on failure
+  {
+    T.state.dev = null;
+    T.openModal('modalAi');
+    elements.get('txtEqPaste').value = 'Filter 1: ON PK Fc 1000 Hz Gain 2.0 dB Q 1.41';
+    elements.get('btnApplyPaste').dispatch('click');
+    await sleep(10);
+    assert.strictEqual(elements.get('modalAi').classList.contains('open'), true, '#17: unconnected AI paste must keep modal open');
+    assert(elements.get('lblAiMsg').textContent.length > 0, '#17: unconnected AI paste must show error message');
+    T.closeModal('modalAi');
+
+    // Rename flushes pending debounced edits instead of dropping them
+    dev = makeFakeMixer();
+    T.state.dev = dev;
+    T.state.connSeq++;
+    await T.syncFullDeviceState();
+    dev.fw.cmds.length = 0;
+    T.state.masterDb = -25;
+    T.scheduleParamsSend();
+    globalThis.prompt = () => 'FlushedName';
+    await withDeadline(T.promptRenameSlot(0), 6000, 'promptRenameSlot hung');
+    const idxPar = idxOf(dev.fw.cmds, 0x40), idxRen = idxOf(dev.fw.cmds, 0x31);
+    assert(idxPar >= 0 && idxRen >= 0 && idxPar < idxRen, '#17: rename must flush pending 0x40 before 0x31');
+  }
+
+  // --- #20: fetchSameOriginUf2 404 + fw-status.json yields user-friendly pending-PID message (no raw HTTP 404)
+  {
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('fw-status.json')) {
+        return { ok: true, status: 200, json: async () => ({ uf2Hosted: false, reason: 'pending_official_pid' }) };
+      }
+      return { ok: false, status: 404 };
+    };
+    await assert.rejects(T.fetchSameOriginUf2('biwamasu-mixer-rx.uf2'), (err) => {
+      assert(!/HTTP 404/.test(err.message), 'must not expose raw HTTP 404');
+      assert(/PID/.test(err.message), 'must explain pending PID / local .uf2');
+      return true;
+    });
+    globalThis.fetch = prevFetch;
+  }
+
+  // --- B-08: disconnectMixer closes modalSave and prevents stale save onto another device
+  dev = makeFakeMixer();
+  T.state.dev = dev;
+  T.state.connSeq++;
+  T.openSaveDialog(0);
+  assert.strictEqual(elements.get('modalSave').classList.contains('open'), true);
+  await T.disconnectMixer();
+  assert.strictEqual(elements.get('modalSave').classList.contains('open'), false);
+
+  // --- M-06: 3 consecutive pollLoop timeouts disconnect even if dev.opened stays true
+  dev = makeFakeMixer();
+  dev.receiveFeatureReport = async () => { throw new Error('timeout'); };
+  T.state.dev = dev;
+  T.state.connSeq++;
+  await T.pollLoop();
+  assert(T.state.dev !== null);
+  await T.pollLoop();
+  assert(T.state.dev !== null);
+  await T.pollLoop();
+  assert.strictEqual(T.state.dev, null, 'M-06: 3 consecutive poll failures must disconnect');
+
+  // --- P2-01: Rapid band edit arriving while sendWholeEqState is awaiting HID must NOT be lost
+  {
+    dev = makeFakeMixer();
+    dev.fw.delay = 25;
+    T.state.dev = dev;
+    T.state.connSeq++;
+    await T.syncFullDeviceState();
+    dev.fw.cmds.length = 0;
+    T.state.bands[0].gain = 5.0;
+    const wholeP = T.sendWholeEqState(null);
+    await sleep(10); // while 0x42 chunks are in flight
+    T.state.bands[0].gain = 12.0;
+    T.scheduleBandSend(0);
+    await withDeadline(wholeP, 4000, 'sendWholeEqState hung');
+    for (let i = 0; i < 40 && (T.state.bandDebounce || T.state.pendingWrites > 0 || T.state.pendingBands.size > 0); i++) {
+      await sleep(20);
+    }
+    const band0Cmds = dev.fw.cmds.filter(c => c[0] === 0x41 && c[1] === 0);
+    assert(band0Cmds.length >= 1, 'P2-01: newer band edit (+12 dB) must be flushed after sendWholeEqState');
+    const lastB0 = band0Cmds[band0Cmds.length - 1];
+    const sentGainX100 = ((lastB0[4] | (lastB0[5] << 8)) << 16) >> 16;
+    assert.strictEqual(sentGainX100, 1200, 'P2-01: final transmitted band 0 gain must be +12.0 dB');
+  }
+
+  // --- P2-02: Silent device-side failures (slot stayed unchanged, save/rename/factory-reset unconfirmed) must alert
+  {
+    dev = makeFakeMixer();
+    T.state.dev = dev;
+    T.state.connSeq++;
+    await T.syncFullDeviceState();
+    T.state.dirty = false;
+    dev.fw.ignoreSwitch = true;
+    alerts.length = 0;
+    await withDeadline(T.switchSlot(2), 6000, 'ignored switchSlot hung');
+    dev.fw.ignoreSwitch = false;
+    assert.strictEqual(T.state.activeSlot, 0);
+    assert(alerts.length >= 1, 'P2-02: unconfirmed slot switch must alert the user');
+
+    dev.fw.ignoreSave = true;
+    alerts.length = 0;
+    globalThis.prompt = () => 'ShouldFail';
+    await withDeadline(T.promptRenameSlot(0), 6000, 'ignored rename hung');
+    assert(alerts.length >= 1, 'P2-02: unconfirmed rename must alert the user');
+
+    alerts.length = 0;
+    await withDeadline(T.factoryResetAll(), 6000, 'ignored factoryResetAll hung');
+    assert(alerts.length >= 1, 'P2-02: unconfirmed factoryResetAll must alert the user');
+    dev.fw.ignoreSave = false;
+  }
+
+  // --- P2-03: Reloading full state while on the EQ tab must leave all 11 band inputs enabled
+  {
+    dev = makeFakeMixer();
+    T.state.dev = dev;
+    T.state.connSeq++;
+    T.switchTab('eq');
+    await T.syncFullDeviceState();
+    for (let i = 0; i < 11; i++) {
+      assert.strictEqual(elements.get(`eqOn${i}`).disabled, false, `P2-03: eqOn${i} stayed disabled after reload`);
+      assert.strictEqual(elements.get(`eqGain${i}`).disabled, false, `P2-03: eqGain${i} stayed disabled after reload`);
+    }
+    T.switchTab('mixer');
+    await T.disconnectMixer();
+  }
+
+  // --- P1-02 (Web): Active OBS capture triggers confirmation before Flash save; canceling avoids 0x50
+  {
+    dev = makeFakeMixer();
+    dev.fw.obsActive = true;
+    T.state.dev = dev;
+    T.state.connSeq++;
+    await T.syncFullDeviceState();
+    assert.strictEqual(T.state.links.obs, true);
+    dev.fw.cmds.length = 0;
+    let confirmMsg = '';
+    globalThis.confirm = (m) => { confirmMsg = String(m); return false; };
+    T.openSaveDialog(0);
+    await T.confirmSaveDialog();
+    assert(/録音|capture|Flash/i.test(confirmMsg), 'P1-02: saving during active capture must warn user');
+    assert.strictEqual(dev.fw.cmds.filter(c => c[0] === 0x50).length, 0, 'P1-02: canceling warning must not write Flash');
+    globalThis.confirm = () => true;
+  }
+
+  // --- P1-04: Failure AFTER first sector 0x10000000 erase must hide cancel-to-normal button and block rebootPicobootDeviceNormal
+  {
+    let eraseSeen = false;
+    const failAfterEraseUsb = {
+      productId: 0x000f,
+      configuration: { interfaces: [{ interfaceNumber: 1, alternates: [{ interfaceClass: 0xff, endpoints: [{ direction: 'out', endpointNumber: 2 }, { direction: 'in', endpointNumber: 3 }] }] }] },
+      open: async () => {},
+      selectConfiguration: async () => {},
+      claimInterface: async () => {},
+      controlTransferOut: async () => ({ status: 'ok' }),
+      transferOut: async (_ep, buf) => {
+        const u8 = new Uint8Array(buf.buffer || buf, buf.byteOffset || 0, buf.byteLength || buf.length);
+        if (u8.byteLength === 32 && new DataView(u8.buffer, u8.byteOffset, 32).getUint32(0, true) === 0x431fd10b) {
+          const dv = new DataView(u8.buffer, u8.byteOffset, 32);
+          const cmdId = dv.getUint8(8);
+          if (cmdId === 0x03) {
+            if (eraseSeen) throw new Error('simulated USB disconnect mid-write');
+            eraseSeen = true;
+          }
+        }
+        return { status: 'ok', bytesWritten: u8.byteLength };
+      },
+      transferIn: async (_ep, len) => {
+        if (len === 4096) return { status: 'ok', data: new DataView(new Uint8Array(4096).fill(0xff).buffer) };
+        return { status: 'ok', data: new DataView(new ArrayBuffer(0)) };
+      },
+      close: async () => {}
+    };
+    const s0 = new Uint8Array(4096).fill(0x11);
+    const s1 = new Uint8Array(4096).fill(0x22);
+    await assert.rejects(
+      T.executePicobootSectors(failAfterEraseUsb, [[0x10000000, s0], [0x10001000, s1]], 'TX'),
+      /Flash 消去|Flash erase|simulated USB/
+    );
+    assert.strictEqual(elements.get('btnContinueWebUsb').style.display, 'inline-flex', 'P1-04: reflash button must remain visible');
+    assert.strictEqual(elements.get('btnExitBootsel').style.display, 'none', 'P1-04: cancel-to-normal button MUST be hidden after erase');
+    await assert.rejects(
+      T.rebootPicobootDeviceNormal(failAfterEraseUsb, 'TX'),
+      /消去|erase/
+    );
+  }
+
+  // --- P2-04: Shared EQ import fixtures (identical cases checked by PowerShell CLI -CheckOnly)
+  {
+    const kindCode = { PK: 0, LSC: 1, HSC: 2 };
+    for (const vc of SHARED_EQ_CASES.valid) {
+      const res = T.parseEqText(vc.body, vc.isIni);
+      assert(Math.abs(res.preampDb - vc.preampDb) <= 0.01, `P2-04 valid ${vc.name}: preamp mismatch ${res.preampDb} != ${vc.preampDb}`);
+      for (let i = 0; i < vc.expectBands.length; i++) {
+        const eb = vc.expectBands[i], gb = res.bands[i];
+        assert.strictEqual(gb.type, kindCode[eb.kind], `P2-04 valid ${vc.name} band ${i}: type`);
+        assert.strictEqual(gb.enabled, eb.enabled, `P2-04 valid ${vc.name} band ${i}: enabled`);
+        assert(Math.abs(gb.fc - eb.fc) <= eb.fcTol, `P2-04 valid ${vc.name} band ${i}: fc ${gb.fc} vs ${eb.fc}`);
+        assert(Math.abs(gb.gain - eb.gain) <= 0.01, `P2-04 valid ${vc.name} band ${i}: gain ${gb.gain} vs ${eb.gain}`);
+        assert(Math.abs(gb.q - eb.q) <= eb.qTol, `P2-04 valid ${vc.name} band ${i}: q ${gb.q} vs ${eb.q}`);
+      }
+    }
+    for (const ic of SHARED_EQ_CASES.invalid) {
+      assert.throws(() => T.parseEqText(ic.body, ic.isIni), undefined, `P2-04 invalid ${ic.name} must throw`);
+    }
+  }
 
   // --- A factory placeholder only counts for its own slot number
   T.applyLang('ja');
   assert.strictEqual(T.displaySlotName('Profile 3', 0), 'Profile 3');
   assert.strictEqual(T.displaySlotName('Profile 3', 2), 'プロファイル 3');
 
+  await T.disconnectMixer();
   T.state.dev = null;
 }
 """
@@ -371,31 +803,40 @@ def run_node_js_tests(js_code: str, html_ids: set, i18n_keys=()) -> dict:
     state, I18N, HID_USAGE_PAGE, RX_HID_USAGE, TX_HID_USAGE, isRxMixerHid, isTxBridgeHid,
     POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang, syncMicRowEnabled, switchTab,
     openModal, closeModal, bindModalBackdrop, updateStatusUi, blockWheelValueChange,
-    parseFiniteOr, truncateUtf8Bytes,
+    parseFiniteOr, truncateUtf8Bytes, crc32Bytes, packHidReport,
     formatBcd, formatFwVersionState, computeBiquad, magDbForCoeffs,
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
     parseEqText, parseUf2Image, parseUf2ToSectors, makePicobootCmd,
-    askFlashConfirmation, rebootPicobootDeviceNormal,
+    askFlashConfirmation, rebootPicobootDeviceNormal, flashViaWebUsb, executePicobootSectors, fetchSameOriginUf2,
     withHidLock, readHidPage, syncFullDeviceState, normalizeReportView, computeEqPeaks,
-    switchSlot, confirmSaveDialog, promptRenameSlot, pollLoop, scheduleParamsSend, scheduleBandSend,
-    applyParsedEq, renderSaveSlotList, sldGame, sldPc, sldMic
+    switchSlot, openSaveDialog, confirmSaveDialog, promptRenameSlot, factoryResetAll, disconnectMixer,
+    pollLoop, scheduleParamsSend, scheduleBandSend, sendWholeEqState,
+    applyParsedEq, renderSaveSlotList, sldMaster, sldGame, sldPc, sldMic
   };
 """
     instrumented_js = js_code.replace(hook_target, export_snippet + hook_target, 1)
 
     sample_peace_str = json.dumps(SAMPLE_PEACE.read_text(encoding="utf-8"))
+    shared_eq_json = (ROOT / "tests/eq_import_cases.json").read_text(encoding="utf-8")
     ref_biquad = rbj_peak_ref(1000.0, 6.0, 1.41)
 
-    # Build synthetic UF2 with 1 RP2350-E10 errata block (0x10FFFF00) + 2 sequential RP2350 blocks
+    # Valid RP2350 boot page prefix: SRAM initial SP (0x20080000), Thumb reset vector (0x10000041),
+    # PICOBIN IMAGE_DEF start/end markers (0xFFFFDED3 .. 0xAB123579), followed by role string.
+    rp2350_boot_hdr = struct.pack("<IIII", 0x20080000, 0x10000041, 0xFFFFDED3, 0xAB123579)
     uf2_valid = (
         make_fake_uf2_block(0x10FFFF00, 0xE48BFF57, 0xA000, 0xEE, 0, 1)
-        + make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x2000, 0x11, 0, 2, b"Biwamasu Mixer\x00")
+        + make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x2000, 0x11, 0, 2, rp2350_boot_hdr + b"Biwamasu Mixer\x00")
         + make_fake_uf2_block(0x10000100, 0xE48BFF59, 0x2000, 0x22, 1, 2)
     )
-    uf2_tx_role = make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x2000, 0x44, 0, 1, b"Biwamasu Mixer TX\x00")
-    uf2_truncated = make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x2000, 0x11, 0, 2)
+    uf2_tx_role = make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x2000, 0x44, 0, 1, rp2350_boot_hdr + b"Biwamasu Mixer TX\x00")
+    uf2_zero_payload = make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x2000, 0x00, 0, 1)
+    uf2_truncated = make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x2000, 0x11, 0, 2, rp2350_boot_hdr)
     uf2_overlap_cfg = make_fake_uf2_block(0x103FD000, 0xE48BFF59, 0x2000, 0x11, 0, 1)
     uf2_rp2040 = make_fake_uf2_block(0x10000000, 0xE48BFF56, 0x2000, 0x33, 0, 1)
+    uf2_no_fam_flag = make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x0000, 0x11, 0, 1, rp2350_boot_hdr + b"Biwamasu Mixer\x00")
+    uf2_file_flag = make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x3000, 0x11, 0, 1, rp2350_boot_hdr + b"Biwamasu Mixer\x00")
+    uf2_md5_flag = make_fake_uf2_block(0x10000000, 0xE48BFF59, 0x6000, 0x11, 0, 1, rp2350_boot_hdr + b"Biwamasu Mixer\x00")
+    uf2_ext_flag = make_fake_uf2_block(0x10000000, 0xE48BFF59, 0xA000, 0x11, 0, 1, rp2350_boot_hdr + b"Biwamasu Mixer\x00")
 
     harness = f"""
 'use strict';
@@ -505,29 +946,64 @@ for (const k of htmlI18nKeys) {{
   assert(k in T.I18N.ja, `Missing ja i18n key: ${{k}}`);
   assert(k in T.I18N.en, `Missing en i18n key: ${{k}}`);
 }}
+const SHARED_EQ_CASES = {shared_eq_json};
 {HID_REGRESSION_JS}
-// Balance sliders: all three share a symmetric -24..+24 dB scale (0 dB centered); -60 dB stays reachable without a jump
-for (const s of [T.sldGame, T.sldPc, T.sldMic]) {{
-  assert.strictEqual(s.minDb, -24);
-  assert.strictEqual(s.maxDb, 24);
-  assert.deepStrictEqual(s.ticks, [-24, -12, 0, 12, 24]);
-  assert.strictEqual(s.dbToX(0, 12, 400), 212);
+// B-01 & unified -25..+25 dB trim range: Game / PC / Mic sliders & numeric boxes all match [-25, +25] with ticks [-25, -10, 0, 10, 25]
+for (const [sld, numId] of [[T.sldGame, 'numGame'], [T.sldPc, 'numPc'], [T.sldMic, 'numMic']]) {{
+  assert.strictEqual(sld.minDb, -25);
+  assert.strictEqual(sld.maxDb, 25);
+  assert.strictEqual(sld.defaultDb, 0);
+  assert.strictEqual(sld.bipolar, true);
+  assert.deepStrictEqual(sld.ticks, [-25, -10, 0, 10, 25]);
+  assert.strictEqual(sld.valueMinDb, -25);
+  assert.strictEqual(sld.valueMaxDb, 25);
 }}
-assert.strictEqual(T.sldGame.valueMinDb, -60);
-assert.strictEqual(T.sldMic.valueMinDb, -60);
 {{
   T.sldGame.enabled = true;
-  elements.get('numGame').value = '-45.0';
+  elements.get('numGame').value = '-60.0';
   elements.get('numGame').dispatch('change', {{}});
-  assert.strictEqual(T.state.gameDb, -45);
-  assert.strictEqual(T.sldGame.value, -45);
-  elements.get('cvsGame').dispatch('pointerdown', {{ button: 0, clientX: 300, pointerId: 1 }});
-  assert.strictEqual(T.state.gameDb, -42, 'track click below -24 dB must page-step, not jump');
-  assert.strictEqual(T.sldGame.value, -42);
+  assert.strictEqual(T.state.gameDb, -25);
+  assert.strictEqual(T.sldGame.value, -25);
+  // Click thumb at left edge (x=12) and drag 1 px right (x=13) -> must stay near -25 dB (never jump)
+  elements.get('cvsGame').dispatch('pointerdown', {{ button: 0, clientX: 12, pointerId: 1 }});
+  elements.get('cvsGame').dispatch('pointermove', {{ buttons: 1, clientX: 13, pointerId: 1 }});
+  elements.get('cvsGame').dispatch('pointerup', {{ button: 0, clientX: 13, pointerId: 1 }});
+  assert(T.state.gameDb <= -24.0, `B-01: 1px drag from -25 dB jumped to ${{T.state.gameDb}}`);
+  // +25.0 dB upper bound & out-of-range clamp on PC / Mic
+  elements.get('numPc').value = '30.0';
+  elements.get('numPc').dispatch('change', {{}});
+  assert.strictEqual(T.state.pcDb, 25);
+  elements.get('numMic').value = '-40.0';
+  elements.get('numMic').dispatch('change', {{}});
+  assert.strictEqual(T.state.micDb, -25);
+  const cmd40 = T.buildParamsCmd();
+  const dv40 = new DataView(cmd40.buffer);
+  assert.strictEqual(dv40.getInt16(6, true), 2500);
+  assert.strictEqual(dv40.getInt16(8, true), -2500);
   T.sldGame.enabled = false;
-  T.state.gameDb = 0;
-  T.sldGame.value = 0;
+  T.state.gameDb = 0; T.sldGame.value = 0;
+  T.state.pcDb = 0; T.sldPc.value = 0;
+  T.state.micDb = 0; T.sldMic.value = 0;
   if (T.state.paramDebounce) {{ clearTimeout(T.state.paramDebounce); T.state.paramDebounce = null; }}
+  T.state.unsentParams = false;
+}}
+// E-06: Double-clicking track away from thumb to lower volume must NOT reset Master to -45 dB
+{{
+  T.sldMaster.enabled = true;
+  T.state.masterDb = -70;
+  T.sldMaster.value = -70;
+  const cvsM = elements.get('cvsMaster');
+  cvsM.dispatch('pointerdown', {{ button: 0, clientX: 20, pointerId: 1 }});
+  cvsM.dispatch('pointerup', {{ button: 0, clientX: 20, pointerId: 1 }});
+  cvsM.dispatch('pointerdown', {{ button: 0, clientX: 20, pointerId: 1 }});
+  cvsM.dispatch('pointerup', {{ button: 0, clientX: 20, pointerId: 1 }});
+  cvsM.dispatch('dblclick', {{ button: 0, clientX: 20 }});
+  assert.strictEqual(T.state.masterDb, -76, 'E-06: double-clicking track must page-step, never reset to -45 dB');
+  T.sldMaster.enabled = false;
+  T.state.masterDb = -45;
+  T.sldMaster.value = -45;
+  if (T.state.paramDebounce) {{ clearTimeout(T.state.paramDebounce); T.state.paramDebounce = null; }}
+  T.state.unsentParams = false;
 }}
 assert.strictEqual(T.formatBcd(0x0100), 'v1.0.0');
 assert.strictEqual(T.formatBcd(0x0090), 'v0.9.0');
@@ -569,15 +1045,15 @@ for (let i = 0; i < 5; i++) {{
 const mag1k = T.magDbForCoeffs([bq], 1000.0);
 assert(Math.abs(mag1k - 6.0) < 0.002, `Expected +6.0 dB at 1 kHz, got ${{mag1k}}`);
 
-// Band 12B roundtrip
-const bEnc = T.encodeBand12({{ type: 2, enabled: true, fc: 12000.0, gain: -3.25, q: 0.71 }});
+// Band 12B roundtrip (M-05: preserves 0.01 dB Gain and 4-decimal Q)
+const bEnc = T.encodeBand12({{ type: 2, enabled: true, fc: 12000.25, gain: -3.24, q: 1.234 }});
 assert.strictEqual(bEnc.byteLength, 12);
 const bDec = T.decodeBand12(new DataView(bEnc.buffer), 0);
 assert.strictEqual(bDec.type, 2);
 assert.strictEqual(bDec.enabled, true);
-assert.strictEqual(bDec.gain, -3.25);
-assert.strictEqual(bDec.fc, 12000.0);
-assert.strictEqual(bDec.q, 0.71);
+assert.strictEqual(bDec.gain, -3.24);
+assert.strictEqual(bDec.fc, 12000.25);
+assert.strictEqual(bDec.q, 1.234);
 
 // UAP2 0x40 Params 13-byte layout check against rx-mixer/main.c
 T.state.eqEnabled = true;
@@ -692,6 +1168,10 @@ assert.strictEqual(secs[0][1][512], 0xff);
 const txRoleBytes = Uint8Array.from({json.dumps(list(uf2_tx_role))});
 assert.strictEqual(T.parseUf2Image(txRoleBytes.buffer).detectedRole, 'TX');
 
+// C-02: Zero-payload / unbootable UF2 must be rejected before any Flash erase
+const zeroPayloadBytes = Uint8Array.from({json.dumps(list(uf2_zero_payload))});
+assert.throws(() => T.parseUf2Image(zeroPayloadBytes.buffer));
+
 const truncBytes = Uint8Array.from({json.dumps(list(uf2_truncated))});
 assert.throws(() => T.parseUf2ToSectors(truncBytes.buffer));
 
@@ -700,6 +1180,16 @@ assert.throws(() => T.parseUf2ToSectors(overlapBytes.buffer));
 
 const rp2040Bytes = Uint8Array.from({json.dumps(list(uf2_rp2040))});
 assert.throws(() => T.parseUf2ToSectors(rp2040Bytes.buffer), /RP2040/);
+
+// #13: Reject missing FAMILY_ID_PRESENT (0x2000) and unsupported flags (FILE_CONTAINER / MD5 / EXTENSION_TAGS)
+for (const badUf2 of [
+  Uint8Array.from({json.dumps(list(uf2_no_fam_flag))}),
+  Uint8Array.from({json.dumps(list(uf2_file_flag))}),
+  Uint8Array.from({json.dumps(list(uf2_md5_flag))}),
+  Uint8Array.from({json.dumps(list(uf2_ext_flag))}),
+]) {{
+  assert.throws(() => T.parseUf2Image(badUf2.buffer));
+}}
 
 // PICOBOOT 32-byte command layout check
 const rebootCmd = T.makePicobootCmd(0x0a, 16, 0, dv => {{
@@ -872,7 +1362,93 @@ def main() -> int:
     for k in sorted(i18n_keys):
         assert re.search(rf"\b{re.escape(k)}\s*:", js_code), f"Missing i18n key in JS: {k}"
 
+    # Static check: trim numeric inputs must match unified -25..+25 dB range while Master remains -80..+6 dB
+    for num_id in ("numGame", "numPc", "numMic"):
+        assert inspector.id_attrs[num_id].get("min") == "-25", f"{num_id} min != -25"
+        assert inspector.id_attrs[num_id].get("max") == "25", f"{num_id} max != 25"
+    assert inspector.id_attrs["numMaster"].get("min") == "-80"
+    assert inspector.id_attrs["numMaster"].get("max") == "6"
+
     node_res = run_node_js_tests(js_code, inspector.ids, i18n_keys)
+
+    # #20: Unit-test check_rx_artifact.py Thumb-2 XIP scanner (MOVW+MOVT, 16-bit B.N, LDRD, ADR, veneer)
+    # and verify_release_clean.py progressive JPEG scanner.
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import check_rx_artifact as cra
+    import verify_release_clean as vrc
+
+    def enc_mov_t(is_top: bool, rd: int, imm16: int) -> bytes:
+        imm4 = (imm16 >> 12) & 0xF
+        i_bit = (imm16 >> 11) & 1
+        imm3 = (imm16 >> 8) & 0x7
+        imm8 = imm16 & 0xFF
+        hw1 = (0xF2C0 if is_top else 0xF240) | (i_bit << 10) | imm4
+        hw2 = (imm3 << 12) | (rd << 8) | imm8
+        return struct.pack("<HH", hw1, hw2)
+
+    def run_scan_expect_fail(code_bytes: bytes, label: str, extra_fn=None) -> None:
+        base = 0x20001000
+        fn = (base, len(code_bytes), label)
+        fn_map = {base: fn}
+        if extra_fn:
+            fn_map[extra_fn[0]] = extra_fn
+
+        def r_sram(addr: int, n: int):
+            if base <= addr and addr + n <= base + len(code_bytes):
+                return code_bytes[addr - base:addr - base + n]
+            return None
+
+        def f_at(addr: int):
+            for s_addr, s_sz, s_nm in fn_map.values():
+                if s_addr <= addr < s_addr + s_sz:
+                    return (s_addr, s_sz, s_nm)
+            return None
+
+        failed = False
+        try:
+            cra.scan_sram_function(fn, r_sram, f_at, lambda _a: False, [])
+        except AssertionError:
+            failed = True
+        assert failed, f"check_rx_artifact failed to reject XIP hazard: {label}"
+
+    # MOVW r0, #0x1234 ; MOVT r0, #0x1000 (cached XIP) and #0x1400 (uncached XIP alias)
+    run_scan_expect_fail(enc_mov_t(False, 0, 0x1234) + enc_mov_t(True, 0, 0x1000), "movw_movt_cached_xip")
+    run_scan_expect_fail(enc_mov_t(False, 1, 0x0000) + enc_mov_t(True, 1, 0x1400), "movw_movt_uncached_xip")
+    # 16-bit B.N jumping outside function into unknown SRAM address
+    run_scan_expect_fail(struct.pack("<H", 0xE020), "b16_out_of_bounds")
+    # LDRD r0, r1, [pc, #4] reading a literal pool word holding XIP 0x10000100
+    ldrd_code = struct.pack("<HHI", 0xE9DF, 0x0101, 0x20000000) + struct.pack("<I", 0x10000100)
+    run_scan_expect_fail(ldrd_code, "ldrd_xip_literal")
+    # Linker veneer: ldr.w pc, [pc, #0] -> 0x10002000 (Flash)
+    veneer_code = struct.pack("<HHI", 0xF8DF, 0xF000, 0x10002000)
+    run_scan_expect_fail(veneer_code, "__bad_veneer")
+    # Dynamic XIP address construction (movs r0,#1; lsls r0,r0,#28; ldr r1,[r0]; bx lr) caught by Unicorn XIP-unmapped check
+    dyn_xip_code = struct.pack("<HHHH", 0x2001, 0x0700, 0x6801, 0x4770)
+    cra.verify_xip_unmapped_rejects_code(dyn_xip_code)
+
+    # Progressive JPEG (two SOS scans with DHT between them) must pass, while embedded APP1 must fail
+    prog_jpg_ok = (
+        b"\xff\xd8"
+        + b"\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+        + b"\xff\xda\x00\x04\x00\x00\x12\x34"
+        + b"\xff\xc4\x00\x04\x00\x00"
+        + b"\xff\xda\x00\x04\x00\x00\x56\x78"
+        + b"\xff\xd9"
+    )
+    prog_jpg_bad = prog_jpg_ok[:-2] + b"\xff\xe1\x00\x06Exif" + b"\xff\xd9"
+    with tempfile.TemporaryDirectory(prefix="biwamasu-jpg-") as td:
+        p_ok = pathlib.Path(td) / "prog_ok.jpg"
+        p_bad = pathlib.Path(td) / "prog_bad.jpg"
+        p_ok.write_bytes(prog_jpg_ok)
+        p_bad.write_bytes(prog_jpg_bad)
+        vrc.assert_image_metadata_free(p_ok, "prog_ok.jpg")
+        rejected = False
+        try:
+            vrc.assert_image_metadata_free(p_bad, "prog_bad.jpg")
+        except AssertionError:
+            rejected = True
+        assert rejected, "verify_release_clean must reject APP1 metadata inside progressive JPEG"
+
     print(json.dumps({
         "web_tool_test": "passed",
         "html_ids": len(inspector.ids),

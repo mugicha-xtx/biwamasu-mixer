@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 mugicha_xtx
+name: Clean Build & Automated Verification (Dev Test IDs)
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ format('ci-dev-build-{0}', github.ref) }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    # Isolated from GitHub Pages / Releases deploy jobs: verifies Setup-Toolchain.ps1 SHA-256 locks,
+    # ARM Cortex-M33 firmware builds (-DevTestIds), ELF/UF2/Unicorn SRAM checks, WebHID, CLI, and hygiene.
+    # Never uploads or publishes 0xCAFE development binaries.
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup portable toolchain and verify SHA-256 checksums
+        shell: pwsh
+        run: .\scripts\Setup-Toolchain.ps1
+
+      - name: Run full ARM build, emulation tests, WebUI/CLI checks, and hygiene audit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            .\scripts\Build-Release.ps1 -DevTestIds
+          } finally {
+            # Ensure development 0xCAFE build artifacts are never retained or distributed
+            Remove-Item -Recurse -Force -LiteralPath 'dist', 'build-tx-bridge', 'build-rx-mixer' -ErrorAction SilentlyContinue
+          }

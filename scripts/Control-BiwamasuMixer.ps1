@@ -1,5 +1,24 @@
 ﻿# SPDX-License-Identifier: MIT
 # Copyright (c) 2026 mugicha_xtx
+<#
+.SYNOPSIS
+    Control and inspect Biwamasu Mixer (RX / TX) via Windows Vendor HID.
+.DESCRIPTION
+    Manages volumes, 11-band parametric EQ, profiles (RAM instant switch vs explicit Flash save),
+    mic reverse-send, diagnostics, and software BOOTSEL entry without third-party drivers.
+.NOTES
+    Safe Firmware Update Procedure via CLI (-Bootsel):
+    - Standard firmware updates should use the Web Setting Tool (web/index.html).
+    - When updating via CLI / automation on a Pico Omnibus setup (all 40 pins wired in parallel),
+      NEVER place both TX (Pico 1) and RX (Pico 2) into BOOTSEL mode at the same time to avoid
+      flashing the wrong board and causing GPIO output contention.
+    - Always update ONE board at a time:
+      1) Run -Bootsel for one board (this script refuses if an RP2350 BOOTSEL device is already present).
+      2) Flash the matching .uf2 (biwamasu-mixer-rx.uf2 or biwamasu-mixer-tx.uf2) via RP2350 drive or picotool.
+      3) Confirm the board has rebooted back into normal HID mode before running -Bootsel on the second board.
+    - Profile switches (-Slot) and mic-send toggles (-MicSend) apply immediately in RAM with zero capture dropout.
+      Explicit Flash persistence (-Save, -SaveToSlot, -FactoryResetAll) should be run while OBS capture is stopped.
+#>
 param(
     [ValidateRange(1, 6)][Nullable[int]]$Slot = $null,
     [ValidateRange(1, 6)][Nullable[int]]$SaveToSlot = $null,
@@ -18,6 +37,7 @@ param(
     [ValidateSet('', 'On', 'Off')][string]$MuteMicSend = '',
     [string]$PeaceFile = '',
     [ValidateSet('', 'On', 'Off')][string]$TestTone = '',
+    [ValidateRange(0, 600)][int]$TestToneSeconds = 0,
     [ValidatePattern('^$|^(0x)?[0-9a-fA-F]{1,4}u?$')][string]$UsbVid = '',
     [ValidatePattern('^$|^(0x)?[0-9a-fA-F]{1,4}u?$')][string]$UsbPid = '',
     [switch]$TargetTx,
@@ -25,6 +45,7 @@ param(
     [switch]$ListProfiles,
     [switch]$ShowEq,
     [switch]$Save,
+    [switch]$ForceSaveDuringCapture,
     [switch]$Revert,
     [switch]$ResetDefaults,
     [switch]$FactoryResetAll,
@@ -132,11 +153,41 @@ public static class BiwamasuHid {
         }
     }
 
+    private static ushort _tagSeq = (ushort)((Environment.TickCount & 0x7fff) | 1);
+    public static ushort LastSentTag { get; private set; }
+
+    private static uint ComputeCrc32(byte[] buf, int offset, int len) {
+        uint c = 0xffffffffu;
+        for (int i = 0; i < len; i++) {
+            c ^= buf[offset + i];
+            for (int k = 0; k < 8; k++) {
+                c = ((c & 1u) != 0) ? ((c >> 1) ^ 0xedb88320u) : (c >> 1);
+            }
+        }
+        return ~c;
+    }
+
+    private static ushort NextTag() {
+        _tagSeq++;
+        if (_tagSeq == 0) _tagSeq = 1;
+        return _tagSeq;
+    }
+
     public static byte[] ExchangeHandle(SafeFileHandle chosen, byte[] command, bool readBack, string expectedMagic) {
         if (command != null) {
             byte[] send = new byte[64];
-            int copyLen = Math.Min(command.Length, 63);
+            int copyLen = Math.Min(command.Length, 56);
             Array.Copy(command, 0, send, 1, copyLen);
+            ushort tag = NextTag();
+            send[1 + 56] = 0xb2;
+            send[1 + 57] = (byte)(tag & 0xff);
+            send[1 + 58] = (byte)((tag >> 8) & 0xff);
+            uint crc = ComputeCrc32(send, 1, 59);
+            send[1 + 59] = (byte)(crc & 0xff);
+            send[1 + 60] = (byte)((crc >> 8) & 0xff);
+            send[1 + 61] = (byte)((crc >> 16) & 0xff);
+            send[1 + 62] = (byte)((crc >> 24) & 0xff);
+            LastSentTag = tag;
             if (!HidD_SetFeature(chosen, send, 64)) {
                 throw new IOException("HID SetFeature failed: " + Marshal.GetLastWin32Error());
             }
@@ -208,11 +259,10 @@ function Normalize-EqToken([string]$raw) {
 function Parse-StrictDouble([string]$raw, [string]$desc) {
     $s = Normalize-EqToken $raw
     if ($s.Contains(',')) {
-        $sNoThousands = [regex]::Replace($s, '(?<=\d),(?=\d{3}(?!\d))', '')
-        if ($sNoThousands.Contains(',')) {
+        if ($s -notmatch '^[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$') {
             throw "Invalid decimal comma in $desc ('$raw'); use '.' as decimal separator."
         }
-        $s = $sNoThousands
+        $s = $s.Replace(',', '')
     }
     $val = 0.0
     if (-not [double]::TryParse($s, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$val) -or
@@ -228,6 +278,55 @@ function Convert-BwOctToQ([double]$bw, [string]$desc) {
     }
     $pow2 = [Math]::Pow(2.0, $bw)
     return [Math]::Sqrt($pow2) / ($pow2 - 1.0)
+}
+
+# P2-04: Exact Equalizer APO BiQuadFilter shelf conversion (slope dB/oct and corner-to-center frequency)
+function Convert-ShelfToRbjCenterQ {
+    param(
+        [bool]$IsLow,
+        [double]$Freq,
+        [double]$GainDb,
+        [Nullable[double]]$Q = $null,
+        [Nullable[double]]$SlopeDb = $null,
+        [bool]$IsCorner = $false,
+        [string]$Desc = 'Filter'
+    )
+    $A = [Math]::Pow(10.0, $GainDb / 40.0)
+    $aInv = $A + (1.0 / $A)
+    [double]$outQ = 0.0
+    [double]$S = 0.9
+    if ($null -ne $Q) {
+        $outQ = [double]$Q
+        if ([double]::IsNaN($outQ) -or [double]::IsInfinity($outQ) -or $outQ -le 0.0) {
+            throw "${Desc}: invalid Q value ($outQ)"
+        }
+        if ($IsCorner) {
+            $sInv = (1.0 / ($outQ * $outQ) - 2.0) / $aInv + 1.0
+            if ([double]::IsNaN($sInv) -or [double]::IsInfinity($sInv) -or $sInv -le 0.0) {
+                throw "${Desc}: corner-frequency shelf with Q=$outQ cannot be represented as center-frequency LSC/HSC."
+            }
+            $S = 1.0 / $sInv
+        }
+    } else {
+        $S = if ($null -eq $SlopeDb) { 0.9 } else { [double]$SlopeDb / 12.0 }
+        if ([double]::IsNaN($S) -or [double]::IsInfinity($S) -or $S -le 0.0) {
+            throw "${Desc}: invalid shelf slope ($SlopeDb dB)"
+        }
+        $rad = $aInv * (1.0 / $S - 1.0) + 2.0
+        if ([double]::IsNaN($rad) -or [double]::IsInfinity($rad) -or $rad -le 0.0) {
+            throw "${Desc}: shelf slope ($SlopeDb dB at Gain $GainDb dB) is mathematically unrepresentable in RBJ shelf."
+        }
+        $outQ = 1.0 / [Math]::Sqrt($rad)
+    }
+    [double]$outFc = $Freq
+    if ($IsCorner) {
+        $factor = [Math]::Pow(10.0, [Math]::Abs($GainDb) / (80.0 * $S))
+        if ([double]::IsNaN($factor) -or [double]::IsInfinity($factor) -or $factor -le 0.0) {
+            throw "${Desc}: corner-to-center frequency shift overflow."
+        }
+        $outFc = if ($IsLow) { $Freq * $factor } else { $Freq / $factor }
+    }
+    return [PSCustomObject]@{ Fc = $outFc; Q = $outQ }
 }
 
 function Parse-PeaceBandDefs {
@@ -249,14 +348,39 @@ function Parse-PeaceBandDefs {
     $preampDb = 0.0
     $specs = @()
     if ($isIni) {
+        $peaceUnsupported = @{
+            1 = 'LPQ (Low-Pass)'; 2 = 'HPQ (High-Pass)'; 3 = 'BP (Band-Pass)';
+            6 = 'NO (Notch)'; 7 = 'AP (All-Pass)';
+            10 = 'BWLP (Butterworth LP)'; 11 = 'BWHP (Butterworth HP)';
+            12 = 'LRLP (Linkwitz-Riley LP)'; 13 = 'LRHP (Linkwitz-Riley HP)'
+        }
         $sec = ''
-        $freqs = @{}; $gains = @{}; $quals = @{}; $filts = @{}; $dis = @{}
+        $freqs = @{}; $gains = @{}; $quals = @{}; $filts = @{}; $dis = @{}; $chPreAmps = @{}
         for ($ln = 0; $ln -lt $lines.Count; $ln++) {
             $t = $lines[$ln].Trim()
             if (!$t -or $t.StartsWith(';') -or $t.StartsWith('#')) { continue }
             if ($t -match '^\[([^\]]+)\]$') { $sec = $matches[1].Trim(); continue }
-            if ($sec -ieq 'General' -and $t -match '^PreAmp\s*=\s*(.+)$') {
-                $preampDb = Parse-StrictDouble $matches[1] "Line $($ln + 1) PreAmp"
+            # #18: Reject GraphicEQ=1 and asymmetric [Speakers] / per-channel PreAmp in .peace INI files.
+            if ($t -match '^GraphicEQ\s*=\s*(.+)$') {
+                $gv = (Normalize-EqToken $matches[1]).ToLowerInvariant()
+                if ($gv -and $gv -notin @('0', 'false', 'off')) {
+                    throw "Line $($ln + 1): GraphicEQ mode .peace presets are not supported (parametric EQ only)."
+                }
+                continue
+            }
+            if ($sec -ieq 'Speakers' -and $t -match '^[^=]+=\s*(.*)$') {
+                $sv = (Normalize-EqToken $matches[1]).ToUpperInvariant()
+                if ($sv -notin @('', '0', 'ALL', 'L R', 'R L', '1 2', 'FL FR', 'STEREO', 'ALL SPEAKERS')) {
+                    throw "Line $($ln + 1): Asymmetric or per-speaker [Speakers] setting ('$t') in .peace file is not supported."
+                }
+                continue
+            }
+            if ($sec -ieq 'General' -and $t -match '^PreAmp(\d*)\s*=\s*(.+)$') {
+                if ($matches[1]) {
+                    $chPreAmps[[int]$matches[1]] = Parse-StrictDouble $matches[2] "Line $($ln + 1) PreAmp$($matches[1])"
+                } else {
+                    $preampDb = Parse-StrictDouble $matches[2] "Line $($ln + 1) PreAmp"
+                }
             } elseif ($sec -ieq 'Frequencies' -and $t -match '^(?:Frequency)?(\d+)\s*=\s*(.+)$') {
                 $freqs[[int]$matches[1]] = Parse-StrictDouble $matches[2] "Line $($ln + 1) Frequency"
             } elseif ($sec -ieq 'Gains' -and $t -match '^(?:Gain)?(\d+)\s*=\s*(.+)$') {
@@ -269,67 +393,154 @@ function Parse-PeaceBandDefs {
                 if ([int]$matches[2] -ne 0) { $dis[[int]$matches[1]] = $true }
             }
         }
+        if ($chPreAmps.Count -gt 1) {
+            $firstPre = $null
+            foreach ($pv in $chPreAmps.Values) {
+                if ($null -eq $firstPre) { $firstPre = $pv }
+                elseif ([Math]::Abs($pv - $firstPre) -gt 0.001) {
+                    throw "Asymmetric per-channel PreAmp values in .peace file are not supported."
+                }
+            }
+        }
         foreach ($sIdx in ($freqs.Keys | Sort-Object)) {
-            $fc = $freqs[$sIdx]
+            $desc = "Peace slider $sIdx"
+            $rawFc = $freqs[$sIdx]
             $gdb = if ($gains.ContainsKey($sIdx)) { $gains[$sIdx] } else { 0.0 }
             $fcode = if ($filts.ContainsKey($sIdx)) { $filts[$sIdx] } else { 0 }
             $enabled = (-not $dis.ContainsKey($sIdx))
             if ($fcode -lt 0) { continue }
-            $kind = if ($fcode -eq 0) { 'PK' }
-                elseif ($fcode -in @(4, 8, 14, 16)) { 'LSC' }
-                elseif ($fcode -in @(5, 9, 15, 17)) { 'HSC' }
-                elseif (-not $enabled) { continue }
-                elseif ([Math]::Abs($gdb) -lt 0.001) { continue }
-                else { throw "Unsupported Peace filter code $fcode on slider $sIdx" }
-            $defQ = if ($kind -eq 'PK') { 1.41 } else { 0.71 }
-            $q = if ($quals.ContainsKey($sIdx)) { $quals[$sIdx] } else { $defQ }
-            if (($fcode -eq 8 -or $fcode -eq 9) -and $q -gt 3.0) { $q = 0.71 }
-            $specs += [PSCustomObject]@{ Kind = $kind; Enabled = $enabled; Fc = $fc; Gain = $gdb; Q = $q }
+
+            $kind = 'PK'
+            [double]$outFc = $rawFc
+            [double]$outQ = 1.41
+            if ($fcode -eq 0) {
+                $kind = 'PK'
+                $outQ = if ($quals.ContainsKey($sIdx)) { $quals[$sIdx] } else { 1.41 }
+            } elseif ($fcode -eq 4 -or $fcode -eq 5) {
+                $kind = if ($fcode -eq 4) { 'LSC' } else { 'HSC' }
+                if ($enabled) {
+                    $conv = Convert-ShelfToRbjCenterQ -IsLow ($kind -eq 'LSC') -Freq $rawFc -GainDb $gdb -SlopeDb 10.8 -IsCorner $false -Desc $desc
+                    $outFc = $conv.Fc; $outQ = $conv.Q
+                } else { $outQ = 0.71 }
+            } elseif ($fcode -eq 8 -or $fcode -eq 9) {
+                $kind = if ($fcode -eq 8) { 'LSC' } else { 'HSC' }
+                if ($enabled) {
+                    $slopeDb = if ($quals.ContainsKey($sIdx)) { $quals[$sIdx] } else { 10.8 }
+                    $conv = Convert-ShelfToRbjCenterQ -IsLow ($kind -eq 'LSC') -Freq $rawFc -GainDb $gdb -SlopeDb $slopeDb -IsCorner $false -Desc $desc
+                    $outFc = $conv.Fc; $outQ = $conv.Q
+                } else { $outQ = 0.71 }
+            } elseif ($fcode -eq 14 -or $fcode -eq 15) {
+                $kind = if ($fcode -eq 14) { 'LSC' } else { 'HSC' }
+                $outQ = if ($quals.ContainsKey($sIdx)) { $quals[$sIdx] } else { 0.7071 }
+            } elseif ($fcode -eq 16 -or $fcode -eq 17) {
+                $kind = if ($fcode -eq 16) { 'LSC' } else { 'HSC' }
+                $qVal = if ($quals.ContainsKey($sIdx)) { $quals[$sIdx] } else { 0.7071 }
+                if ($enabled) {
+                    $conv = Convert-ShelfToRbjCenterQ -IsLow ($kind -eq 'LSC') -Freq $rawFc -GainDb $gdb -Q $qVal -IsCorner $true -Desc $desc
+                    $outFc = $conv.Fc; $outQ = $conv.Q
+                } else { $outQ = $qVal }
+            } else {
+                # P2-04: Never silently drop active unsupported filters (including Gain=0 LPF/HPF).
+                if (-not $enabled) { continue }
+                $fname = if ($peaceUnsupported.ContainsKey($fcode)) { $peaceUnsupported[$fcode] } else { "code $fcode" }
+                throw "${desc}: unsupported Peace filter type ($fname). Only PK / LSC / HSC are supported."
+            }
+            $specs += [PSCustomObject]@{ Kind = $kind; Enabled = $enabled; Fc = $outFc; Gain = $gdb; Q = $outQ; Desc = $desc }
         }
     } else {
         for ($ln = 0; $ln -lt $lines.Count; $ln++) {
-            $rawLine = $lines[$ln].Trim()
+            $lineDesc = "Line $($ln + 1)"
+            $rawLine = Normalize-EqToken $lines[$ln]
             if (!$rawLine -or $rawLine.StartsWith('```') -or $rawLine.StartsWith('#') -or $rawLine.StartsWith(';') -or $rawLine.StartsWith('//')) { continue }
-            $norm = (Normalize-EqToken $rawLine).Trim('`').Trim()
-            $norm = ($norm -replace '^([-*>]|・)\s*', '') -replace '\*\*|__|\*', ''
-            $norm = ($norm -replace '\s+[#;].*$', '').Trim()
+            $norm = ($rawLine -replace '^([-*>・•])\s*', '').Trim('`').Trim()
+            $norm = ($norm -replace '\*\*|__', '') -replace '\s+(?:#|;|//).*$', ''
+            $norm = $norm.Trim()
             if (!$norm) { continue }
 
             if ($norm -match '^Channel\s*:\s*(.+)$') {
                 $chSpec = $matches[1].Trim().ToUpperInvariant()
                 if ($chSpec -notin @('ALL', 'L R', 'R L', '1 2', 'FL FR')) {
-                    throw "Line $($ln + 1): Per-channel EQ ('$rawLine') is not supported; use stereo/ALL filters."
+                    throw "${lineDesc}: Per-channel EQ ('$rawLine') is not supported; use stereo/ALL filters."
                 }
                 continue
             }
-            if ($norm -match '^(GraphicEQ|Include|Convolution)\s*:') {
-                throw "Line $($ln + 1): Unsupported Equalizer APO directive ('$($matches[1]):') in $Path"
+            # #18: Allow benign 'Device: all' emitted by Peace, while rejecting specific Device selectors.
+            if ($norm -match '^Device\s*:\s*(.+)$') {
+                if ($matches[1].Trim().ToLowerInvariant() -eq 'all') { continue }
+                throw "${lineDesc}: Specific Device directive ('$rawLine') is not supported; only 'Device: all' is allowed."
             }
-            if ($norm -match '^Preamp\s*:\s*([^\s]+)\s*dB\s*$') {
-                $preampDb += Parse-StrictDouble $matches[1] "Line $($ln + 1) Preamp"
+            if ($norm -match '^(GraphicEQ|Include|Convolution|If|ElseIf|Eval|Stage|Copy|Delay|LoudnessCorrection|VSTPlugin)\s*:' -or
+                $norm -match '^(Else|EndIf)\s*:?\s*$') {
+                throw "${lineDesc}: Unsupported Equalizer APO directive ('$rawLine') in $Path"
+            }
+            if ($norm -match '^Pre-?\s*amp(?:\s*:|\s+)') {
+                if ($norm -notmatch '^Preamp\s*:\s*([^\s]+)\s*dB\s*$') {
+                    throw "${lineDesc}: Malformed Preamp directive ('$rawLine')"
+                }
+                $preampDb += Parse-StrictDouble $matches[1] "$lineDesc Preamp"
                 continue
             }
-            if ($norm -match '^Filter\s*\d*\s*:\s*(ON|OFF)\s+([A-Za-z0-9]+)(?:\s+(.*))?$') {
+            if ($norm -match '^Filter(?:\s*\d*)?(?:\s*:|\s+(?:ON|OFF)\b)') {
+                if ($norm -notmatch '^Filter\s*\d*\s*:\s*(ON|OFF)\s+([A-Za-z0-9]+)(?:\s+(.*))?$') {
+                    throw "${lineDesc}: Malformed Filter directive ('$rawLine')"
+                }
                 $isOn = ($matches[1].ToUpperInvariant() -eq 'ON')
                 $rawKind = $matches[2].ToUpperInvariant()
                 $rest = if ($matches[3]) { $matches[3].Trim() } else { '' }
                 if ($rawKind -eq 'NONE') { continue }
                 if ($rawKind -notin @('PK', 'PEQ', 'LSC', 'LS', 'LSQ', 'HSC', 'HS', 'HSQ')) {
                     if (-not $isOn) { continue }
-                    throw "Line $($ln + 1): Unsupported active filter type '$rawKind' ('$rawLine')"
+                    throw "${lineDesc}: Unsupported active filter type '$rawKind' ('$rawLine'). Only PK / LSC / HSC are supported."
                 }
+                $isShelf = ($rawKind -notin @('PK', 'PEQ'))
                 $kind = if ($rawKind -in @('LSC', 'LS', 'LSQ')) { 'LSC' } elseif ($rawKind -in @('HSC', 'HS', 'HSQ')) { 'HSC' } else { 'PK' }
+
+                # P2-04: Support Equalizer APO shelf slope syntax, e.g. 'ON LSC 10.8 dB Fc 300 Hz Gain 5.0 dB'
+                [Nullable[double]]$slopeDb = $null
+                if ($rest -match '^([+-]?\d+(?:\.\d+)?)\s*dB(?:\s+(.*))?$') {
+                    if (-not $isShelf) {
+                        if (-not $isOn) { continue }
+                        throw "${lineDesc}: Slope parameter is not valid for PK filter ('$rawLine')"
+                    }
+                    $slopeDb = Parse-StrictDouble $matches[1] "$lineDesc Slope"
+                    $rest = if ($matches[2]) { $matches[2].Trim() } else { '' }
+                }
+
                 if ($rest -notmatch '^Fc\s+([^\s]+)\s*Hz\s+Gain\s+([^\s]+)\s*dB(?:\s+(?:Q\s+([^\s]+)|BW\s+Oct\s+([^\s]+)))?\s*$') {
                     if (-not $isOn) { continue }
-                    throw "Line $($ln + 1): Malformed Filter parameters ('$rawLine')"
+                    throw "${lineDesc}: Malformed Filter parameters ('$rawLine')"
                 }
-                $fc = Parse-StrictDouble $matches[1] "Line $($ln + 1) Fc"
-                $gdb = Parse-StrictDouble $matches[2] "Line $($ln + 1) Gain"
-                $defQ = if ($kind -eq 'PK') { 1.41 } else { 0.71 }
-                $q = if ($matches[3]) { Parse-StrictDouble $matches[3] "Line $($ln + 1) Q" }
-                     elseif ($matches[4]) { Convert-BwOctToQ (Parse-StrictDouble $matches[4] "Line $($ln + 1) BW Oct") "Line $($ln + 1)" }
-                     else { $defQ }
-                $specs += [PSCustomObject]@{ Kind = $kind; Enabled = $isOn; Fc = $fc; Gain = $gdb; Q = $q }
+                $rawFc = Parse-StrictDouble $matches[1] "$lineDesc Fc"
+                $gdb = Parse-StrictDouble $matches[2] "$lineDesc Gain"
+                $qTok = $matches[3]
+                $bwTok = $matches[4]
+
+                if ($null -ne $slopeDb -and ($qTok -or $bwTok)) {
+                    if (-not $isOn) { continue }
+                    throw "${lineDesc}: Cannot combine slope (dB) with Q / BW Oct ('$rawLine')"
+                }
+                if ($isShelf -and $bwTok) {
+                    if (-not $isOn) { continue }
+                    throw "${lineDesc}: BW Oct is not supported for shelf filter '$rawKind' ('$rawLine'); use Q or slope (dB)."
+                }
+
+                [double]$outFc = $rawFc
+                [double]$outQ = if ($kind -eq 'PK') { 1.41 } else { 0.71 }
+                if (-not $isShelf) {
+                    if ($qTok) { $outQ = Parse-StrictDouble $qTok "$lineDesc Q" }
+                    elseif ($bwTok) { $outQ = Convert-BwOctToQ (Parse-StrictDouble $bwTok "$lineDesc BW Oct") $lineDesc }
+                } else {
+                    $hasExplicitShape = ($null -ne $slopeDb) -or [bool]$qTok
+                    $isCorner = ($rawKind -in @('LS', 'HS', 'LSQ', 'HSQ')) -and $hasExplicitShape
+                    if ($isOn) {
+                        [Nullable[double]]$qVal = if ($qTok) { Parse-StrictDouble $qTok "$lineDesc Q" } else { $null }
+                        $conv = Convert-ShelfToRbjCenterQ -IsLow ($kind -eq 'LSC') -Freq $rawFc -GainDb $gdb -Q $qVal -SlopeDb $slopeDb -IsCorner $isCorner -Desc $lineDesc
+                        $outFc = $conv.Fc; $outQ = $conv.Q
+                    } elseif ($qTok) {
+                        $outQ = Parse-StrictDouble $qTok "$lineDesc Q"
+                    }
+                }
+                $specs += [PSCustomObject]@{ Kind = $kind; Enabled = $isOn; Fc = $outFc; Gain = $gdb; Q = $outQ; Desc = $lineDesc }
                 continue
             }
         }
@@ -349,7 +560,7 @@ function Parse-PeaceBandDefs {
     foreach ($s in $specs) {
         if (-not $s.Enabled) { continue }
         if ($s.Fc -lt 10.0 -or $s.Fc -gt 23500.0 -or $s.Gain -lt -30.0 -or $s.Gain -gt 24.0 -or $s.Q -lt 0.10 -or $s.Q -gt 20.0) {
-            throw "Filter out of range (Fc=$($s.Fc) Hz, Gain=$($s.Gain) dB, Q=$($s.Q))"
+            throw "$($s.Desc): Filter out of supported range (Fc=$([Math]::Round($s.Fc, 2)) Hz, Gain=$($s.Gain) dB, Q=$([Math]::Round($s.Q, 4)))"
         }
     }
 
@@ -396,14 +607,30 @@ function Peak-ToDbfs([uint16]$peak) {
     return [Math]::Round(20.0 * [Math]::Log10([double]$peak / 32768.0), 1)
 }
 
+function Clamp-Double([double]$val, [double]$minVal, [double]$maxVal, [double]$fallback) {
+    if ([double]::IsNaN($val) -or [double]::IsInfinity($val)) { return $fallback }
+    if ($val -lt $minVal) { return $minVal }
+    if ($val -gt $maxVal) { return $maxVal }
+    return $val
+}
+
+function Clamp-TrimDbX100([double]$dbVal) {
+    return Clamp-Int32 ($dbVal * 100.0) -2500 2500
+}
+
 function Encode-Band12B($band) {
     $b = New-Object byte[] 12
     $b[0] = switch ($band.Kind) { 'LSC' { 1 } 'HSC' { 2 } default { 0 } }
     $b[1] = if ($band.Enabled) { [byte]1 } else { [byte]0 }
-    $gX100 = Clamp-Int32 ($band.Gain * 100.0) -3000 2400
+    # #19: Clamp Fc/Q/Gain even on disabled bands so RX 0x42 batch validation never rejects the whole batch.
+    $gVal = Clamp-Double ([double]$band.Gain) -30.0 24.0 0.0
+    $fcVal = Clamp-Double ([double]$band.Fc) 10.0 23500.0 1000.0
+    $defQ = if ($band.Kind -eq 'PK') { 1.41 } else { 0.71 }
+    $qVal = Clamp-Double ([double]$band.Q) 0.10 20.0 $defQ
+    $gX100 = Clamp-Int32 ($gVal * 100.0) -3000 2400
     [Array]::Copy([BitConverter]::GetBytes([int16]$gX100), 0, $b, 2, 2)
-    [Array]::Copy([BitConverter]::GetBytes([single]$band.Fc), 0, $b, 4, 4)
-    [Array]::Copy([BitConverter]::GetBytes([single]$band.Q), 0, $b, 8, 4)
+    [Array]::Copy([BitConverter]::GetBytes([single]$fcVal), 0, $b, 4, 4)
+    [Array]::Copy([BitConverter]::GetBytes([single]$qVal), 0, $b, 8, 4)
     return $b
 }
 
@@ -431,14 +658,115 @@ function Decode-NullTermUtf8([byte[]]$raw, [int]$offset, [int]$maxLen) {
     return [Text.Encoding]::UTF8.GetString($raw, $offset, $len)
 }
 
+# P2-05: Prevent entering BOOTSEL on a second board when an RP2350 BOOTSEL device is already attached (Omnibus safety).
+function Find-ExistingRp2350BootselDevices {
+    $found = New-Object System.Collections.Generic.List[string]
+    try {
+        $pnp = @(Get-CimInstance -ClassName Win32_PnPEntity -Filter "PNPDeviceID LIKE '%VID_2E8A&PID_000F%'" -ErrorAction SilentlyContinue)
+        foreach ($d in $pnp) {
+            if ($d -and $d.PNPDeviceID) { $found.Add("USB:$($d.PNPDeviceID)") }
+        }
+    } catch {}
+    try {
+        $vols = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter "VolumeName = 'RP2350'" -ErrorAction SilentlyContinue)
+        foreach ($v in $vols) {
+            if ($v -and $v.DeviceID) { $found.Add("VOL:$($v.DeviceID) (RP2350)") }
+        }
+    } catch {}
+    return $found.ToArray()
+}
+
+function Assert-NoExistingRp2350Bootsel([string[]]$ExistingDevices) {
+    if ($ExistingDevices -and $ExistingDevices.Count -gt 0) {
+        $list = $ExistingDevices -join ', '
+        throw "Refusing -Bootsel: an RP2350 BOOTSEL device is already present on this PC ($list). Never place both TX and RX into BOOTSEL simultaneously on Pico Omnibus. Flash and reboot the first board back to normal mode before entering BOOTSEL on the second board."
+    }
+}
+
 if ($CheckOnly) {
     $samplePeace = Join-Path $root 'presets/sample-peace.txt'
     $parsed = if (Test-Path -LiteralPath $samplePeace) { Parse-PeaceBandDefs -Path $samplePeace } else { $null }
-    $passed = ($null -ne ('BiwamasuHid' -as [type])) -and ($null -ne $parsed)
+
+    # #18 / #19 / P2-04 / P2-05 self-checks: disabled band clamping, shared EQ import fixture parity, and BOOTSEL guard
+    $clampedRaw = Encode-Band12B ([PSCustomObject]@{ Kind = 'PK'; Enabled = $false; Fc = 0.0; Gain = 99.0; Q = 0.0 })
+    $clampedFc = [BitConverter]::ToSingle($clampedRaw, 4)
+    $clampedQ  = [BitConverter]::ToSingle($clampedRaw, 8)
+    $clampedOk = ($clampedFc -ge 10.0 -and $clampedFc -le 23500.0 -and $clampedQ -ge 0.10 -and $clampedQ -le 20.0)
+
+    $tmpDir = Join-Path ([IO.Path]::GetTempPath()) ("biwamasu-cli-check-" + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+    $parserParityOk = $true
+    $sharedFixtureCount = 0
+    try {
+        $fGood = Join-Path $tmpDir 'good.txt'
+        [IO.File]::WriteAllText($fGood, "Device: all`nPreamp: -3.0 dB // comment`nFilter 1: ON PK Fc 1000 Hz Gain 2.0 dB Q 1.41 // note`n", [Text.UTF8Encoding]::new($false))
+        $pgGood = Parse-PeaceBandDefs -Path $fGood
+        if ($pgGood.PreampDb -ne -3.0 -or $pgGood.Bands[0].Fc -ne 1000.0) { $parserParityOk = $false }
+
+        foreach ($badCase in @(
+            @{ Name = 'bad-dev.txt'; Body = "Device: Headphones`nFilter 1: ON PK Fc 1000 Hz Gain 2.0 dB Q 1.41`n" },
+            @{ Name = 'bad-pre.txt'; Body = "Preamp -6.0 dB`nFilter 1: ON PK Fc 1000 Hz Gain 2.0 dB Q 1.41`n" },
+            @{ Name = 'bad-geq.peace'; Body = "[General]`nGraphicEQ=1`n[Frequencies]`nFrequency1=1000`n[Gains]`nGain1=3`n" },
+            @{ Name = 'bad-spk.peace'; Body = "[Speakers]`nSpeakerId0=L`n[Frequencies]`nFrequency1=1000`n[Gains]`nGain1=3`n" }
+        )) {
+            $fp = Join-Path $tmpDir $badCase.Name
+            [IO.File]::WriteAllText($fp, $badCase.Body, [Text.UTF8Encoding]::new($false))
+            $threw = $false
+            try { $null = Parse-PeaceBandDefs -Path $fp } catch { $threw = $true }
+            if (-not $threw) { $parserParityOk = $false }
+        }
+
+        $sharedPath = Join-Path $root 'tests/eq_import_cases.json'
+        if (Test-Path -LiteralPath $sharedPath) {
+            $shared = Get-Content -Raw -Encoding UTF8 -LiteralPath $sharedPath | ConvertFrom-Json
+            foreach ($vc in $shared.valid) {
+                $ext = if ($vc.isIni) { '.peace' } else { '.txt' }
+                $fp = Join-Path $tmpDir ("valid_" + $vc.name + $ext)
+                [IO.File]::WriteAllText($fp, [string]$vc.body, [Text.UTF8Encoding]::new($false))
+                $res = Parse-PeaceBandDefs -Path $fp
+                if ([Math]::Abs($res.PreampDb - [double]$vc.preampDb) -gt 0.01) { $parserParityOk = $false }
+                for ($bi = 0; $bi -lt $vc.expectBands.Count; $bi++) {
+                    $eb = $vc.expectBands[$bi]
+                    $gb = $res.Bands[$bi]
+                    if ($gb.Kind -ne $eb.kind -or $gb.Enabled -ne [bool]$eb.enabled) { $parserParityOk = $false }
+                    if ([Math]::Abs($gb.Fc - [double]$eb.fc) -gt [double]$eb.fcTol) { $parserParityOk = $false }
+                    if ([Math]::Abs($gb.Gain - [double]$eb.gain) -gt 0.01) { $parserParityOk = $false }
+                    if ([Math]::Abs($gb.Q - [double]$eb.q) -gt [double]$eb.qTol) { $parserParityOk = $false }
+                }
+                $sharedFixtureCount++
+            }
+            foreach ($ic in $shared.invalid) {
+                $ext = if ($ic.isIni) { '.peace' } else { '.txt' }
+                $fp = Join-Path $tmpDir ("invalid_" + $ic.name + $ext)
+                [IO.File]::WriteAllText($fp, [string]$ic.body, [Text.UTF8Encoding]::new($false))
+                $threw = $false
+                try { $null = Parse-PeaceBandDefs -Path $fp } catch { $threw = $true }
+                if (-not $threw) { $parserParityOk = $false }
+                $sharedFixtureCount++
+            }
+        }
+    } finally {
+        Remove-Item -Recurse -Force -LiteralPath $tmpDir -ErrorAction SilentlyContinue
+    }
+
+    $bootselGuardOk = $true
+    try { Assert-NoExistingRp2350Bootsel @() } catch { $bootselGuardOk = $false }
+    $bootselBlocked = $false
+    try { Assert-NoExistingRp2350Bootsel @('USB:USB\VID_2E8A&PID_000F\0001') } catch { $bootselBlocked = $true }
+    if (-not $bootselBlocked) { $bootselGuardOk = $false }
+
+    $trimClampOk = ((Clamp-TrimDbX100 -60.0) -eq -2500) -and ((Clamp-TrimDbX100 -25.0) -eq -2500) -and ((Clamp-TrimDbX100 25.0) -eq 2500) -and ((Clamp-TrimDbX100 30.0) -eq 2500)
+
+    $passed = ($null -ne ('BiwamasuHid' -as [type])) -and ($null -ne $parsed) -and $clampedOk -and $parserParityOk -and $trimClampOk -and $bootselGuardOk
     [ordered]@{
         CheckOnlyPassed = $passed
         HidClassCompiled = ($null -ne ('BiwamasuHid' -as [type]))
         SamplePeaceLoaded = ($null -ne $parsed)
+        DisabledBandClampOk = $clampedOk
+        ParserParityOk = $parserParityOk
+        SharedEqFixtures = $sharedFixtureCount
+        BootselGuardOk = $bootselGuardOk
+        TrimClampOk = $trimClampOk
         SamplePreampDb = if ($parsed) { $parsed.PreampDb } else { $null }
         SampleBandCount = if ($parsed) { $parsed.Bands.Count } else { 0 }
         TargetUsbVid = "0x$vidHex"
@@ -452,14 +780,16 @@ if ($vidHex -eq '0000' -or $pidHex -eq '0000') {
 }
 
 if ($Bootsel) {
+    Assert-NoExistingRp2350Bootsel (Find-ExistingRp2350BootselDevices)
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x7f, 0xa5), $false, $null)
-    Write-Host 'Sent BOOTSEL command. RP2350 volume / PICOBOOT interface should appear shortly.'
+    $roleMsg = if ($TargetTx) { 'Switch 2 side (Pico 1 / TX)' } else { 'PC side (Pico 2 / RX)' }
+    Write-Host "Sent BOOTSEL command to $roleMsg. Flash the matching .uf2 and verify normal-mode reboot before switching the other board."
     exit 0
 }
 
 if ($TargetTx) {
     $rxOnlyParams = @('Slot', 'SaveToSlot', 'ProfileName', 'MasterDb', 'GameDb', 'PcTrimDb', 'MicSend', 'MicSendDb', 'PreampDb',
-        'Eq', 'EqTarget', 'MuteMaster', 'MuteGame', 'MutePc', 'MuteMicSend', 'PeaceFile', 'TestTone', 'ListProfiles',
+        'Eq', 'EqTarget', 'MuteMaster', 'MuteGame', 'MutePc', 'MuteMicSend', 'PeaceFile', 'TestTone', 'TestToneSeconds', 'ListProfiles',
         'ShowEq', 'Save', 'Revert', 'ResetDefaults', 'FactoryResetAll', 'ClearClips')
     $ignored = @($PSBoundParameters.Keys | Where-Object { $_ -in $rxOnlyParams })
     if ($ignored.Count -gt 0) {
@@ -489,15 +819,80 @@ if ($TargetTx) {
     exit 0
 }
 
-if ($FactoryResetAll) {
-    [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x52, 0xa5, 0x01), $false, $null)
-    Start-Sleep -Milliseconds 180
+# #19: Retry-tolerant HID reads so Flash sector erase stalls (W25Q32RV up to ~400 ms) never crash the CLI.
+function Read-PageWithRetry([int]$Page, [int]$MaxAttempts = 25, [int]$DelayMs = 60) {
+    $lastErr = $null
+    for ($i = 0; $i -lt $MaxAttempts; $i++) {
+        try {
+            return [BiwamasuHid]::ReadPage($vidHex, $pidHex, $Page)
+        } catch {
+            $lastErr = $_
+            Start-Sleep -Milliseconds $DelayMs
+        }
+    }
+    throw $lastErr
 }
 
-# Switch slots first so -ResetDefaults / -Revert / edits below act on the requested slot.
+function Wait-FlashOpComplete([uint32]$BeforeSaves, [uint16]$ExpectedOpId, [string]$OpLabel) {
+    $deadline = [DateTime]::UtcNow.AddMilliseconds(2500)
+    $lastErr = $null
+    while ([DateTime]::UtcNow -lt $deadline) {
+        Start-Sleep -Milliseconds 50
+        try {
+            $p0 = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 0)
+            $curSaves = [BitConverter]::ToUInt32($p0, 49)
+            $curOpId  = [BitConverter]::ToUInt16($p0, 11)
+            if ($curSaves -gt $BeforeSaves -and $curOpId -eq $ExpectedOpId) {
+                return $p0
+            }
+        } catch {
+            $lastErr = $_
+        }
+    }
+    if ($null -ne $lastErr) { throw "Flash operation '$OpLabel' timed out after HID error: $($lastErr.Exception.Message)" }
+    throw "Flash operation '$OpLabel' verification failed (FlashSaves remained $BeforeSaves, expected opId $ExpectedOpId)."
+}
+
+function Wait-Page0Condition([scriptblock]$Predicate, [string]$OpLabel) {
+    $deadline = [DateTime]::UtcNow.AddMilliseconds(1500)
+    $lastErr = $null
+    while ([DateTime]::UtcNow -lt $deadline) {
+        Start-Sleep -Milliseconds 30
+        try {
+            $p0 = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 0)
+            if (& $Predicate $p0) { return $p0 }
+        } catch {
+            $lastErr = $_
+        }
+    }
+    if ($null -ne $lastErr) { throw "Operation '$OpLabel' timed out after HID error: $($lastErr.Exception.Message)" }
+    throw "Operation '$OpLabel' did not reflect on device Page 0 within timeout."
+}
+
+function Assert-CaptureSafeForFlash([byte[]]$Page0, [string]$OpLabel) {
+    $obsActive = (($Page0[7] -band 1) -ne 0)
+    if ($obsActive -and -not $ForceSaveDuringCapture) {
+        throw "Refusing Flash write '$OpLabel' while OBS/Line IN capture is active (would cause a ~35-40 ms capture dropout). Stop recording first, or pass -ForceSaveDuringCapture to override."
+    }
+}
+
+if ($FactoryResetAll) {
+    $preFr = Read-PageWithRetry 0
+    Assert-CaptureSafeForFlash $preFr 'FactoryResetAll'
+    $beforeFr = [BitConverter]::ToUInt32($preFr, 49)
+    [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x52, 0xa5, 0x01), $false, $null)
+    $null = Wait-FlashOpComplete $beforeFr ([BiwamasuHid]::LastSentTag) 'FactoryResetAll'
+}
+
+# #19 / P1-02: Only send 0x30 when switching to a DIFFERENT slot; 0x30 applies immediately in RAM with zero Flash write.
 if ($null -ne $Slot) {
-    [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x30, [byte]($Slot - 1)), $false, $null)
-    Start-Sleep -Milliseconds 120
+    $preSw = Read-PageWithRetry 0
+    $curActiveSlot = ($preSw[8] -band 0x07) + 1
+    if ($Slot -ne $curActiveSlot) {
+        $targetZero = [byte]($Slot - 1)
+        [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x30, $targetZero), $false, $null)
+        $null = Wait-Page0Condition { param($p) (($p[8] -band 0x07) -eq $targetZero) } "SwitchSlot($Slot)"
+    }
 }
 
 if ($ResetDefaults -and -not $FactoryResetAll) {
@@ -517,12 +912,16 @@ if ($ClearClips) {
 if ($TestTone -ne '') {
     $m = if ($TestTone -eq 'On') { [byte]1 } else { [byte]0 }
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x20, $m), $false, $null)
+    if ($TestTone -eq 'On' -and $TestToneSeconds -eq 0) {
+        Write-Warning 'Firmware test-tone safety timer auto-mutes after ~2.0 s without HID polling. Pass -TestToneSeconds <1..600> to sustain playback.'
+    }
 }
 
 if ($MicSend -ne '') {
+    # P1-02: 0x21 applies immediately in RAM with zero Flash erase; pass -Save when capture is stopped to persist.
     $ms = if ($MicSend -eq 'On') { [byte]1 } else { [byte]0 }
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x21, $ms), $false, $null)
-    Start-Sleep -Milliseconds 120
+    $null = Wait-Page0Condition { param($p) ((($p[63] -shr 1) -band 1) -eq $ms) } "MicSend($MicSend)"
 }
 
 if ($PeaceFile -ne '') {
@@ -530,11 +929,13 @@ if ($PeaceFile -ne '') {
     $preX100 = Clamp-Int32 ($eqData.PreampDb * 100.0) -3600 1200
     $batch = New-Object System.Collections.Generic.List[byte[]]
 
+    $txId = [uint32]([DateTime]::UtcNow.Ticks -band 0x7fffffff)
+    if ($txId -eq 0) { $txId = 1 }
     foreach ($chunk in @(@(0, 4, $false), @(4, 4, $false), @(8, 3, $true))) {
         $startB = $chunk[0]
         $cntB   = $chunk[1]
         $commit = $chunk[2]
-        $cmd = New-Object byte[] (4 + $cntB * 12)
+        $cmd = New-Object byte[] 56
         $cmd[0] = 0x42
         $cmd[1] = [byte]($startB -bor ($cntB -shl 4) -bor $(if ($commit) { 0x80 } else { 0 }))
         [Array]::Copy([BitConverter]::GetBytes([int16]$preX100), 0, $cmd, 2, 2)
@@ -542,6 +943,7 @@ if ($PeaceFile -ne '') {
             $bBytes = Encode-Band12B $eqData.Bands[$startB + $k]
             [Array]::Copy($bBytes, 0, $cmd, 4 + $k * 12, 12)
         }
+        [Array]::Copy([BitConverter]::GetBytes([uint32]$txId), 0, $cmd, 52, 4)
         $batch.Add($cmd)
     }
 
@@ -580,7 +982,7 @@ $needParamWrite = ($null -ne $MasterDb) -or
                   ($MuteMaster -ne '') -or ($MuteGame -ne '') -or ($MutePc -ne '') -or ($MuteMicSend -ne '')
 
 if ($needParamWrite) {
-    $cur0 = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 0)
+    $cur0 = Read-PageWithRetry 0
     $curEqOn   = (($cur0[8] -band 0x80) -ne 0)
     $curTarget = ($cur0[63] -band 1)
     $curMute   = (($cur0[63] -shr 2) -band 0x0f)
@@ -601,9 +1003,9 @@ if ($needParamWrite) {
     if ($MuteMicSend -eq 'On'){ $nextMute = $nextMute -bor 8 } elseif ($MuteMicSend -eq 'Off'){ $nextMute = $nextMute -band (-bnot 8) }
 
     $masterX100 = if ($null -ne $MasterDb)  { Clamp-Int32 ($MasterDb * 100.0)  -8000 600  } else { [int]$curMaster }
-    $gameX100   = if ($null -ne $GameDb)    { Clamp-Int32 ($GameDb * 100.0)    -6000 2400 } else { [int]$curGame }
-    $pcX100     = if ($null -ne $PcTrimDb)  { Clamp-Int32 ($PcTrimDb * 100.0)  -2400 2400 } else { [int]$curPc }
-    $micX100    = if ($null -ne $MicSendDb) { Clamp-Int32 ($MicSendDb * 100.0) -6000 2400 } else { [int]$curMic }
+    $gameX100   = if ($null -ne $GameDb)    { Clamp-TrimDbX100 $GameDb } else { [int]$curGame }
+    $pcX100     = if ($null -ne $PcTrimDb)  { Clamp-TrimDbX100 $PcTrimDb } else { [int]$curPc }
+    $micX100    = if ($null -ne $MicSendDb) { Clamp-TrimDbX100 $MicSendDb } else { [int]$curMic }
     $preX100    = if ($null -ne $PreampDb)  { Clamp-Int32 ($PreampDb * 100.0)  -3600 1200 } else { [int]$curPre }
 
     $flg = [byte]($(if ($nextEqOn) { 1 } else { 0 }) -bor
@@ -621,42 +1023,50 @@ if ($needParamWrite) {
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, $cmd, $false, $null)
 }
 
-$beforeSaves = $null
+$p0 = $null
 if ($doSave) {
-    $pre0 = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 0)
+    $pre0 = Read-PageWithRetry 0
+    Assert-CaptureSafeForFlash $pre0 'Save'
     $beforeSaves = [BitConverter]::ToUInt32($pre0, 49)
     $targetSlotByte = if ($null -ne $SaveToSlot) {
         [byte]($SaveToSlot - 1)
     } elseif ($null -ne $Slot) {
         [byte]($Slot - 1)
     } else {
-        [byte]0xff
+        [byte]($pre0[8] -band 0x07)
     }
     $saveCmd = New-Object System.Collections.Generic.List[byte]
     $saveCmd.AddRange([byte[]]@(0x50, 0xa5, $targetSlotByte))
     if ($null -ne $utf8Name -and $utf8Name.Length -gt 0) {
         $saveCmd.Add([byte]1)
         $saveCmd.AddRange($utf8Name)
+    } else {
+        $saveCmd.Add([byte]0)
     }
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, $saveCmd.ToArray(), $false, $null)
-    Start-Sleep -Milliseconds 120
+    $expectedSaveTag = [BiwamasuHid]::LastSentTag
+    $p0 = Wait-FlashOpComplete $beforeSaves $expectedSaveTag "Save(slot=$($targetSlotByte + 1))"
 }
 
-$p0 = $null
-if ($doSave) {
-    for ($attempt = 0; $attempt -lt 8; $attempt++) {
-        $p0 = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 0)
-        if ([BitConverter]::ToUInt32($p0, 49) -gt $beforeSaves) { break }
-        Start-Sleep -Milliseconds 50
+if ($TestTone -eq 'On' -and $TestToneSeconds -gt 0) {
+    # #19: Sustain test tone by sending periodic HID keepalive reads, then cleanly stop on completion or Ctrl+C.
+    $endAt = [DateTime]::UtcNow.AddSeconds($TestToneSeconds)
+    try {
+        while ([DateTime]::UtcNow -lt $endAt) {
+            Start-Sleep -Milliseconds 500
+            $null = Read-PageWithRetry 0 4 50
+        }
+    } finally {
+        try { [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x20, 0x00), $false, $null) } catch {}
     }
-    if ([BitConverter]::ToUInt32($p0, 49) -le $beforeSaves) {
-        throw "Flash save verification failed (FlashSaves remained $beforeSaves)."
-    }
-} else {
-    $p0 = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 0)
+    $p0 = Read-PageWithRetry 0
+} elseif ($null -eq $p0) {
+    $p0 = Read-PageWithRetry 0
 }
-$p1  = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 1)
-$p11 = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 11)
+$p1  = Read-PageWithRetry 1
+$p11 = Read-PageWithRetry 11
+$p12 = $null
+try { $p12 = Read-PageWithRetry 12 2 20 } catch {}
 
 $stFlags  = $p0[7]
 $slotByte = $p0[8]
@@ -733,6 +1143,13 @@ $outObj = [ordered]@{
         ChatUnderflows      = [BitConverter]::ToUInt32($p11, 45)
         I2sIsrMaxUs         = [BitConverter]::ToUInt32($p1, 53)
         MainLoopMaxUs       = [BitConverter]::ToUInt32($p1, 57)
+        MicDiscardedFrames  = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 9) } else { $null }
+        MicMissingFrames    = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 13) } else { $null }
+        MicOverflows        = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 17) } else { $null }
+        FlashStallMaxUs     = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 21) } else { $null }
+        FlashCaptureDrops   = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 25) } else { $null }
+        UartDmaOverruns     = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 29) } else { $null }
+        I2sDeadlineMisses   = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 33) } else { $null }
         TestToneOn          = (($slotByte -band 0x40) -ne 0)
     }
 }

@@ -69,7 +69,11 @@ typedef struct {
     int16_t samples[BRIDGE_MIC_CAPACITY];
     uint32_t write, read;
     uint32_t received, consumed, underflows, overflows, high, low;
+    uint32_t seq_errors;
     uint16_t prime_ticks;
+    uint16_t expected_seq;
+    int16_t last_sample;
+    bool have_seq;
     bool primed, active, ended;
     int16_t vol_q8[2]; // [0]=master, [1]=ch1
     uint8_t mute_mask; // bit0=master, bit1=ch1
@@ -91,6 +95,8 @@ void bridge_mic_ring_init(bridge_mic_ring_t *r);
 void bridge_mic_ring_flush_unlocked(bridge_mic_ring_t *r);
 unsigned bridge_mic_ring_level(const bridge_mic_ring_t *r);
 void bridge_mic_ring_push_unlocked(bridge_mic_ring_t *r, const uint8_t *pcm, unsigned size);
+void bridge_mic_ring_note_ctrl_seq_unlocked(bridge_mic_ring_t *r, uint16_t seq, bool is_end);
+void bridge_mic_ring_push_seq_unlocked(bridge_mic_ring_t *r, uint16_t seq, const uint8_t *pcm, unsigned size);
 void bridge_mic_ring_set_mute_unlocked(bridge_mic_ring_t *r, uint8_t ch, bool muted);
 void bridge_mic_ring_set_vol_q8_unlocked(bridge_mic_ring_t *r, uint8_t ch, int16_t vol_q8);
 unsigned bridge_mic_ring_packet_unlocked(bridge_mic_ring_t *r, uint8_t out[100], unsigned *real_samples);

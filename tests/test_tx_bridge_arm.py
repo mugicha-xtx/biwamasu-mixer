@@ -155,6 +155,45 @@ uint32_t tx_core_selftest(void) {
         CHECK(n == (BRIDGE_HEADER + 4u) + BRIDGE_PCM);
     }
 
+    // 9. M-02: Reverse-mic sequence gap concealment & duplicate rejection
+    {
+        bridge_mic_ring_init(&g_ring);
+        g_ring.active = true;
+        bridge_mic_ring_push_seq_unlocked(&g_ring, 100u, pcm, 96u);
+        CHECK(bridge_mic_ring_level(&g_ring) == 48u && g_ring.seq_errors == 0u);
+        // Duplicate/old seq 100 must be dropped
+        bridge_mic_ring_push_seq_unlocked(&g_ring, 100u, pcm, 96u);
+        CHECK(bridge_mic_ring_level(&g_ring) == 48u && g_ring.seq_errors == 1u);
+        // Gap of 1 missing packet (101 dropped, 102 arrives): inserts 48 concealed samples + 48 new = 144 total
+        bridge_mic_ring_push_seq_unlocked(&g_ring, 102u, pcm, 96u);
+        CHECK(bridge_mic_ring_level(&g_ring) == 144u && g_ring.seq_errors == 2u);
+        // Concealed sample at index 48 must decay smoothly toward 0 (not jump straight to 1000)
+        CHECK(g_ring.samples[48] < g_ring.samples[47] && g_ring.samples[95] < 100);
+    }
+
+    // 10. #8: Stale / duplicate / far-future control packet seq must NOT corrupt active stream expected_seq
+    {
+        bridge_mic_ring_init(&g_ring);
+        g_ring.active = true;
+        bridge_mic_ring_push_seq_unlocked(&g_ring, 200u, pcm, 96u);
+        CHECK(g_ring.have_seq && g_ring.expected_seq == 201u && bridge_mic_ring_level(&g_ring) == 48u);
+        // Stale END control packet (seq 199) must be ignored
+        bridge_mic_ring_note_ctrl_seq_unlocked(&g_ring, 199u, true);
+        CHECK(g_ring.have_seq && !g_ring.ended && g_ring.expected_seq == 201u);
+        // Duplicate control packet (seq 200) must not rewind or skip
+        bridge_mic_ring_note_ctrl_seq_unlocked(&g_ring, 200u, false);
+        CHECK(g_ring.expected_seq == 201u);
+        // Far-ahead non-END control packet (seq 250) must not corrupt expected_seq
+        bridge_mic_ring_note_ctrl_seq_unlocked(&g_ring, 250u, false);
+        CHECK(g_ring.expected_seq == 201u);
+        // Next legitimate audio packet (seq 201) arrives cleanly with zero seq_errors
+        bridge_mic_ring_push_seq_unlocked(&g_ring, 201u, pcm, 96u);
+        CHECK(g_ring.seq_errors == 0u && bridge_mic_ring_level(&g_ring) == 96u);
+        // Legitimate in-window control packet (seq 202, non-END) advances expected_seq to 203
+        bridge_mic_ring_note_ctrl_seq_unlocked(&g_ring, 202u, false);
+        CHECK(g_ring.expected_seq == 203u);
+    }
+
     return 0;
 }
 ''', encoding='utf-8')

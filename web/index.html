@@ -674,7 +674,7 @@ details.wf-details[open] > summary {
   <div class="conn-strip">
     <div class="conn-info">
       <div id="lblConnState" class="conn-state">状態: 未接続</div>
-      <div id="lblLinkSummary" class="conn-sub">Switch2: --  |  マイク送信: --  |  OBS: --</div>
+      <div id="lblLinkSummary" class="conn-sub">Switch2側Pico: --  |  マイク送信: --</div>
     </div>
     <div class="conn-btns">
       <span style="display:inline-flex;align-items:center;gap:4px;">
@@ -719,7 +719,7 @@ details.wf-details[open] > summary {
           <div class="vol-row">
             <span class="vol-lbl" data-i18n="lbl_game">Switch2 音量:</span>
             <canvas id="cvsGame" class="slider-canvas disabled"></canvas>
-            <input type="number" id="numGame" class="wf-num" step="0.1" min="-60" max="24" value="0.0" disabled>
+            <input type="number" id="numGame" class="wf-num" step="0.1" min="-25" max="25" value="0.0" disabled>
             <span class="unit-lbl">dB</span>
             <label class="wf-chk"><input type="checkbox" id="muteGame" disabled><span data-i18n="lbl_mute">ミュート</span></label>
           </div>
@@ -727,7 +727,7 @@ details.wf-details[open] > summary {
           <div class="vol-row" style="margin-bottom:0;">
             <span class="vol-lbl" data-i18n="lbl_pc">PC 音量:</span>
             <canvas id="cvsPc" class="slider-canvas disabled"></canvas>
-            <input type="number" id="numPc" class="wf-num" step="0.1" min="-24" max="24" value="0.0" disabled>
+            <input type="number" id="numPc" class="wf-num" step="0.1" min="-25" max="25" value="0.0" disabled>
             <span class="unit-lbl">dB</span>
             <label class="wf-chk"><input type="checkbox" id="mutePc" disabled><span data-i18n="lbl_mute">ミュート</span></label>
           </div>
@@ -745,7 +745,7 @@ details.wf-details[open] > summary {
           <div class="vol-row" style="margin-bottom:0;">
             <span class="vol-lbl" id="lblMicVolCap" data-i18n="lbl_mic">送信音量:</span>
             <canvas id="cvsMic" class="slider-canvas disabled"></canvas>
-            <input type="number" id="numMic" class="wf-num" step="0.1" min="-60" max="24" value="0.0" disabled>
+            <input type="number" id="numMic" class="wf-num" step="0.1" min="-25" max="25" value="0.0" disabled>
             <span class="unit-lbl">dB</span>
             <label class="wf-chk"><input type="checkbox" id="muteMic" disabled><span data-i18n="lbl_mute">ミュート</span></label>
           </div>
@@ -852,7 +852,7 @@ details.wf-details[open] > summary {
           <div class="diag-meter-row"><span data-i18n="mtr_sw">Switch2の音 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrSwL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrSwR" class="diag-meter-fill"></div></div></div><span id="dbSw" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
           <div class="diag-meter-row"><span data-i18n="mtr_pc">PCの音 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrPcL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrPcR" class="diag-meter-fill"></div></div></div><span id="dbPc" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
           <div class="diag-meter-row"><span data-i18n="mtr_mic">Switch2へ送るマイク音</span><div class="diag-meter-bg"><div id="mtrChat" class="diag-meter-fill"></div></div><span id="dbChat" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
-          <div class="diag-meter-row"><span data-i18n="mtr_out">ヘッドホン出力 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrOutL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrOutR" class="diag-meter-fill"></div></div></div><span id="dbOut" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
+          <div class="diag-meter-row"><span data-i18n="mtr_out">ヘッドホン出力（マスター減衰前）</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrOutL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrOutR" class="diag-meter-fill"></div></div></div><span id="dbOut" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:6px;border-top:1px solid #dcdfe4;flex-wrap:wrap;">
             <span data-i18n="dg_clip">音割れした回数（0 dBFS超過）:</span>
             <span style="display:inline-flex;align-items:center;gap:8px;">
@@ -1175,7 +1175,7 @@ details.wf-details[open] > summary {
       dlg_flash_title: 'ファームウェア書き込みの確認',
       btn_flash_go: '書き込みを開始する',
       grp_diag_meter: '音の反応メーター（音が来ているか確認できます）',
-      mtr_sw: 'Switch2の音 (L / R)', mtr_pc: 'PCの音 (L / R)', mtr_mic: 'Switch2へ送るマイク音', mtr_out: 'ヘッドホン出力 (L / R)',
+      mtr_sw: 'Switch2の音 (L / R)', mtr_pc: 'PCの音 (L / R)', mtr_mic: 'Switch2へ送るマイク音', mtr_out: 'ヘッドホン出力（マスター減衰前）',
       lbl_tone_desc: 'イヤホン左右の配線確認用（左: 低めの音 ／ 右: 高めの音）',
       grp_diag_hw: '通信・動作の状態（トラブル確認用）',
       dg_self: '本体の動作チェック', dg_win: 'Windows側の音量設定', dg_rx: 'Switch2からの音声受信',
@@ -1230,7 +1230,7 @@ details.wf-details[open] > summary {
       dlg_flash_title: 'Confirm Firmware Update',
       btn_flash_go: 'Start Write',
       grp_diag_meter: 'Live Peak Meters (Check Incoming Audio)',
-      mtr_sw: 'Switch 2 Audio (L / R)', mtr_pc: 'PC Audio (L / R)', mtr_mic: 'Mic Sent to Switch 2', mtr_out: 'Headphone Out (L / R)',
+      mtr_sw: 'Switch 2 Audio (L / R)', mtr_pc: 'PC Audio (L / R)', mtr_mic: 'Mic Sent to Switch 2', mtr_out: 'Headphone Bus (Pre-Master)',
       lbl_tone_desc: 'Left/Right wiring check tone (Left: lower pitch / Right: higher pitch)',
       grp_diag_hw: 'Link & Hardware Status (Troubleshooting)',
       dg_self: 'Hardware Self-Test', dg_win: 'Windows Volume Levels', dg_rx: 'Switch 2 Audio Link',
@@ -1294,21 +1294,41 @@ details.wf-details[open] > summary {
     winMuteFlags: 0,
     rxBcd: 0,
     txBcd: 0,
-    links: { rxOk: false, txOk: false, txMicEn: false, swMic: false, obs: false, spk: false, chat: false },
+    links: { rxOk: false, txOk: false, txMicEn: false, swMic: false, micStreaming: false, obs: false, spk: false, chat: false },
     clips: 0,
     saves: 0,
     lastSelftestLine: 0,
     bands: makeDefaultBands(),
     meters: { swL: 0, swR: 0, pcL: 0, pcR: 0, chat: 0, outL: 0, outR: 0 },
     pollInFlight: false,
+    pollFailCount: 0,
     paramDebounce: null,
     bandDebounce: null,
-    pendingBands: new Set()
+    pendingBands: new Set(),
+    unsentParams: false,
+    unsentWholeEq: false,
+    paramsRev: 0,
+    wholeEqRev: 0,
+    bandRevs: new Array(11).fill(0),
+    saveDialogConnSeq: -1,
+    saveDialogDev: null,
+    eqLoadSeq: 0
   };
 
   const $ = (id) => document.getElementById(id);
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  function fmtDec(v, minDec, maxDec) {
+    const fixed = Number(v).toFixed(maxDec);
+    if (maxDec <= minDec) return fixed;
+    let s = fixed;
+    const dot = s.indexOf('.');
+    if (dot >= 0) {
+      while (s.length - dot - 1 > minDec && s.endsWith('0')) s = s.slice(0, -1);
+      if (minDec === 0 && s.endsWith('.')) s = s.slice(0, -1);
+    }
+    return s;
+  }
 
   // True while the user is typing in a numeric box or dragging a slider (derived live, so it can never get stuck).
   function isEditingControl() {
@@ -1502,7 +1522,7 @@ details.wf-details[open] > summary {
       this.ticks = opts.ticks;
       this.hasDangerZone = !!opts.hasDangerZone;
       this.pageStepDb = opts.pageStepDb || 3.0;
-      // 表示範囲(minDb..maxDb)より外側の値(例: -60 dB)も保持できる入力範囲
+      // 表示範囲(minDb..maxDb)と揃えた入力範囲（必要時は別指定も可能）
       this.valueMinDb = opts.valueMinDb !== undefined ? opts.valueMinDb : opts.minDb;
       this.valueMaxDb = opts.valueMaxDb !== undefined ? opts.valueMaxDb : opts.maxDb;
       this.dangerThreshold = 0.0;
@@ -1510,6 +1530,9 @@ details.wf-details[open] > summary {
       this.enabled = false;
       this.hovering = false;
       this.dragging = false;
+      this.prevDownOnThumb = false;
+      this.lastDownOnThumb = false;
+      this.lastDownTs = 0;
       this.onChange = opts.onChange;
 
       const endDrag = () => {
@@ -1523,6 +1546,9 @@ details.wf-details[open] > summary {
       this.cvs.addEventListener('pointerleave', () => { this.hovering = false; this.draw(); });
       this.cvs.addEventListener('dblclick', (e) => {
         if (!this.enabled) return;
+        // E-06: Only reset to default when BOTH clicks of the double-click started directly on the thumb
+        // (prevents accidental +25 dB jump when double-clicking the track to page-step volume down).
+        if (!this.prevDownOnThumb || !this.lastDownOnThumb) return;
         const rect = this.cvs.getBoundingClientRect();
         const left = 12, tw = Math.max(10, rect.width - 24);
         const valX = this.dbToX(this.value, left, tw);
@@ -1536,7 +1562,12 @@ details.wf-details[open] > summary {
         const left = 12, tw = Math.max(10, rect.width - 24);
         const clickX = e.clientX - rect.left;
         const valX = this.dbToX(this.value, left, tw);
-        if (Math.abs(clickX - valX) <= 12) {
+        const onThumb = Math.abs(clickX - valX) <= 12;
+        const now = Date.now();
+        this.prevDownOnThumb = (now - this.lastDownTs <= 600) ? this.lastDownOnThumb : false;
+        this.lastDownOnThumb = onThumb;
+        this.lastDownTs = now;
+        if (onThumb) {
           // Dragging thumb: continuous tracking
           this.dragging = true;
           this.cvs.setPointerCapture(e.pointerId);
@@ -1688,8 +1719,8 @@ details.wf-details[open] > summary {
     }
   });
   const sldGame = new WinFormsSlider('cvsGame', {
-    minDb: -24, maxDb: 24, valueMinDb: -60, defaultDb: 0, bipolar: true,
-    ticks: [-24, -12, 0, 12, 24], hasDangerZone: false,
+    minDb: -25, maxDb: 25, defaultDb: 0, bipolar: true,
+    ticks: [-25, -10, 0, 10, 25], hasDangerZone: false,
     onChange: (v) => {
       state.gameDb = v;
       $('numGame').value = v.toFixed(1);
@@ -1698,8 +1729,8 @@ details.wf-details[open] > summary {
     }
   });
   const sldPc = new WinFormsSlider('cvsPc', {
-    minDb: -24, maxDb: 24, defaultDb: 0, bipolar: true,
-    ticks: [-24, -12, 0, 12, 24], hasDangerZone: false,
+    minDb: -25, maxDb: 25, defaultDb: 0, bipolar: true,
+    ticks: [-25, -10, 0, 10, 25], hasDangerZone: false,
     onChange: (v) => {
       state.pcDb = v;
       $('numPc').value = v.toFixed(1);
@@ -1708,8 +1739,8 @@ details.wf-details[open] > summary {
     }
   });
   const sldMic = new WinFormsSlider('cvsMic', {
-    minDb: -24, maxDb: 24, valueMinDb: -60, defaultDb: 0, bipolar: true,
-    ticks: [-24, -12, 0, 12, 24], hasDangerZone: false,
+    minDb: -25, maxDb: 25, defaultDb: 0, bipolar: true,
+    ticks: [-25, -10, 0, 10, 25], hasDangerZone: false,
     onChange: (v) => {
       state.micDb = v;
       $('numMic').value = v.toFixed(1);
@@ -1790,22 +1821,61 @@ details.wf-details[open] > summary {
 
   function computeEqPeaks() {
     const coeffs = state.bands.map(computeBiquad);
-    // Dense log sweep over the whole usable range plus each active band's own centre (+/-0.5 %),
-    // so a narrow Q=20 peak or a band near 10 Hz / 23.5 kHz cannot fall between sample points.
-    const pts = [];
-    const N = 480;
-    for (let i = 0; i <= N; i++) pts.push(10.0 * Math.pow(2350.0, i / N));
+    // D-01 / #16: Sweep down to DC-adjacent 0.1 Hz (+ 0.05 Hz) so low-Fc LSC resonances (Fc / sqrt(A) < 10 Hz)
+    // and sharp Q=20 peaks are never underestimated by Auto Preamp.
+    const pts = [0.05];
+    const N = 1024;
+    const fMin = 0.1, fMax = 23990.0;
+    for (let i = 0; i <= N; i++) pts.push(fMin * Math.pow(fMax / fMin, i / N));
     state.bands.forEach(b => {
       if (!b.enabled || Math.abs(b.gain) < 0.0005) return;
-      [0.995, 1.0, 1.005].forEach(m => {
-        const f = b.fc * m;
-        if (f >= 10.0 && f <= 23500.0) pts.push(f);
+      const sqrtA = Math.pow(10.0, b.gain / 80.0);
+      const centers = [b.fc];
+      if (b.type === 1) centers.push(b.fc / sqrtA, b.fc * sqrtA);
+      else if (b.type === 2) centers.push(b.fc * sqrtA, b.fc / sqrtA);
+      centers.forEach(c => {
+        for (const m of [0.96, 0.985, 0.995, 1.0, 1.005, 1.015, 1.04]) {
+          const f = c * m;
+          if (f >= 0.05 && f <= fMax) pts.push(f);
+        }
       });
     });
+    pts.sort((a, b) => a - b);
+    const vals = new Float64Array(pts.length);
     let rawPeak = -120.0;
-    for (const hz of pts) {
-      const db = magDbForCoeffs(coeffs, hz);
+    for (let i = 0; i < pts.length; i++) {
+      const db = magDbForCoeffs(coeffs, pts[i]);
+      vals[i] = db;
       if (db > rawPeak) rawPeak = db;
+    }
+    const refineBracket = (lo, hi) => {
+      const gr = 0.6180339887498949;
+      let a = lo, b = hi;
+      let c = b - gr * (b - a);
+      let d = a + gr * (b - a);
+      let fc = magDbForCoeffs(coeffs, c);
+      let fd = magDbForCoeffs(coeffs, d);
+      const tol = Math.max(0.001, lo * 1e-4);
+      for (let it = 0; it < 24 && (b - a) > tol; it++) {
+        if (fc > fd) {
+          b = d; d = c; fd = fc;
+          c = b - gr * (b - a);
+          fc = magDbForCoeffs(coeffs, c);
+        } else {
+          a = c; c = d; fc = fd;
+          d = a + gr * (b - a);
+          fd = magDbForCoeffs(coeffs, d);
+        }
+      }
+      const mid = 0.5 * (a + b);
+      const fm = magDbForCoeffs(coeffs, mid);
+      return Math.max(fc, fd, fm);
+    };
+    for (let i = 1; i < pts.length - 1; i++) {
+      if (vals[i] >= vals[i - 1] && vals[i] >= vals[i + 1] && vals[i] >= rawPeak - 12.0) {
+        const refined = refineBracket(pts[i - 1], pts[i + 1]);
+        if (refined > rawPeak) rawPeak = refined;
+      }
     }
     return { rawPeak, netPeak: rawPeak + state.preampDb };
   }
@@ -1889,7 +1959,7 @@ details.wf-details[open] > summary {
       inpFc.value = String(state.bands[i].fc);
       inpFc.addEventListener('change', () => {
         state.bands[i].fc = clamp(parseFiniteOr(inpFc.value, state.bands[i].fc), 10, 23500);
-        inpFc.value = String(Math.round(state.bands[i].fc * 10) / 10);
+        inpFc.value = fmtDec(state.bands[i].fc, 0, 2);
         markManualEqLabel();
         onSingleBandEdited(i);
       });
@@ -1899,17 +1969,17 @@ details.wf-details[open] > summary {
       const gWrap = document.createElement('div');
       gWrap.style.display = 'flex'; gWrap.style.alignItems = 'center'; gWrap.style.gap = '6px';
       const rngGain = document.createElement('input');
-      rngGain.type = 'range'; rngGain.id = `eqRng${i}`; rngGain.min = '-15'; rngGain.max = '15'; rngGain.step = '0.5';
+      rngGain.type = 'range'; rngGain.id = `eqRng${i}`; rngGain.min = '-30'; rngGain.max = '24'; rngGain.step = '0.5';
       rngGain.style.flex = '1';
-      rngGain.value = String(clamp(state.bands[i].gain, -15, 15));
+      rngGain.value = String(clamp(state.bands[i].gain, -30, 24));
       const inpGain = document.createElement('input');
       inpGain.type = 'number'; inpGain.className = 'wf-num'; inpGain.style.width = '62px'; inpGain.style.height = '22px';
       inpGain.id = `eqGain${i}`; inpGain.min = '-30'; inpGain.max = '24'; inpGain.step = '0.1';
-      inpGain.value = state.bands[i].gain.toFixed(1);
+      inpGain.value = fmtDec(state.bands[i].gain, 1, 2);
       rngGain.addEventListener('input', () => {
-        const v = parseFiniteOr(rngGain.value, state.bands[i].gain);
+        const v = clamp(parseFiniteOr(rngGain.value, state.bands[i].gain), -30, 24);
         state.bands[i].gain = v;
-        inpGain.value = v.toFixed(1);
+        inpGain.value = fmtDec(v, 1, 2);
         markManualEqLabel();
         onSingleBandEdited(i);
       });
@@ -1922,8 +1992,8 @@ details.wf-details[open] > summary {
       inpGain.addEventListener('change', () => {
         const v = clamp(parseFiniteOr(inpGain.value, state.bands[i].gain), -30, 24);
         state.bands[i].gain = v;
-        inpGain.value = v.toFixed(1);
-        rngGain.value = String(clamp(v, -15, 15));
+        inpGain.value = fmtDec(v, 1, 2);
+        rngGain.value = String(clamp(v, -30, 24));
         markManualEqLabel();
         onSingleBandEdited(i);
       });
@@ -1934,10 +2004,10 @@ details.wf-details[open] > summary {
       const inpQ = document.createElement('input');
       inpQ.type = 'number'; inpQ.className = 'wf-num'; inpQ.style.width = '66px'; inpQ.style.height = '22px';
       inpQ.id = `eqQ${i}`; inpQ.min = '0.1'; inpQ.max = '20'; inpQ.step = '0.05';
-      inpQ.value = state.bands[i].q.toFixed(2);
+      inpQ.value = fmtDec(state.bands[i].q, 2, 4);
       inpQ.addEventListener('change', () => {
         state.bands[i].q = clamp(parseFiniteOr(inpQ.value, state.bands[i].q), 0.1, 20);
-        inpQ.value = state.bands[i].q.toFixed(2);
+        inpQ.value = fmtDec(state.bands[i].q, 2, 4);
         markManualEqLabel();
         onSingleBandEdited(i);
       });
@@ -1949,16 +2019,16 @@ details.wf-details[open] > summary {
   }
 
   function syncEqTableFromState() {
-    const dis = !state.dev;
+    const dis = !state.dev || state.slotBusy || state.saveBusy || state.syncInFlight;
     for (let i = 0; i < 11; i++) {
       const b = state.bands[i];
       if ($(`eqOn${i}`)) {
         $(`eqOn${i}`).checked = b.enabled; $(`eqOn${i}`).disabled = dis;
         $(`eqType${i}`).value = String(b.type); $(`eqType${i}`).disabled = dis;
-        $(`eqFc${i}`).value = String(Math.round(b.fc * 10) / 10); $(`eqFc${i}`).disabled = dis;
-        $(`eqRng${i}`).value = String(clamp(b.gain, -15, 15)); $(`eqRng${i}`).disabled = dis;
-        $(`eqGain${i}`).value = b.gain.toFixed(1); $(`eqGain${i}`).disabled = dis;
-        $(`eqQ${i}`).value = b.q.toFixed(2); $(`eqQ${i}`).disabled = dis;
+        $(`eqFc${i}`).value = fmtDec(b.fc, 0, 2); $(`eqFc${i}`).disabled = dis;
+        $(`eqRng${i}`).value = String(clamp(b.gain, -30, 24)); $(`eqRng${i}`).disabled = dis;
+        $(`eqGain${i}`).value = fmtDec(b.gain, 1, 2); $(`eqGain${i}`).disabled = dis;
+        $(`eqQ${i}`).value = fmtDec(b.q, 2, 4); $(`eqQ${i}`).disabled = dis;
       }
     }
   }
@@ -1972,9 +2042,48 @@ details.wf-details[open] > summary {
   // use the *Unlocked variants there.
   const HID_TIMEOUT_MS = 1500;
   let hidQueue = Promise.resolve();
+  let hidReqTagSeq = ((Date.now() & 0x7fff) | 1);
+  let eqBatchTxSeq = (((Date.now() ^ 0x5a3c91) >>> 0) || 1);
 
+  const CRC32_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      t[i] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32Bytes(buf, len) {
+    let c = 0xffffffff;
+    for (let i = 0; i < len; i++) c = CRC32_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+    return (~c) >>> 0;
+  }
+
+  // B-06 / E-04: Stamp framing marker (0xB2), rolling non-zero 16-bit tag, and IEEE CRC32 onto every 63B HID command.
+  function packHidReport(bytes) {
+    const buf = new Uint8Array(63);
+    buf.set(bytes.slice(0, 56));
+    hidReqTagSeq = (hidReqTagSeq + 1) & 0xffff;
+    if (hidReqTagSeq === 0) hidReqTagSeq = 1;
+    const tag = hidReqTagSeq;
+    const dv = new DataView(buf.buffer);
+    buf[56] = 0xb2;
+    dv.setUint16(57, tag, true);
+    dv.setUint32(59, crc32Bytes(buf, 59), true);
+    return { buf, tag };
+  }
+
+  // B-05: Serialize HID transactions both within this tab (FIFO queue) and across tabs (Web Locks API).
   function withHidLock(fn) {
-    const p = hidQueue.then(fn, fn);
+    const run = () => {
+      if (navigator && navigator.locks && typeof navigator.locks.request === 'function') {
+        return navigator.locks.request('biwamasu-hid-io', () => fn());
+      }
+      return fn();
+    };
+    const p = hidQueue.then(run, run);
     hidQueue = p.catch(() => {});
     return p;
   }
@@ -1990,9 +2099,9 @@ details.wf-details[open] > summary {
   async function sendHidCmdUnlocked(bytes) {
     const dev = state.dev;
     if (!dev || !dev.opened) throw new Error('Device disconnected');
-    const buf = new Uint8Array(63);
-    buf.set(bytes.slice(0, 63));
+    const { buf, tag } = packHidReport(bytes);
     await withTimeout(dev.sendFeatureReport(0, buf), HID_TIMEOUT_MS, 'sendFeatureReport');
+    return tag;
   }
 
   function sendHidCmd(bytes) {
@@ -2064,8 +2173,8 @@ details.wf-details[open] > summary {
       type: dv.getUint8(offset),
       enabled: dv.getUint8(offset + 1) !== 0,
       gain: Math.round((dv.getInt16(offset + 2, true) / 100.0) * 100) / 100,
-      fc: Math.round(dv.getFloat32(offset + 4, true) * 10) / 10,
-      q: Math.round(dv.getFloat32(offset + 8, true) * 100) / 100
+      fc: Math.round(dv.getFloat32(offset + 4, true) * 100) / 100,
+      q: Math.round(dv.getFloat32(offset + 8, true) * 10000) / 10000
     };
   }
 
@@ -2104,6 +2213,12 @@ details.wf-details[open] > summary {
       updateEqSummaryLabel();
     } finally {
       state.syncInFlight = false;
+      // P2-03: Re-evaluate EQ band & control enabled states AFTER clearing syncInFlight so reloading on the EQ tab never leaves inputs disabled.
+      if (state.dev && !state.slotBusy && !state.saveBusy) {
+        setControlsEnabled(true);
+      } else {
+        syncEqTableFromState();
+      }
     }
   }
 
@@ -2124,13 +2239,14 @@ details.wf-details[open] > summary {
     const ext = dv.getUint8(62);
     const txSt = dv.getUint16(42, true);
 
-    state.links.obs     = (st & 1) !== 0;
-    state.links.spk     = (st & 2) !== 0;
-    state.links.chat    = (st & 4) !== 0;
-    state.links.rxOk    = (st & 8) !== 0;
-    state.links.txOk    = (st & 16) !== 0;
-    state.links.swMic   = (st & 32) !== 0;
-    state.links.txMicEn = state.links.rxOk && ((txSt & 0x0400) !== 0);
+    state.links.obs          = (st & 1) !== 0;
+    state.links.spk          = (st & 2) !== 0;
+    state.links.chat         = (st & 4) !== 0;
+    state.links.rxOk         = (st & 8) !== 0;
+    state.links.txOk         = (st & 16) !== 0;
+    state.links.swMic        = (st & 32) !== 0;
+    state.links.micStreaming = ((ext >> 6) & 1) !== 0;
+    state.links.txMicEn      = state.links.rxOk && ((txSt & 0x0400) !== 0);
     const devSlot = sb & 7;
     const externalSlotChange = !guard && !syncInputs && devSlot !== state.activeSlot;
     if (!guard) {
@@ -2166,12 +2282,14 @@ details.wf-details[open] > summary {
     state.uartErrors  = dv.getUint32(52, true);
     state.lastSelftestLine = dv.getUint32(56, true);
 
-    if (!guard && (syncInputs || !state.paramDebounce) && !isEditingControl()) {
-      const mDb = dv.getInt16(8, true) / 100.0;
-      const gDb = dv.getInt16(12, true) / 100.0;
-      const pDb = dv.getInt16(14, true) / 100.0;
-      const cDb = dv.getInt16(16, true) / 100.0;
-      const prDb = dv.getInt16(18, true) / 100.0;
+    // #15: Explicit full sync (syncInputs=true, e.g. slot switch / reload) MUST update all 5 volume controls
+    // even when a numeric input still has focus or a drag is active, preventing stale edits from overwriting a new slot.
+    if (!guard && (syncInputs || (!state.paramDebounce && !isEditingControl()))) {
+      const mDb = clamp(dv.getInt16(8, true) / 100.0, -80, 6);
+      const gDb = clamp(dv.getInt16(12, true) / 100.0, -25, 25);
+      const pDb = clamp(dv.getInt16(14, true) / 100.0, -25, 25);
+      const cDb = clamp(dv.getInt16(16, true) / 100.0, -25, 25);
+      const prDb = clamp(dv.getInt16(18, true) / 100.0, -36, 12);
       const changed = syncInputs ||
         mDb !== state.masterDb || gDb !== state.gameDb ||
         pDb !== state.pcDb || cDb !== state.micDb || prDb !== state.preampDb;
@@ -2182,14 +2300,14 @@ details.wf-details[open] > summary {
         state.micDb    = cDb;
         state.preampDb = prDb;
         sldMaster.value = mDb;
-        sldGame.value   = clamp(gDb, -60, 24);
-        sldPc.value     = clamp(pDb, -24, 24);
-        sldMic.value    = clamp(cDb, -60, 24);
+        sldGame.value   = gDb;
+        sldPc.value     = pDb;
+        sldMic.value    = cDb;
         $('numMaster').value = mDb.toFixed(1);
         $('numGame').value   = gDb.toFixed(1);
         $('numPc').value     = pDb.toFixed(1);
         $('numMic').value    = cDb.toFixed(1);
-        $('numPreamp').value = prDb.toFixed(1);
+        $('numPreamp').value = fmtDec(prDb, 1, 2);
         redrawAllSliders();
       }
     }
@@ -2299,8 +2417,8 @@ details.wf-details[open] > summary {
       micSt.textContent = ja ? '状態: オフ' : 'Status: OFF';
       $('lblConnState').textContent = ja ? '状態: 未接続' : 'Status: Disconnected';
       $('lblLinkSummary').textContent = ja
-        ? 'Switch2: --  |  マイク送信: --  |  OBS: --'
-        : 'Switch 2: --  |  Mic Send: --  |  OBS: --';
+        ? 'Switch2側Pico: --  |  マイク送信: --'
+        : 'Switch 2 Pico: --  |  Mic Send: --';
       $('txtStatusLeft').textContent = ja ? '未接続' : 'Disconnected';
       $('txtVerMini').textContent = '';
       applyFwCardUi($('sysRxVer'), $('btnFlashRxAuto'), formatFwVersionState(0, LATEST_FW_BCD, false, false, ja));
@@ -2310,29 +2428,33 @@ details.wf-details[open] > summary {
 
     $('lblConnState').textContent = ja ? '状態: 接続済み' : 'Status: Connected';
 
-    const swTxt = state.links.rxOk ? (ja ? '受信中' : 'Receiving') : (ja ? '待機中' : 'Waiting');
+    const swTxt = state.links.rxOk ? (ja ? '接続中' : 'Connected') : (ja ? '未接続' : 'Disconnected');
     let txTxt;
     if (!state.micSendEnabled) {
       txTxt = ja ? 'オフ' : 'OFF';
       micSt.style.color = 'var(--text-sec)';
       micSt.textContent = ja ? '状態: オフ' : 'Status: OFF';
-    } else if (state.links.swMic) {
-      txTxt = ja ? '送信中' : 'Sending';
-      micSt.style.color = 'var(--text)';
-      micSt.textContent = ja ? '状態: 送信中' : 'Status: Sending';
-    } else if (state.links.txOk) {
-      txTxt = ja ? '待機中' : 'Standby';
-      micSt.style.color = 'var(--text-sec)';
-      micSt.textContent = ja ? '状態: 待機中' : 'Status: Standby';
-    } else {
+    } else if (!state.links.txOk) {
       txTxt = ja ? 'ジャンパ線②未接続' : 'Wire #2 Unconnected';
       micSt.style.color = 'var(--red)';
       micSt.textContent = ja ? '状態: ジャンパ線②未接続' : 'Status: Wire #2 Unconnected';
+    } else if (state.links.micStreaming) {
+      // M-04: Report Sending only when actual reverse-mic PCM is streaming (not muted/idle).
+      txTxt = ja ? '送信中' : 'Sending';
+      micSt.style.color = 'var(--text)';
+      micSt.textContent = ja ? '状態: 送信中' : 'Status: Sending';
+    } else if (state.links.swMic && (((state.userMute & 8) !== 0) || ((state.winMuteFlags & 4) !== 0))) {
+      txTxt = ja ? 'ミュート中' : 'Muted';
+      micSt.style.color = 'var(--text-sec)';
+      micSt.textContent = ja ? '状態: ミュート中' : 'Status: Muted';
+    } else {
+      txTxt = ja ? '待機中' : 'Standby';
+      micSt.style.color = 'var(--text-sec)';
+      micSt.textContent = ja ? '状態: 待機中' : 'Status: Standby';
     }
-    const obsTxt = state.links.obs ? (ja ? '動作中' : 'Active') : (ja ? '待機中' : 'Idle');
     $('lblLinkSummary').textContent = ja
-      ? `Switch2: ${swTxt}  |  マイク送信: ${txTxt}  |  OBS: ${obsTxt}`
-      : `Switch 2: ${swTxt}  |  Mic Send: ${txTxt}  |  OBS: ${obsTxt}`;
+      ? `Switch2側Pico: ${swTxt}  |  マイク送信: ${txTxt}`
+      : `Switch 2 Pico: ${swTxt}  |  Mic Send: ${txTxt}`;
 
     const rxV = formatBcd(state.rxBcd);
     const txKnownBcd = (state.links.rxOk && state.txBcd) ? state.txBcd : 0;
@@ -2356,9 +2478,11 @@ details.wf-details[open] > summary {
       const epoch = state.writeEpoch;
       const p0 = await readHidPage(0);
       if (seq !== state.connSeq || !state.dev) return;
+      state.pollFailCount = 0;
       // Any user write issued (or finished) while this read was in flight makes the snapshot stale for user fields.
       const busy = state.writeEpoch !== epoch || state.pendingWrites > 0 ||
         !!state.paramDebounce || !!state.bandDebounce ||
+        state.unsentParams || state.unsentWholeEq || state.pendingBands.size > 0 ||
         state.slotBusy || state.saveBusy || state.syncInFlight;
       parsePage0(p0, false, busy);
       if (state.activeTab === 'diag') {
@@ -2391,8 +2515,12 @@ details.wf-details[open] > summary {
         state.diagTick = (state.diagTick + 1) % 12;
       }
     } catch (_) {
-      if (state.dev && !state.dev.opened) {
-        await disconnectMixer();
+      // M-06: Drop stale connected UI after 3 consecutive HID timeouts even if dev.opened stays true.
+      if (seq === state.connSeq && state.dev) {
+        state.pollFailCount++;
+        if (!state.dev.opened || state.pollFailCount >= 3) {
+          await disconnectMixer();
+        }
       }
     } finally {
       state.pollInFlight = false;
@@ -2444,7 +2572,8 @@ details.wf-details[open] > summary {
   }
 
   function syncMicRowEnabled() {
-    const micOn = !!(state.dev && state.dev.opened && state.micSendEnabled);
+    const busy = state.slotBusy || state.saveBusy || state.syncInFlight;
+    const micOn = !!(state.dev && state.dev.opened && state.micSendEnabled && !busy);
     if (sldMic.enabled !== micOn) {
       sldMic.enabled = micOn;
       sldMic.cvs.classList.toggle('disabled', !micOn);
@@ -2456,8 +2585,9 @@ details.wf-details[open] > summary {
   }
 
   function setControlsEnabled(on) {
+    const busy = state.slotBusy || state.saveBusy || state.syncInFlight;
+    const effOn = !!(on && !busy);
     const ids = [
-      'miDisconnect',
       'selSlotQuick', 'numMaster', 'muteMaster',
       'numGame', 'muteGame', 'numPc', 'mutePc', 'chkMicSendEn',
       'chkEq', 'selEqTarget', 'btnLoadPeace', 'btnOpenAi',
@@ -2466,10 +2596,11 @@ details.wf-details[open] > summary {
       'btnProfSwitch', 'btnProfSaveHere', 'btnProfRename', 'btnProfFactory',
       'btnTestTone', 'btnClearClips', 'btnResetSlot', 'btnSave', 'btnRxBootsel'
     ];
-    ids.forEach(id => { if ($(id)) $(id).disabled = !on; });
+    if ($('miDisconnect')) $('miDisconnect').disabled = !on;
+    ids.forEach(id => { if ($(id)) $(id).disabled = !effOn; });
     [sldMaster, sldGame, sldPc].forEach(s => {
-      s.enabled = on;
-      s.cvs.classList.toggle('disabled', !on);
+      s.enabled = effOn;
+      s.cvs.classList.toggle('disabled', !effOn);
     });
     syncMicRowEnabled();
     redrawAllSliders();
@@ -2481,12 +2612,15 @@ details.wf-details[open] > summary {
     sldMaster.value = state.masterDb;
     $('numMaster').value = state.masterDb.toFixed(1);
 
-    sldGame.value = clamp(state.gameDb, -60, 24);
-    $('numGame').value = state.gameDb.toFixed(1);
-    sldPc.value = clamp(state.pcDb, -24, 24);
-    $('numPc').value = state.pcDb.toFixed(1);
-    sldMic.value = clamp(state.micDb, -60, 24);
-    $('numMic').value = state.micDb.toFixed(1);
+    const gClamped = clamp(state.gameDb, -25, 25);
+    const pClamped = clamp(state.pcDb, -25, 25);
+    const cClamped = clamp(state.micDb, -25, 25);
+    sldGame.value = gClamped;
+    $('numGame').value = gClamped.toFixed(1);
+    sldPc.value = pClamped;
+    $('numPc').value = pClamped.toFixed(1);
+    sldMic.value = cClamped;
+    $('numMic').value = cClamped.toFixed(1);
     $('chkMicSendEn').checked = state.micSendEnabled;
     syncMicRowEnabled();
 
@@ -2499,7 +2633,7 @@ details.wf-details[open] > summary {
     $('chkEqModal').checked = state.eqEnabled;
     $('selEqTarget').value = String(state.eqTarget);
     $('selEqTargetEq').value = String(state.eqTarget);
-    $('numPreamp').value = state.preampDb.toFixed(1);
+    $('numPreamp').value = fmtDec(state.preampDb, 1, 2);
 
     redrawAllSliders();
     updateEqSummaryLabel();
@@ -2541,40 +2675,46 @@ details.wf-details[open] > summary {
       if (!picked || !picked.length) return;
       dev = picked[0];
     }
-    if (!dev.opened) await dev.open();
-
-    const probeBuf = new Uint8Array(63);
-    probeBuf[0] = 0x10; probeBuf[1] = 0x00;
-    await dev.sendFeatureReport(0, probeBuf);
-    const dv = normalizeReportView(await dev.receiveFeatureReport(0));
-    const sig = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
-    if (sig.startsWith('S2B')) {
-      await dev.close();
-      alert(state.lang === 'ja'
-        ? 'Switch2側の基板（Biwamasu Mixer TX）が選ばれました。\n普段の音量やEQの設定は、一覧にある無印の「Biwamasu Mixer」の方を選んでください。（※Switch2側の基板を更新したいときは「ファームウェア更新」からできます）'
-        : 'You selected the Switch 2 side board (Biwamasu Mixer TX).\nPlease select "Biwamasu Mixer" instead to configure volume and EQ. (To update Pico 1 firmware, use "Firmware Update".)');
-      return;
-    }
-    if (sig !== 'UAP2') {
-      await dev.close();
-      alert(state.lang === 'ja'
-        ? `古いバージョンのファームウェア (${sig}) です。「ファームウェア更新」タブから最新バージョンへ更新してください。`
-        : `Unsupported firmware protocol (${sig}). Please update via the "Firmware Update" tab.`);
-      return;
-    }
-
-    state.dev = dev;
-    state.connSeq++;
+    // E-05 / #17: Run open + initial probe inside withHidLock so connecting in a second tab
+    // never interleaves [0x10, 0x00] into another tab's active HID page read.
     try {
+      const sig = await withHidLock(async () => {
+        if (!dev.opened) await withTimeout(dev.open(), HID_TIMEOUT_MS, 'hid.open');
+        const { buf: probeBuf } = packHidReport([0x10, 0x00]);
+        await withTimeout(dev.sendFeatureReport(0, probeBuf), HID_TIMEOUT_MS, 'probe sendFeatureReport');
+        const rawProbe = await withTimeout(dev.receiveFeatureReport(0), HID_TIMEOUT_MS, 'probe receiveFeatureReport');
+        const dv = normalizeReportView(rawProbe);
+        return String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+      });
+      if (sig.startsWith('S2B')) {
+        try { await dev.close(); } catch (_) {}
+        alert(state.lang === 'ja'
+          ? 'Switch2側の基板（Biwamasu Mixer TX）が選ばれました。\n普段の音量やEQの設定は、一覧にある無印の「Biwamasu Mixer」の方を選んでください。（※Switch2側の基板を更新したいときは「ファームウェア更新」からできます）'
+          : 'You selected the Switch 2 side board (Biwamasu Mixer TX).\nPlease select "Biwamasu Mixer" instead to configure volume and EQ. (To update Pico 1 firmware, use "Firmware Update".)');
+        return;
+      }
+      if (sig !== 'UAP2') {
+        try { await dev.close(); } catch (_) {}
+        alert(state.lang === 'ja'
+          ? `古いバージョンのファームウェア (${sig}) です。「ファームウェア更新」タブから最新バージョンへ更新してください。`
+          : `Unsupported firmware protocol (${sig}). Please update via the "Firmware Update" tab.`);
+        return;
+      }
+
+      state.dev = dev;
+      state.connSeq++;
+      state.pollFailCount = 0;
       await syncFullDeviceState();
       setControlsEnabled(true);
       reschedulePoll();
     } catch (err) {
-      state.dev = null;
-      state.connSeq++;
+      if (state.dev === dev) {
+        state.dev = null;
+        state.connSeq++;
+      }
       setControlsEnabled(false);
       updateStatusUi();
-      try { await dev.close(); } catch (_) {}
+      try { if (dev && dev.opened) await dev.close(); } catch (_) {}
       throw err;
     }
   }
@@ -2582,22 +2722,45 @@ details.wf-details[open] > summary {
   async function disconnectMixer() {
     if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
     state.pollIntervalMs = 0;
+    const prevDev = state.dev;
+    const wasTestTone = state.testTone;
     cancelPendingDebounces();
+    state.unsentParams = false;
+    state.unsentWholeEq = false;
     state.connSeq++;
+    state.eqLoadSeq++;
+    state.saveDialogConnSeq = -1;
+    state.saveDialogDev = null;
+    // B-08: Close save dialog on disconnect so stale dialog can never save onto a different board.
+    closeModal('modalSave');
     state.slotBusy = false;
     state.saveBusy = false;
     state.syncInFlight = false;
     state.pendingWrites = 0;
-    if (state.dev && state.dev.opened) {
-      try { await state.dev.close(); } catch (_) {}
-    }
+    state.pollFailCount = 0;
+    state.testTone = false;
     state.dev = null;
+    if (prevDev && prevDev.opened) {
+      // D-07: Best-effort immediate test-tone stop before closing HID handle.
+      if (wasTestTone) {
+        try {
+          const { buf } = packHidReport([0x20, 0x00]);
+          await withTimeout(prevDev.sendFeatureReport(0, buf), 300, 'stopTestTone');
+        } catch (_) {}
+      }
+      try { await prevDev.close(); } catch (_) {}
+    }
     state.dirty = false;
     setControlsEnabled(false);
     updateStatusUi();
   }
 
-  $('btnConnect').addEventListener('click', () => connectMixer(null));
+  $('btnConnect').addEventListener('click', () => {
+    connectMixer(null).catch((err) => {
+      if (err && err.name === 'NotFoundError') return;
+      alert((state.lang === 'ja' ? 'ミキサーへの接続に失敗しました: ' : 'Failed to connect to mixer: ') + (err && err.message ? err.message : String(err)));
+    });
+  });
   $('btnReload').addEventListener('click', () => { syncFullDeviceState().catch(() => {}); });
   $('miDisconnect').addEventListener('click', disconnectMixer);
 
@@ -2616,7 +2779,7 @@ details.wf-details[open] > summary {
           try { await connectMixer(d); break; } catch (_) {}
         }
       }
-    });
+    }).catch(() => {});
   }
 
   // ===========================================================================
@@ -2630,9 +2793,9 @@ details.wf-details[open] > summary {
                 (state.eqTarget === 1 ? 2 : 0) | 0x80;
     dv.setUint8(1, flg);
     dv.setInt16(2, Math.round(clamp(state.masterDb, -80, 6) * 100), true);
-    dv.setInt16(4, Math.round(clamp(state.gameDb, -60, 24) * 100), true);
-    dv.setInt16(6, Math.round(clamp(state.pcDb, -24, 24) * 100), true);
-    dv.setInt16(8, Math.round(clamp(state.micDb, -60, 24) * 100), true);
+    dv.setInt16(4, Math.round(clamp(state.gameDb, -25, 25) * 100), true);
+    dv.setInt16(6, Math.round(clamp(state.pcDb, -25, 25) * 100), true);
+    dv.setInt16(8, Math.round(clamp(state.micDb, -25, 25) * 100), true);
     dv.setInt16(10, Math.round(clamp(state.preampDb, -36, 12) * 100), true);
     dv.setUint8(12, state.userMute & 0x0f);
     return arr;
@@ -2642,6 +2805,8 @@ details.wf-details[open] > summary {
     if (state.paramDebounce) { clearTimeout(state.paramDebounce); state.paramDebounce = null; }
     if (state.bandDebounce) { clearTimeout(state.bandDebounce); state.bandDebounce = null; }
     state.pendingBands.clear();
+    state.unsentParams = false;
+    state.unsentWholeEq = false;
   }
 
   function buildBandCmd(bIdx) {
@@ -2652,40 +2817,117 @@ details.wf-details[open] > summary {
     return cmd;
   }
 
-  // Must run inside withHidLock: sends everything still waiting on a debounce timer, in order.
+  function scheduleBandFlushTimer() {
+    if (state.bandDebounce || state.slotBusy || state.saveBusy || state.syncInFlight || !state.dev) return;
+    if (state.pendingBands.size === 0) return;
+    state.bandDebounce = setTimeout(() => {
+      state.bandDebounce = null;
+      if (state.slotBusy || state.saveBusy || state.syncInFlight || !state.dev) return;
+      if (state.pendingBands.size === 0) return;
+      const entries = Array.from(state.pendingBands).sort((a, b) => a - b).map(i => ({
+        idx: i,
+        rev: state.bandRevs[i],
+        cmd: buildBandCmd(i)
+      }));
+      trackedSend(() => withHidLock(async () => {
+        for (const e of entries) {
+          await sendHidCmdUnlocked(e.cmd);
+          if (state.bandRevs[e.idx] === e.rev) state.pendingBands.delete(e.idx);
+        }
+      })).then(() => {
+        // P2-01: If newer band edits arrived while this send was awaiting HID response, flush them next.
+        if (state.pendingBands.size > 0) scheduleBandFlushTimer();
+      }).catch((err) => {
+        handleHidWriteFailure(err, { bandEntries: entries });
+      });
+    }, 16);
+  }
+
+  // E-02 / P2-01: Clear each pending item ONLY after sendHidCmdUnlocked succeeds and ONLY for matching revisions.
   async function flushPendingDebouncesUnlocked() {
-    const hadParams = !!state.paramDebounce;
-    const bandIdx = Array.from(state.pendingBands).sort((a, b) => a - b);
-    cancelPendingDebounces();
-    for (const bIdx of bandIdx) await sendHidCmdUnlocked(buildBandCmd(bIdx));
-    if (hadParams) await sendHidCmdUnlocked(buildParamsCmd());
+    if (state.paramDebounce) { clearTimeout(state.paramDebounce); state.paramDebounce = null; }
+    if (state.bandDebounce) { clearTimeout(state.bandDebounce); state.bandDebounce = null; }
+    if (state.unsentWholeEq) {
+      const wRev = state.wholeEqRev;
+      const snapRevs = state.bandRevs.slice();
+      const cmds = buildBandBatchCmds();
+      for (const c of cmds) await sendHidCmdUnlocked(c);
+      if (state.wholeEqRev === wRev) state.unsentWholeEq = false;
+      for (let i = 0; i < 11; i++) {
+        if (state.bandRevs[i] === snapRevs[i]) state.pendingBands.delete(i);
+      }
+    }
+    if (state.pendingBands.size > 0) {
+      const bandIdx = Array.from(state.pendingBands).sort((a, b) => a - b);
+      for (const bIdx of bandIdx) {
+        const rev = state.bandRevs[bIdx];
+        await sendHidCmdUnlocked(buildBandCmd(bIdx));
+        if (state.bandRevs[bIdx] === rev) state.pendingBands.delete(bIdx);
+      }
+    }
+    if (state.unsentParams) {
+      const rev = state.paramsRev;
+      await sendHidCmdUnlocked(buildParamsCmd());
+      if (state.paramsRev === rev) state.unsentParams = false;
+    }
+  }
+
+  // #14 / P2-01: Clear only failed revisions on HID write failure (preserve edits that arrived mid-flight) and resync.
+  function handleHidWriteFailure(err, { paramsRev, bandEntries, wholeEqRev, sentBandRevs } = {}) {
+    if (paramsRev !== undefined && state.paramsRev === paramsRev) {
+      state.unsentParams = false;
+    }
+    if (bandEntries) {
+      for (const e of bandEntries) {
+        if (state.bandRevs[e.idx] === e.rev) state.pendingBands.delete(e.idx);
+      }
+    }
+    if (wholeEqRev !== undefined && state.wholeEqRev === wholeEqRev) {
+      state.unsentWholeEq = false;
+    }
+    if (sentBandRevs) {
+      for (let i = 0; i < 11; i++) {
+        if (state.bandRevs[i] === sentBandRevs[i]) state.pendingBands.delete(i);
+      }
+    }
+    if (state.dev && state.dev.opened) {
+      $('txtStatusLeft').textContent = state.lang === 'ja'
+        ? '通信エラーが発生したため本体と再同期しています...'
+        : 'HID write error; resyncing with mixer...';
+      if (!state.syncInFlight && !state.slotBusy && !state.saveBusy) {
+        syncFullDeviceState().catch(() => {});
+      }
+    }
   }
 
   function scheduleParamsSend() {
+    // B-02: Refuse to schedule stale edits while a slot switch, save, or full sync is in progress.
+    if (state.slotBusy || state.saveBusy || state.syncInFlight) return;
     state.dirty = true;
+    state.unsentParams = true;
+    state.paramsRev++;
     updateStatusUi();
     if (state.paramDebounce) return;
     state.paramDebounce = setTimeout(() => {
       state.paramDebounce = null;
+      if (state.slotBusy || state.saveBusy || state.syncInFlight || !state.dev) return;
+      const rev = state.paramsRev;
       const cmd = buildParamsCmd(); // fix the bytes now, not after waiting for the HID queue
-      trackedSend(() => sendHidCmd(cmd)).catch(() => {});
+      trackedSend(() => sendHidCmd(cmd)).then(() => {
+        if (state.paramsRev === rev) state.unsentParams = false;
+      }).catch((err) => {
+        handleHidWriteFailure(err, { paramsRev: rev });
+      });
     }, 16);
   }
 
   function scheduleBandSend(idx) {
+    if (state.slotBusy || state.saveBusy || state.syncInFlight) return;
     state.dirty = true;
     state.pendingBands.add(idx);
+    state.bandRevs[idx]++;
     updateStatusUi();
-    if (state.bandDebounce) return;
-    state.bandDebounce = setTimeout(() => {
-      state.bandDebounce = null;
-      const indices = Array.from(state.pendingBands).sort((a, b) => a - b);
-      state.pendingBands.clear();
-      const cmds = indices.map(buildBandCmd);
-      trackedSend(() => withHidLock(async () => {
-        for (const cmd of cmds) await sendHidCmdUnlocked(cmd);
-      })).catch(() => {});
-    }, 16);
+    scheduleBandFlushTimer();
   }
 
   function onSingleBandEdited(idx) {
@@ -2695,9 +2937,12 @@ details.wf-details[open] > summary {
 
   function buildBandBatchCmds() {
     const preX100 = Math.round(clamp(state.preampDb, -36, 12) * 100);
+    eqBatchTxSeq = ((eqBatchTxSeq + 1) >>> 0) || 1;
+    const txId = eqBatchTxSeq;
     const cmds = [];
     for (const [startB, cnt, commit] of [[0, 4, false], [4, 4, false], [8, 3, true]]) {
-      const cmd = new Uint8Array(4 + cnt * 12);
+      // B-05: 56-byte chunk carrying transaction ID at bytes 52..55.
+      const cmd = new Uint8Array(56);
       const dv = new DataView(cmd.buffer);
       cmd[0] = 0x42;
       cmd[1] = startB | (cnt << 4) | (commit ? 0x80 : 0);
@@ -2705,22 +2950,41 @@ details.wf-details[open] > summary {
       for (let k = 0; k < cnt; k++) {
         cmd.set(encodeBand12(state.bands[startB + k]), 4 + k * 12);
       }
+      dv.setUint32(52, txId, true);
       cmds.push(cmd);
     }
     return cmds;
   }
 
   // Optional live-name command + all 3 band chunks + params in ONE lock hold, so a poll can never
-  // land between them and flip EQ back off.
+  // land between them and flip EQ back off. Preserves per-band edits that arrive while in flight (P2-01).
   async function sendWholeEqState(nameCmd) {
-    cancelPendingDebounces();
+    if (state.slotBusy || state.saveBusy || state.syncInFlight) return;
+    if (state.paramDebounce) { clearTimeout(state.paramDebounce); state.paramDebounce = null; }
+    if (state.bandDebounce) { clearTimeout(state.bandDebounce); state.bandDebounce = null; }
+    state.unsentWholeEq = true;
+    state.unsentParams = true;
+    const wRev = ++state.wholeEqRev;
+    const pRev = ++state.paramsRev;
+    const sentBandRevs = state.bandRevs.slice();
     const cmds = buildBandBatchCmds();
     const params = buildParamsCmd();
-    await trackedSend(() => withHidLock(async () => {
-      if (nameCmd) await sendHidCmdUnlocked(nameCmd);
-      for (const c of cmds) await sendHidCmdUnlocked(c);
-      await sendHidCmdUnlocked(params);
-    }));
+    try {
+      await trackedSend(() => withHidLock(async () => {
+        if (nameCmd) await sendHidCmdUnlocked(nameCmd);
+        for (const c of cmds) await sendHidCmdUnlocked(c);
+        if (state.wholeEqRev === wRev) state.unsentWholeEq = false;
+        for (let i = 0; i < 11; i++) {
+          if (state.bandRevs[i] === sentBandRevs[i]) state.pendingBands.delete(i);
+        }
+        await sendHidCmdUnlocked(params);
+        if (state.paramsRev === pRev) state.unsentParams = false;
+      }));
+    } catch (err) {
+      handleHidWriteFailure(err, { paramsRev: pRev, wholeEqRev: wRev, sentBandRevs });
+      throw err;
+    }
+    if (state.pendingBands.size > 0) scheduleBandFlushTimer();
     state.dirty = true;
     updateStatusUi();
   }
@@ -2729,6 +2993,7 @@ details.wf-details[open] > summary {
   function bindNumBox(numId, sliderObj, key, minV, maxV) {
     const el = $(numId);
     el.addEventListener('change', () => {
+      if (state.slotBusy || state.saveBusy || state.syncInFlight) return;
       const parsed = parseFiniteOr(el.value, state[key]);
       const v = clamp(Math.round(parsed * 10) / 10, minV, maxV);
       state[key] = v;
@@ -2739,79 +3004,145 @@ details.wf-details[open] > summary {
     });
   }
   bindNumBox('numMaster', sldMaster, 'masterDb', -80, 6);
-  bindNumBox('numGame', sldGame, 'gameDb', -60, 24);
-  bindNumBox('numPc', sldPc, 'pcDb', -24, 24);
-  bindNumBox('numMic', sldMic, 'micDb', -60, 24);
+  bindNumBox('numGame', sldGame, 'gameDb', -25, 25);
+  bindNumBox('numPc', sldPc, 'pcDb', -25, 25);
+  bindNumBox('numMic', sldMic, 'micDb', -25, 25);
+
+  async function waitForPage0Condition(predicate, maxAttempts = 10, intervalMs = 30) {
+    const seq = state.connSeq;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      if (attempt > 0) await sleep(intervalMs);
+      if (seq !== state.connSeq || !state.dev) return null;
+      try {
+        const p0 = await readHidPage(0);
+        if (predicate(p0)) return p0;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  function confirmIfRecordingForFlash() {
+    if (!state.links.obs) return true;
+    const ja = state.lang === 'ja';
+    return confirm(ja
+      ? '現在 OBS 等でゲーム音を録音中（キャプチャ有効）です。\nミキサー本体メモリ（Flash）へ保存すると約 35〜40 ms の録音欠落が発生するため、録音停止後に保存することを推奨します。\nこのまま本体への保存を実行しますか？'
+      : 'Game audio capture (OBS / Line IN) is currently active.\nWriting to mixer Flash memory causes a ~35-40 ms capture dropout; saving after stopping recording is recommended.\nProceed with Flash write anyway?');
+  }
 
   $('chkMicSendEn').addEventListener('change', async () => {
-    if (!state.dev) return;
-    state.micSendEnabled = $('chkMicSendEn').checked;
+    if (!state.dev || state.slotBusy || state.saveBusy || state.syncInFlight) {
+      $('chkMicSendEn').checked = state.micSendEnabled;
+      return;
+    }
+    // P1-02: Apply mic-send toggle immediately in RAM (zero Flash erase during playback/recording) and verify Page 0.
+    const prevEnabled = state.micSendEnabled;
+    const desired = $('chkMicSendEn').checked;
+    const seq = state.connSeq;
+    state.saveBusy = true;
+    state.micSendEnabled = desired;
+    setControlsEnabled(true);
     syncMicRowEnabled();
     updateStatusUi();
-    const cmd = [0x21, state.micSendEnabled ? 1 : 0];
     try {
-      await trackedSend(() => sendHidCmd(cmd));
-      await sleep(120);
-      await syncFullDeviceState();
-    } catch (_) {}
+      await trackedSend(() => withHidLock(async () => {
+        await flushPendingDebouncesUnlocked();
+        await sendHidCmdUnlocked([0x21, desired ? 1 : 0]);
+      }));
+      const p0 = await waitForPage0Condition((dv) => (((dv.getUint8(62) >> 1) & 1) === (desired ? 1 : 0)));
+      if (seq !== state.connSeq || !state.dev) return;
+      if (!p0) {
+        throw new Error(state.lang === 'ja'
+          ? 'マイク逆送設定の反映確認に失敗しました。'
+          : 'Failed to verify mic-send setting update.');
+      }
+      const epoch = state.writeEpoch;
+      const hasEdits = state.writeEpoch !== epoch || state.pendingWrites > 0 ||
+        !!state.paramDebounce || !!state.bandDebounce ||
+        state.unsentParams || state.unsentWholeEq || state.pendingBands.size > 0;
+      parsePage0(p0, false, hasEdits);
+    } catch (err) {
+      if (seq === state.connSeq && state.dev) {
+        state.micSendEnabled = prevEnabled;
+        $('chkMicSendEn').checked = prevEnabled;
+        syncMicRowEnabled();
+        updateStatusUi();
+        alert((state.lang === 'ja' ? 'マイク逆送設定の切替に失敗しました: ' : 'Failed to toggle mic-send setting: ') + (err && err.message ? err.message : String(err)));
+      }
+    } finally {
+      state.saveBusy = false;
+      if (state.dev) setControlsEnabled(true);
+    }
   });
 
   [['muteMaster', 1], ['muteGame', 2], ['mutePc', 4], ['muteMic', 8]].forEach(([id, bit]) => {
     $(id).addEventListener('change', () => {
+      if (state.slotBusy || state.saveBusy || state.syncInFlight) return;
       if ($(id).checked) state.userMute |= bit; else state.userMute &= ~bit;
       refreshDangerThreshold();
       if (state.paramDebounce) {
         clearTimeout(state.paramDebounce);
         state.paramDebounce = null;
       }
+      state.unsentParams = true;
+      const rev = ++state.paramsRev;
       updateStatusUi();
       const cmd = buildParamsCmd();
-      trackedSend(() => sendHidCmd(cmd)).catch(() => {});
+      trackedSend(() => sendHidCmd(cmd)).then(() => {
+        if (state.paramsRev === rev) state.unsentParams = false;
+      }).catch((err) => {
+        handleHidWriteFailure(err, { paramsRev: rev });
+      });
     });
   });
 
   $('chkEq').addEventListener('change', () => {
+    if (state.slotBusy || state.saveBusy || state.syncInFlight) { $('chkEq').checked = state.eqEnabled; return; }
     state.eqEnabled = $('chkEq').checked;
     $('chkEqModal').checked = state.eqEnabled;
     updateEqSummaryLabel();
     scheduleParamsSend();
   });
   $('chkEqModal').addEventListener('change', () => {
+    if (state.slotBusy || state.saveBusy || state.syncInFlight) { $('chkEqModal').checked = state.eqEnabled; return; }
     state.eqEnabled = $('chkEqModal').checked;
     $('chkEq').checked = state.eqEnabled;
     updateEqSummaryLabel();
     scheduleParamsSend();
   });
   $('selEqTarget').addEventListener('change', () => {
+    if (state.slotBusy || state.saveBusy || state.syncInFlight) { $('selEqTarget').value = String(state.eqTarget); return; }
     state.eqTarget = parseInt($('selEqTarget').value, 10) === 1 ? 1 : 0;
     $('selEqTargetEq').value = String(state.eqTarget);
     updateEqSummaryLabel();
     scheduleParamsSend();
   });
   $('selEqTargetEq').addEventListener('change', () => {
+    if (state.slotBusy || state.saveBusy || state.syncInFlight) { $('selEqTargetEq').value = String(state.eqTarget); return; }
     state.eqTarget = parseInt($('selEqTargetEq').value, 10) === 1 ? 1 : 0;
     $('selEqTarget').value = String(state.eqTarget);
     updateEqSummaryLabel();
     scheduleParamsSend();
   });
   $('numPreamp').addEventListener('change', () => {
+    if (state.slotBusy || state.saveBusy || state.syncInFlight) return;
     const parsed = parseFiniteOr($('numPreamp').value, state.preampDb);
-    state.preampDb = clamp(Math.round(parsed * 10) / 10, -36, 12);
-    $('numPreamp').value = state.preampDb.toFixed(1);
+    state.preampDb = clamp(Math.round(parsed * 100) / 100, -36, 12);
+    $('numPreamp').value = fmtDec(state.preampDb, 1, 2);
     updateEqSummaryLabel();
     scheduleParamsSend();
   });
   $('btnAutoPreamp').addEventListener('click', () => {
+    if (state.slotBusy || state.saveBusy || state.syncInFlight) return;
     const { rawPeak } = computeEqPeaks();
     state.preampDb = rawPeak > 0.02 ? clamp(-Math.ceil(rawPeak * 10) / 10, -36, 0) : 0.0;
-    $('numPreamp').value = state.preampDb.toFixed(1);
+    $('numPreamp').value = fmtDec(state.preampDb, 1, 2);
     updateEqSummaryLabel();
     scheduleParamsSend();
   });
 
   // Flat EQ Reset button
   $('btnFlatEq').addEventListener('click', async () => {
-    if (!state.dev) return;
+    if (!state.dev || state.slotBusy || state.saveBusy || state.syncInFlight) return;
     state.bands = makeDefaultBands();
     state.preampDb = 0.0;
     state.eqSourceLabel = state.lang === 'ja' ? 'フラット' : 'Flat';
@@ -2869,25 +3200,34 @@ details.wf-details[open] > summary {
       box.appendChild(row);
     }
     const hint = $('lblSaveHint');
+    const recWarn = state.links.obs
+      ? (ja
+          ? ' 【注意: 現在録音中】本体保存すると約35〜40msの録音欠落が起きるため録音停止後の保存を推奨します。'
+          : ' [Recording Active] Saving to Flash causes a ~35-40 ms capture dropout; stop recording first.')
+      : '';
     if (state.saveTargetSlot === state.activeSlot) {
-      hint.style.color = 'var(--text-sec)';
-      hint.textContent = ja
-        ? '※保存時は一瞬だけ音が途切れる場合があります。PCを再起動したりUSBを抜き差ししたりしても設定は自動で戻ります。'
-        : 'Audio may pause very briefly while saving; settings persist across reboots.';
+      hint.style.color = state.links.obs ? 'var(--red)' : 'var(--text-sec)';
+      hint.textContent = (ja
+        ? '※保存時は数十msほど音声が途切れる場合があります（録音停止中の保存を推奨）。PCを再起動しても設定は自動で戻ります。'
+        : 'Audio pauses briefly while writing Flash (save when not recording); settings persist across reboots.') + recWarn;
     } else {
       const dstNm = displaySlotName(state.slotMeta[state.saveTargetSlot].name, state.saveTargetSlot);
-      hint.style.color = '#8a5a00';
-      hint.textContent = ja
+      hint.style.color = state.links.obs ? 'var(--red)' : '#8a5a00';
+      hint.textContent = (ja
         ? `※「${state.saveTargetSlot + 1}: ${dstNm}」に今の音量・EQ設定を上書き保存し、使用中の枠も枠 ${state.saveTargetSlot + 1} に切り替わります。`
-        : `Will overwrite "${state.saveTargetSlot + 1}: ${dstNm}" with current settings and switch active slot to #${state.saveTargetSlot + 1}.`;
+        : `Will overwrite "${state.saveTargetSlot + 1}: ${dstNm}" with current settings and switch active slot to #${state.saveTargetSlot + 1}.`) + recWarn;
     }
   }
 
   function openSaveDialog(preferredSlot) {
-    if (!state.dev) return;
+    // E-07: Never open while disconnected or while a save/slot operation is already running.
+    if (!state.dev || state.saveBusy || state.slotBusy || state.syncInFlight) return;
     const slot = (typeof preferredSlot === 'number') ? clamp(preferredSlot, 0, 5) : state.activeSlot;
     state.saveTargetSlot = slot;
     state.saveNameEdited = false;
+    // B-08: Bind the dialog to the current connection generation and HID device instance.
+    state.saveDialogConnSeq = state.connSeq;
+    state.saveDialogDev = state.dev;
     $('inpSaveName').value = (slot === state.activeSlot)
       ? displaySlotName(state.liveName, slot)
       : displaySlotName(state.slotMeta[slot].name, slot);
@@ -2901,10 +3241,14 @@ details.wf-details[open] > summary {
 
   $('inpSaveName').addEventListener('input', () => { state.saveNameEdited = true; });
   $('inpSaveName').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); confirmSaveDialog(); }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!e.repeat) confirmSaveDialog();
+    }
   });
 
-  async function waitForSaveIncrement(beforeSaves) {
+  // E-04: Confirm both monotonic save count AND the exact 16-bit opTag of our request.
+  async function waitForSaveIncrement(beforeSaves, expectedOpId) {
     const seq = state.connSeq;
     for (let attempt = 0; attempt < 12; attempt++) {
       await sleep(45);
@@ -2912,38 +3256,50 @@ details.wf-details[open] > summary {
       try {
         const p0 = await readHidPage(0); // readHidPage already takes the HID lock; never wrap it again
         const saves = p0.getUint32(48, true);
+        const ackOp = p0.getUint16(10, true);
         state.saves = saves;
-        if (saves > beforeSaves) return true;
+        if (saves > beforeSaves && (!expectedOpId || ackOp === expectedOpId)) return true;
       } catch (_) {}
     }
     return false;
   }
 
   async function confirmSaveDialog() {
-    if (!state.dev || state.saveBusy || state.slotBusy) return;
+    if (!state.dev || state.saveBusy || state.slotBusy || state.syncInFlight) return;
+    // B-08: Reject if device reconnected/changed after the save dialog was opened.
+    if (state.saveDialogConnSeq >= 0 &&
+        (state.saveDialogConnSeq !== state.connSeq || state.saveDialogDev !== state.dev)) {
+      closeModal('modalSave');
+      return;
+    }
+    if (!confirmIfRecordingForFlash()) return;
+    const seq = state.connSeq;
     state.saveBusy = true;
+    setControlsEnabled(true);
     $('btnConfirmSave').disabled = true;
     closeModal('modalSave'); // close first so Enter / Ctrl+S repeats cannot start a second flash write
     const target = clamp(state.saveTargetSlot, 0, 5);
     const rawEntered = ($('inpSaveName').value || '').trim();
     const storeName = (!rawEntered || isDefaultSlotLabel(rawEntered, target)) ? `Profile ${target + 1}` : rawEntered;
     const { bytes: enc } = truncateUtf8Bytes(storeName, 31);
+    const expectedName = new TextDecoder('utf-8').decode(enc);
     try {
-      // One lock hold: flush unsent edits, take a fresh save counter, then send 'save slot + name' atomically.
-      const beforeSaves = await withHidLock(async () => {
+      // One lock hold: flush ALL unsent edits (E-02), take a fresh save counter, then send 'save slot + name' atomically.
+      const { beforeSaves, opTag } = await withHidLock(async () => {
+        if (seq !== state.connSeq || !state.dev) throw new Error('Device disconnected');
         await flushPendingDebouncesUnlocked();
         const p0 = await readHidPageUnlocked(0);
         const before = p0.getUint32(48, true);
         const cmd = new Uint8Array(4 + enc.length);
         cmd.set([0x50, 0xa5, target, 1]);
         cmd.set(enc, 4);
-        await sendHidCmdUnlocked(cmd);
-        return before;
+        const tag = await sendHidCmdUnlocked(cmd);
+        return { beforeSaves: before, opTag: tag };
       });
       state.saves = beforeSaves;
-      const savedOk = await waitForSaveIncrement(beforeSaves);
+      const savedOk = await waitForSaveIncrement(beforeSaves, opTag);
       await syncFullDeviceState();
-      if (!savedOk) {
+      if (!savedOk || state.activeSlot !== target || state.slotMeta[target].name !== expectedName) {
         alert(state.lang === 'ja'
           ? 'ミキサー本体への保存確認に失敗しました。もう一度「本体に保存...」を押してください。'
           : 'Failed to verify mixer flash save. Please try saving again.');
@@ -2953,6 +3309,7 @@ details.wf-details[open] > summary {
     } finally {
       state.saveBusy = false;
       $('btnConfirmSave').disabled = false;
+      if (state.dev) setControlsEnabled(true);
     }
   }
 
@@ -2960,55 +3317,92 @@ details.wf-details[open] > summary {
   $('btnSave').addEventListener('click', () => openSaveDialog(state.activeSlot));
 
   $('btnRevert').addEventListener('click', async () => {
-    if (!state.dev) return;
+    if (!state.dev || state.slotBusy || state.saveBusy) return;
+    state.slotBusy = true;
+    setControlsEnabled(true);
     cancelPendingDebounces();
     try {
       await sendHidCmd([0x51, 0xa5]);
       await sleep(30);
       await syncFullDeviceState();
-    } catch (_) {}
+    } catch (err) {
+      alert((state.lang === 'ja' ? '保存済み設定の復元中に通信エラーが発生しました: ' : 'Communication error while reverting profile: ') + (err && err.message ? err.message : String(err)));
+      try { await syncFullDeviceState(); } catch (_) {}
+    } finally {
+      state.slotBusy = false;
+      if (state.dev) setControlsEnabled(true);
+    }
   });
 
   async function resetCurrentSlot() {
-    if (!state.dev) return;
+    if (!state.dev || state.slotBusy || state.saveBusy) return;
     const ok = confirm(state.lang === 'ja'
       ? '今開いているプロファイルを初期状態（EQオフ / マスター音量 -45.0 dB）に戻しますか？\n（※右下の「本体に保存」を押すまでは、ミキサー本体のメモリには上書きされません）'
       : 'Reset the current Profile to default settings (EQ Off / Master -45.0 dB)?\n(Mixer flash memory is not overwritten until you save.)');
     if (!ok) return;
+    state.slotBusy = true;
+    setControlsEnabled(true);
     cancelPendingDebounces();
     try {
       await sendHidCmd([0x52, 0xa5, 0x00]);
       await sleep(30);
       await syncFullDeviceState();
-    } catch (_) {}
+    } catch (err) {
+      alert((state.lang === 'ja' ? '初期状態へのリセット中に通信エラーが発生しました: ' : 'Communication error while resetting profile: ') + (err && err.message ? err.message : String(err)));
+      try { await syncFullDeviceState(); } catch (_) {}
+    } finally {
+      state.slotBusy = false;
+      if (state.dev) setControlsEnabled(true);
+    }
   }
   $('btnResetSlot').addEventListener('click', resetCurrentSlot);
 
   async function factoryResetAll() {
-    if (!state.dev) return;
+    if (!state.dev || state.slotBusy || state.saveBusy) return;
     const ok = confirm(state.lang === 'ja'
       ? 'プロファイル 1〜6 の中身をすべて初期状態に戻して、ミキサー本体に上書き保存します。本当に初期化していいですか？'
       : 'Initialize all Profiles 1-6 back to factory defaults and overwrite mixer memory?');
     if (!ok) return;
+    if (!confirmIfRecordingForFlash()) return;
+    state.saveBusy = true;
+    setControlsEnabled(true);
     cancelPendingDebounces();
     try {
-      await sendHidCmd([0x52, 0xa5, 0x01]);
-      await sleep(180);
+      const { before, opTag } = await withHidLock(async () => {
+        const p0 = await readHidPageUnlocked(0);
+        const beforeSaves = p0.getUint32(48, true);
+        const tag = await sendHidCmdUnlocked([0x52, 0xa5, 0x01]);
+        return { before: beforeSaves, opTag: tag };
+      });
+      const savedOk = await waitForSaveIncrement(before, opTag);
       await syncFullDeviceState();
-    } catch (_) {}
+      if (!savedOk || state.activeSlot !== 0) {
+        alert(state.lang === 'ja'
+          ? '全プロファイルの初期化確認に失敗しました。もう一度お試しください。'
+          : 'Failed to verify factory reset on mixer. Please try again.');
+      }
+    } catch (err) {
+      alert((state.lang === 'ja' ? '全プロファイルの初期化中に通信エラーが発生しました: ' : 'Communication error during factory reset: ') + (err && err.message ? err.message : String(err)));
+      try { await syncFullDeviceState(); } catch (_) {}
+    } finally {
+      state.saveBusy = false;
+      if (state.dev) setControlsEnabled(true);
+    }
   }
   $('btnProfFactory').addEventListener('click', factoryResetAll);
 
-  // Slot Switching & Renaming
+  // Slot Switching & Renaming (B-02 / P1-02 / P2-02: RAM-only slot switch verified against real device state)
   function setSlotUiBusy(busy) {
-    const off = busy || !state.dev;
-    $('selSlotQuick').disabled = off;
-    $('btnProfSwitch').disabled = off;
+    if (state.dev) setControlsEnabled(!busy);
+    else {
+      $('selSlotQuick').disabled = true;
+      $('btnProfSwitch').disabled = true;
+    }
   }
 
   async function switchSlot(slot) {
     const sel = $('selSlotQuick');
-    if (!state.dev || state.slotBusy || state.saveBusy) {
+    if (!state.dev || state.slotBusy || state.saveBusy || state.syncInFlight) {
       sel.value = String(state.activeSlot);
       return;
     }
@@ -3023,20 +3417,22 @@ details.wf-details[open] > summary {
       }
     }
     state.slotBusy = true;
+    state.eqLoadSeq++;
     setSlotUiBusy(true);
     try {
       cancelPendingDebounces();
-      // One lock hold: read the live save counter + device slot, then send the switch.
-      const { before, devSlot } = await withHidLock(async () => {
-        const p0 = await readHidPageUnlocked(0);
-        const info = { before: p0.getUint32(48, true), devSlot: p0.getUint8(7) & 7 };
+      // P1-02: 0x30 switches immediately in RAM with zero Flash erase; confirm active_slot via Page 0 + full sync.
+      await withHidLock(async () => {
         await sendHidCmdUnlocked([0x30, slot]);
-        return info;
       });
-      state.saves = before;
-      // The firmware only writes flash when the slot really changes, so only then is a counter bump expected.
-      if (devSlot !== slot) await waitForSaveIncrement(before);
+      const switchedP0 = await waitForPage0Condition((dv) => (dv.getUint8(7) & 7) === slot);
       await syncFullDeviceState();
+      if (!switchedP0 || state.activeSlot !== slot) {
+        sel.value = String(state.activeSlot);
+        alert(state.lang === 'ja'
+          ? `プロファイル ${slot + 1} への切り替え確認に失敗しました（現在: プロファイル ${state.activeSlot + 1}）。`
+          : `Failed to verify switch to Profile ${slot + 1} (device remains on Profile ${state.activeSlot + 1}).`);
+      }
     } catch (err) {
       sel.value = String(state.activeSlot);
       alert((state.lang === 'ja' ? 'プロファイルの切り替え中に通信エラーが発生しました: ' : 'Communication error while switching profile: ') + err.message);
@@ -3053,7 +3449,7 @@ details.wf-details[open] > summary {
   });
 
   async function promptRenameSlot(slotIdx) {
-    if (!state.dev) return;
+    if (!state.dev || state.saveBusy || state.slotBusy) return;
     const rawCur = slotIdx === state.activeSlot ? state.liveName : state.slotMeta[slotIdx].name;
     const curDisp = displaySlotName(rawCur, slotIdx);
     const entered = prompt(
@@ -3067,29 +3463,39 @@ details.wf-details[open] > summary {
     const clean = (!trimmed || isDefaultSlotLabel(trimmed, slotIdx))
       ? `Profile ${slotIdx + 1}`
       : trimmed;
-    if (state.saveBusy || state.slotBusy) return;
+    if (state.saveBusy || state.slotBusy || !state.dev) return;
+    if (!confirmIfRecordingForFlash()) return;
     state.saveBusy = true;
+    setControlsEnabled(true);
     const { bytes: enc } = truncateUtf8Bytes(clean, 31);
+    const expectedName = new TextDecoder('utf-8').decode(enc);
     // Explicit slot index (also for the active slot): the firmware persists the name immediately.
     const cmd = new Uint8Array(2 + enc.length);
     cmd[0] = 0x31;
     cmd[1] = slotIdx;
     cmd.set(enc, 2);
     try {
-      cancelPendingDebounces();
-      const beforeSaves = await withHidLock(async () => {
+      // #17: Flush pending debounced RAM edits before renaming so edits are not discarded on syncFullDeviceState().
+      const { beforeSaves, opTag } = await withHidLock(async () => {
+        await flushPendingDebouncesUnlocked();
         const p0 = await readHidPageUnlocked(0);
         const before = p0.getUint32(48, true);
-        await sendHidCmdUnlocked(cmd);
-        return before;
+        const tag = await sendHidCmdUnlocked(cmd);
+        return { beforeSaves: before, opTag: tag };
       });
       state.saves = beforeSaves;
-      await waitForSaveIncrement(beforeSaves);
+      const savedOk = await waitForSaveIncrement(beforeSaves, opTag);
       await syncFullDeviceState();
+      if (!savedOk || state.slotMeta[slotIdx].name !== expectedName) {
+        alert(state.lang === 'ja'
+          ? 'プロファイル名の変更保存を確認できませんでした。もう一度お試しください。'
+          : 'Failed to verify profile rename on mixer. Please try again.');
+      }
     } catch (err) {
       alert((state.lang === 'ja' ? '名前の変更中に通信エラーが発生しました: ' : 'Communication error while renaming: ') + err.message);
     } finally {
       state.saveBusy = false;
+      if (state.dev) setControlsEnabled(true);
     }
   }
   $('btnProfRename').addEventListener('click', () => promptRenameSlot(state.selectedModalSlot));
@@ -3120,6 +3526,8 @@ details.wf-details[open] > summary {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       if (state.dev) {
         e.preventDefault();
+        // E-07: Ignore auto-repeat and refuse while a save/slot switch is already running.
+        if (e.repeat || state.saveBusy || state.slotBusy || state.syncInFlight) return;
         if ($('modalSave').classList.contains('open')) confirmSaveDialog();
         else if (!anyModalOpen()) openSaveDialog(state.activeSlot);
       }
@@ -3158,12 +3566,11 @@ details.wf-details[open] > summary {
     const ja = state.lang === 'ja';
     let s = normalizeToken(String(raw));
     if (s.includes(',')) {
-      // Accept thousands separators (1,000) but never a decimal comma (1,5).
-      const noThousands = s.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '');
-      if (noThousands.includes(',')) {
+      // B-03: Accept only proper thousands separators (1,000), never decimal commas like 0,024 or -24,0.
+      if (!/^[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/.test(s)) {
         throw new Error(ja ? `${desc} の小数点は「.」を使ってください (${raw})` : `Use '.' as decimal separator in ${desc} (${raw})`);
       }
-      s = noThousands;
+      s = s.replace(/,/g, '');
     }
     if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(s) || !Number.isFinite(Number(s))) {
       throw new Error(ja ? `${desc} の数値を読み取れません (${raw})` : `Invalid numeric value in ${desc} (${raw})`);
@@ -3178,6 +3585,65 @@ details.wf-details[open] > summary {
     }
     const p2 = Math.pow(2.0, bw);
     return Math.sqrt(p2) / (p2 - 1.0);
+  }
+
+  // P2-04: Exact Equalizer APO BiQuadFilter shelf conversion (slope dB/oct and corner-to-center frequency)
+  // Refuses unrepresentable slopes or out-of-range targets instead of silently substituting Q=0.71 or clamping.
+  function shelfToRbjCenterQ(isLow, freq, gainDb, { q = null, slopeDb = null, isCorner = false }, desc) {
+    const ja = state.lang === 'ja';
+    const A = Math.pow(10.0, gainDb / 40.0);
+    const aInv = A + 1.0 / A;
+    let outQ, S;
+    if (q !== null) {
+      outQ = q;
+      if (!Number.isFinite(outQ) || outQ <= 0) {
+        throw new Error(ja ? `${desc}: Q 値が不正です (${q})` : `${desc}: invalid Q value (${q})`);
+      }
+      if (isCorner) {
+        const sInv = (1.0 / (outQ * outQ) - 2.0) / aInv + 1.0;
+        if (!Number.isFinite(sInv) || sInv <= 0) {
+          throw new Error(ja
+            ? `${desc}: このコーナー周波数・Q 値 (${outQ}) の組み合わせは中心周波数 LSC/HSC で再現できません。`
+            : `${desc}: corner-frequency shelf with Q=${outQ} cannot be represented as center-frequency LSC/HSC.`);
+        }
+        S = 1.0 / sInv;
+      }
+    } else {
+      S = (slopeDb === null) ? 0.9 : (slopeDb / 12.0);
+      if (!Number.isFinite(S) || S <= 0) {
+        throw new Error(ja ? `${desc}: シェルフ傾斜 (${slopeDb} dB) が不正です。` : `${desc}: invalid shelf slope (${slopeDb} dB).`);
+      }
+      const rad = aInv * (1.0 / S - 1.0) + 2.0;
+      if (!Number.isFinite(rad) || rad <= 0) {
+        throw new Error(ja
+          ? `${desc}: シェルフ傾斜 (${slopeDb} dB / Gain ${gainDb} dB) は RBJ シェルフで再現できない急傾斜です。`
+          : `${desc}: shelf slope (${slopeDb} dB at Gain ${gainDb} dB) is mathematically unrepresentable in RBJ shelf.`);
+      }
+      outQ = 1.0 / Math.sqrt(rad);
+    }
+    let outFc = freq;
+    if (isCorner) {
+      const exp = Math.abs(gainDb) / (80.0 * S);
+      const factor = Math.pow(10.0, exp);
+      if (!Number.isFinite(factor) || factor <= 0) {
+        throw new Error(ja ? `${desc}: コーナー周波数から中心周波数への変換が範囲外です。` : `${desc}: corner-to-center frequency shift overflow.`);
+      }
+      outFc = isLow ? (freq * factor) : (freq / factor);
+    }
+    return { fc: outFc, q: outQ };
+  }
+
+  function validateActiveBandRange(fc, gain, q, desc) {
+    const ja = state.lang === 'ja';
+    if (!Number.isFinite(fc) || fc < 10.0 || fc > 23500.0) {
+      throw new Error(ja ? `${desc}: 中心周波数 (${fc.toFixed ? fc.toFixed(2) : fc} Hz) が対応範囲 (10〜23500 Hz) 外です。` : `${desc}: center frequency (${fc} Hz) is outside supported range (10..23500 Hz).`);
+    }
+    if (!Number.isFinite(gain) || gain < -30.0 || gain > 24.0) {
+      throw new Error(ja ? `${desc}: ゲイン (${gain} dB) が対応範囲 (-30〜+24 dB) 外です。` : `${desc}: gain (${gain} dB) is outside supported range (-30..+24 dB).`);
+    }
+    if (!Number.isFinite(q) || q < 0.10 || q > 20.0) {
+      throw new Error(ja ? `${desc}: 変換後の Q 値 (${q.toFixed ? q.toFixed(4) : q}) が対応範囲 (0.10〜20.0) 外です。` : `${desc}: resulting Q (${q}) is outside supported range (0.10..20.0).`);
+    }
   }
 
   function parseEqText(text, isIniHint) {
@@ -3199,85 +3665,236 @@ details.wf-details[open] > summary {
     let preampDb = 0.0;
     let specs = [];
     if (isIni) {
+      const peaceUnsupportedNames = {
+        1: 'LPQ (Low-Pass)', 2: 'HPQ (High-Pass)', 3: 'BP (Band-Pass)',
+        6: 'NO (Notch)', 7: 'AP (All-Pass)',
+        10: 'BWLP (Butterworth LP)', 11: 'BWHP (Butterworth HP)',
+        12: 'LRLP (Linkwitz-Riley LP)', 13: 'LRHP (Linkwitz-Riley HP)'
+      };
       let sec = '';
       const freqs = {}, gains = {}, quals = {}, filts = {}, dis = {};
+      const chPreAmps = {};
       for (const raw of lines) {
         const t = raw.trim();
         if (!t || t.startsWith(';') || t.startsWith('#')) continue;
         const sm = t.match(/^\[([^\]]+)\]$/);
         if (sm) { sec = sm[1].trim().toLowerCase(); continue; }
-        const kv = t.match(/^([A-Za-z]*)(\d*)\s*=\s*(.+)$/);
+        const kv = t.match(/^([A-Za-z_]+?)(\d*)\s*=\s*(.+)$/) || t.match(/^()(\d+)\s*=\s*(.+)$/);
         if (!kv) continue;
         const k = kv[1].toLowerCase(), idx = kv[2] ? parseInt(kv[2], 10) : 0;
         const normVal = normalizeToken(kv[3]);
-        if (sec === 'general' && k === 'preamp') preampDb = parseStrictFloat(normVal, 'PreAmp');
+        // #18: Reject GraphicEQ=1 and asymmetric [Speakers] / per-channel configurations in .peace INI files.
+        if (k === 'graphiceq') {
+          const lowG = normVal.toLowerCase();
+          if (lowG && lowG !== '0' && lowG !== 'false' && lowG !== 'off') {
+            throw new Error(ja
+              ? 'GraphicEQ モードの .peace ファイルには対応していません（パラメトリック EQ のみ対応）。'
+              : 'GraphicEQ mode .peace presets are not supported (parametric EQ only).');
+          }
+          continue;
+        }
+        if (sec === 'speakers') {
+          const spVal = normVal.toUpperCase();
+          const okStereo = ['', '0', 'ALL', 'L R', 'R L', '1 2', 'FL FR', 'STEREO', 'ALL SPEAKERS'].includes(spVal);
+          if (!okStereo) {
+            throw new Error(ja
+              ? `左右非対称または個別スピーカー指定 ([Speakers] ${t}) の .peace ファイルには対応していません。`
+              : `Asymmetric or per-speaker [Speakers] setting (${t}) in .peace file is not supported.`);
+          }
+          continue;
+        }
+        if (sec === 'general' && k === 'preamp') {
+          if (kv[2]) chPreAmps[idx] = parseStrictFloat(normVal, `PreAmp${idx}`);
+          else preampDb = parseStrictFloat(normVal, 'PreAmp');
+        }
         else if (sec === 'frequencies' && (k === 'frequency' || k === '')) freqs[idx] = parseStrictFloat(normVal, `Frequency${idx}`);
         else if (sec === 'gains' && (k === 'gain' || k === '')) gains[idx] = parseStrictFloat(normVal, `Gain${idx}`);
         else if (sec === 'qualities' && (k === 'quality' || k === '')) quals[idx] = parseStrictFloat(normVal, `Quality${idx}`);
         else if (sec === 'filters' && (k === 'filter' || k === '')) filts[idx] = parseInt(normVal, 10);
         else if (sec === 'disabled' && (k === 'disabled' || k === '') && parseInt(normVal, 10) !== 0) dis[idx] = true;
       }
+      const chPreVals = Object.values(chPreAmps);
+      if (chPreVals.length > 1 && chPreVals.some(v => Math.abs(v - chPreVals[0]) > 0.001)) {
+        throw new Error(ja
+          ? '左右で異なる PreAmp が設定された .peace ファイルには対応していません。'
+          : 'Asymmetric per-channel PreAmp values in .peace file are not supported.');
+      }
       Object.keys(freqs).map(Number).sort((a, b) => a - b).forEach(k => {
+        const desc = ja ? `Peace スライダ ${k}` : `Peace slider ${k}`;
         const enabled = !dis[k];
-        const fc = freqs[k], gdb = gains[k] ?? 0, fcode = filts[k] ?? 0;
+        const rawFc = freqs[k], gdb = gains[k] ?? 0, fcode = filts[k] ?? 0;
         if (fcode < 0) return;
-        let type = 0;
-        if ([4, 8, 14, 16].includes(fcode)) type = 1;
-        else if ([5, 9, 15, 17].includes(fcode)) type = 2;
-        else if (!enabled) return;
-        else if (fcode !== 0 && Math.abs(gdb) < 0.001) return;
-        else if (fcode !== 0) throw new Error(ja ? `対応していないPeaceフィルター種類です (code ${fcode})` : `Unsupported Peace filter code (${fcode})`);
-        let q = quals[k] ?? (type === 0 ? 1.41 : 0.71);
-        if ((fcode === 8 || fcode === 9) && q > 3.0) q = 0.71;
-        specs.push({ type, enabled, fc: clamp(fc, 10, 23500), gain: clamp(gdb, -30, 24), q: clamp(q, 0.1, 20) });
+        let type = 0, outFc = rawFc, outQ = 1.41;
+        if (fcode === 0) {
+          type = 0;
+          outQ = quals[k] ?? 1.41;
+        } else if (fcode === 4 || fcode === 5) {
+          // Peace LS / HS: center frequency, fixed S=0.9 (Quality ignored per Equalizer APO spec)
+          type = (fcode === 4) ? 1 : 2;
+          if (enabled) {
+            const conv = shelfToRbjCenterQ(type === 1, rawFc, gdb, { slopeDb: 10.8, isCorner: false }, desc);
+            outFc = conv.fc; outQ = conv.q;
+          } else {
+            outQ = 0.71;
+          }
+        } else if (fcode === 8 || fcode === 9) {
+          // Peace LSC / HSC with slope in dB/oct stored in [Qualities]
+          type = (fcode === 8) ? 1 : 2;
+          if (enabled) {
+            const slopeDb = quals[k] ?? 10.8;
+            const conv = shelfToRbjCenterQ(type === 1, rawFc, gdb, { slopeDb, isCorner: false }, desc);
+            outFc = conv.fc; outQ = conv.q;
+          } else {
+            outQ = 0.71;
+          }
+        } else if (fcode === 14 || fcode === 15) {
+          // Peace LSCQ / HSCQ: center frequency + RBJ Q
+          type = (fcode === 14) ? 1 : 2;
+          outQ = quals[k] ?? 0.7071;
+        } else if (fcode === 16 || fcode === 17) {
+          // Peace LSQ / HSQ: corner (cutoff) frequency + RBJ Q -> exact center-frequency conversion
+          type = (fcode === 16) ? 1 : 2;
+          if (enabled) {
+            const qVal = quals[k] ?? 0.7071;
+            const conv = shelfToRbjCenterQ(type === 1, rawFc, gdb, { q: qVal, isCorner: true }, desc);
+            outFc = conv.fc; outQ = conv.q;
+          } else {
+            outQ = quals[k] ?? 0.7071;
+          }
+        } else {
+          // P2-04: Never silently drop active unsupported filters (e.g. LPQ/HPQ with Gain=0).
+          if (!enabled) return;
+          const fname = peaceUnsupportedNames[fcode] || `code ${fcode}`;
+          throw new Error(ja
+            ? `${desc}: 対応していない Peace フィルター種類です (${fname})。対応種別は PK / LSC / HSC のみです。`
+            : `${desc}: unsupported Peace filter type (${fname}). Only PK / LSC / HSC are supported.`);
+        }
+        if (enabled) {
+          validateActiveBandRange(outFc, gdb, outQ, desc);
+          specs.push({ type, enabled, fc: outFc, gain: gdb, q: outQ });
+        } else {
+          specs.push({ type, enabled, fc: clamp(outFc, 10, 23500), gain: clamp(gdb, -30, 24), q: clamp(outQ, 0.1, 20) });
+        }
       });
     } else {
-      for (const raw of lines) {
-        let t = normalizeToken(raw).replace(/^`+|`+$/g, '').trim();
-        if (!t || t.startsWith('```') || t.startsWith('#') || t.startsWith(';') || t.startsWith('//')) continue;
-        t = t.replace(/^([-*>]|・)\s*/, '').replace(/\*\*|__|\*/g, '').replace(/\s+[#;].*$/, '').trim();
+      for (let lnIdx = 0; lnIdx < lines.length; lnIdx++) {
+        const raw = lines[lnIdx];
+        const lineNo = lnIdx + 1;
+        const lineDesc = ja ? `${lineNo} 行目` : `Line ${lineNo}`;
+        // #18: Check code fences and whole-line comments BEFORE stripping inline backticks.
+        const rawNorm = normalizeToken(raw);
+        if (!rawNorm || rawNorm.startsWith('```') || rawNorm.startsWith('#') || rawNorm.startsWith(';') || rawNorm.startsWith('//')) continue;
+        let t = rawNorm.replace(/^([-*>・•])\s*/, '').replace(/^`+|`+$/g, '').replace(/\*\*|__/g, '').trim();
+        t = t.replace(/\s+(?:#|;|\/\/).*$/, '').trim();
+        if (!t) continue;
         const chm = t.match(/^Channel\s*:\s*(.+)$/i);
         if (chm) {
           const chs = chm[1].trim().toUpperCase();
           if (!['ALL', 'L R', 'R L', '1 2', 'FL FR'].includes(chs)) {
-            throw new Error(ja ? `左右別々のチャンネル指定 (${raw.trim()}) には対応していません。` : `Per-channel EQ (${raw.trim()}) is not supported.`);
+            throw new Error(ja ? `${lineDesc}: 左右別々のチャンネル指定 (${raw.trim()}) には対応していません。` : `${lineDesc}: per-channel EQ (${raw.trim()}) is not supported.`);
           }
           continue;
         }
-        if (/^(GraphicEQ|Include|Convolution)\s*:/i.test(t)) {
-          throw new Error(ja ? `対応していない命令が含まれています (${t.split(':')[0]}:)。PK / LSC / HSC 形式を使ってください。` : `Unsupported directive (${t.split(':')[0]}:). Use parametric PK/LSC/HSC filters.`);
+        // #18: Allow benign 'Device: all' emitted by Peace, while rejecting specific Device selectors.
+        const devm = t.match(/^Device\s*:\s*(.+)$/i);
+        if (devm) {
+          if (devm[1].trim().toLowerCase() === 'all') continue;
+          throw new Error(ja ? `${lineDesc}: 特定デバイス向けの命令 (${raw.trim()}) には対応していません。Device: all のみ許容されます。` : `${lineDesc}: specific Device directive (${raw.trim()}) is not supported; only 'Device: all' is allowed.`);
         }
-        const pm = t.match(/^Preamp\s*:\s*([+-]?\d+(?:\.\d+)?)\s*dB$/i);
-        if (pm) { preampDb += parseFloat(pm[1]); continue; }
-        const fm = t.match(/^Filter\s*\d*\s*:\s*(ON|OFF)\s+([A-Za-z0-9]+)(?:\s+(.*))?$/i);
-        if (fm) {
+        // B-04: Reject unsupported Equalizer APO directives (conditionals, routing, etc.).
+        if (/^(?:GraphicEQ|Include|Convolution|If|ElseIf|Eval|Stage|Copy|Delay|LoudnessCorrection|VSTPlugin)\s*:/i.test(t) ||
+            /^(?:Else|EndIf)\s*:?\s*$/i.test(t)) {
+          throw new Error(ja ? `${lineDesc}: 対応していない命令が含まれています (${raw.trim()})。条件分岐を含まない PK / LSC / HSC 形式を使ってください。` : `${lineDesc}: unsupported directive (${raw.trim()}). Remove conditionals and use PK/LSC/HSC filters.`);
+        }
+        // B-03 / #18: Catch malformed Preamp lines including missing colon ('Preamp -12 dB') or 'Pre-amp:' spelling.
+        if (/^Pre-?\s*amp(?:\s*:|\s+)/i.test(t)) {
+          const pm = t.match(/^Preamp\s*:\s*(\S+)\s*dB$/i);
+          if (!pm) {
+            throw new Error(ja ? `${lineDesc}: Preamp の書式が正しくありません（例: Preamp: -6.0 dB）: ${raw.trim()}` : `${lineDesc}: malformed Preamp directive (expected 'Preamp: -6.0 dB'): ${raw.trim()}`);
+          }
+          preampDb += parseStrictFloat(pm[1], `${lineDesc} Preamp`);
+          continue;
+        }
+        if (/^Filter(?:\s*\d*)?(?:\s*:|\s+(?:ON|OFF)\b)/i.test(t)) {
+          const fm = t.match(/^Filter\s*\d*\s*:\s*(ON|OFF)\s+([A-Za-z0-9]+)(?:\s+(.*))?$/i);
+          if (!fm) {
+            throw new Error(ja ? `${lineDesc}: フィルター行の書式が正しくありません: ${raw.trim()}` : `${lineDesc}: malformed Filter directive: ${raw.trim()}`);
+          }
           const on = fm[1].toUpperCase() === 'ON';
           const kind = fm[2].toUpperCase();
-          const rest = (fm[3] || '').trim();
+          let rest = (fm[3] || '').trim();
           if (kind === 'NONE') continue;
           if (!['PK', 'PEQ', 'LSC', 'LS', 'LSQ', 'HSC', 'HS', 'HSQ'].includes(kind)) {
             if (!on) continue;
-            throw new Error(ja ? `対応していないフィルター種類です: ${kind}` : `Unsupported filter type: ${kind}`);
+            throw new Error(ja ? `${lineDesc}: 対応していないフィルター種類です (${kind})。対応種別は PK / LSC / HSC のみです: ${raw.trim()}` : `${lineDesc}: unsupported filter type (${kind}). Only PK / LSC / HSC are supported: ${raw.trim()}`);
           }
+          const isShelf = !['PK', 'PEQ'].includes(kind);
+          const type = (kind === 'LSC' || kind === 'LS' || kind === 'LSQ') ? 1 : ((kind === 'HSC' || kind === 'HS' || kind === 'HSQ') ? 2 : 0);
+
+          // P2-04: Support Equalizer APO shelf slope syntax immediately following filter type, e.g. 'ON LSC 10.8 dB Fc 300 Hz Gain 5.0 dB' or 'ON LS 6dB ...'
+          let slopeDb = null;
+          const slm = rest.match(/^([+-]?\d+(?:\.\d+)?)\s*dB(?:\s+(.*))?$/i);
+          if (slm) {
+            if (!isShelf) {
+              if (!on) continue;
+              throw new Error(ja ? `${lineDesc}: PK フィルターにスロープ指定は使えません: ${raw.trim()}` : `${lineDesc}: slope parameter is not valid for PK filter: ${raw.trim()}`);
+            }
+            slopeDb = parseStrictFloat(slm[1], `${lineDesc} Slope`);
+            rest = (slm[2] || '').trim();
+          }
+
           const pm2 = rest.match(/^Fc\s+(\S+)\s*Hz\s+Gain\s+(\S+)\s*dB(?:\s+(?:Q\s+(\S+)|BW\s+Oct\s+(\S+)))?\s*$/i);
           if (!pm2) {
             if (!on) continue;
-            throw new Error(ja ? `フィルターのパラメータを読み取れません: ${raw.trim()}` : `Malformed Filter parameters: ${raw.trim()}`);
+            throw new Error(ja ? `${lineDesc}: フィルターのパラメータを読み取れません: ${raw.trim()}` : `${lineDesc}: malformed Filter parameters: ${raw.trim()}`);
           }
-          const type = (kind === 'LSC' || kind === 'LS' || kind === 'LSQ') ? 1 : ((kind === 'HSC' || kind === 'HS' || kind === 'HSQ') ? 2 : 0);
-          let q = type === 0 ? 1.41 : 0.71;
-          if (pm2[3]) q = parseStrictFloat(pm2[3], 'Q');
-          else if (pm2[4]) q = bwOctToQ(parseStrictFloat(pm2[4], 'BW Oct'));
-          specs.push({
-            type, enabled: on,
-            fc: clamp(parseStrictFloat(pm2[1], 'Fc'), 10, 23500),
-            gain: clamp(parseStrictFloat(pm2[2], 'Gain'), -30, 24),
-            q: clamp(q, 0.1, 20)
-          });
+          const rawFc = parseStrictFloat(pm2[1], `${lineDesc} Fc`);
+          const rawGain = parseStrictFloat(pm2[2], `${lineDesc} Gain`);
+          const qToken = pm2[3] || null;
+          const bwToken = pm2[4] || null;
+
+          if (slopeDb !== null && (qToken !== null || bwToken !== null)) {
+            if (!on) continue;
+            throw new Error(ja ? `${lineDesc}: スロープ (dB) と Q / BW Oct を同時に指定することはできません: ${raw.trim()}` : `${lineDesc}: cannot combine slope (dB) with Q / BW Oct: ${raw.trim()}`);
+          }
+          if (isShelf && bwToken !== null) {
+            if (!on) continue;
+            throw new Error(ja ? `${lineDesc}: シェルフフィルター (${kind}) の BW Oct 指定は再現できません。Q またはスロープ (dB) を指定してください: ${raw.trim()}` : `${lineDesc}: BW Oct is not supported for shelf filter (${kind}); specify Q or slope (dB): ${raw.trim()}`);
+          }
+
+          let outFc = rawFc, outQ = type === 0 ? 1.41 : 0.71;
+          if (!isShelf) {
+            if (qToken !== null) outQ = parseStrictFloat(qToken, `${lineDesc} Q`);
+            else if (bwToken !== null) outQ = bwOctToQ(parseStrictFloat(bwToken, `${lineDesc} BW Oct`));
+          } else {
+            const hasExplicitShape = (qToken !== null || slopeDb !== null);
+            // Equalizer APO spec: LS/HS without Q or slope uses center frequency (S=0.9); LS/HS/LSQ/HSQ with Q or slope uses corner frequency; LSC/HSC always uses center frequency.
+            const isCorner = (kind === 'LS' || kind === 'HS' || kind === 'LSQ' || kind === 'HSQ') && hasExplicitShape;
+            if (on) {
+              const qVal = (qToken !== null) ? parseStrictFloat(qToken, `${lineDesc} Q`) : null;
+              const conv = shelfToRbjCenterQ(type === 1, rawFc, rawGain, { q: qVal, slopeDb, isCorner }, lineDesc);
+              outFc = conv.fc;
+              outQ = conv.q;
+            } else {
+              outQ = (qToken !== null) ? parseStrictFloat(qToken, `${lineDesc} Q`) : 0.71;
+            }
+          }
+
+          if (on) {
+            validateActiveBandRange(outFc, rawGain, outQ, lineDesc);
+            specs.push({ type, enabled: true, fc: outFc, gain: rawGain, q: outQ });
+          } else {
+            specs.push({ type, enabled: false, fc: clamp(outFc, 10, 23500), gain: clamp(rawGain, -30, 24), q: clamp(outQ, 0.1, 20) });
+          }
         }
       }
     }
 
+    if (!Number.isFinite(preampDb) || preampDb < -36.0 || preampDb > 12.0) {
+      throw new Error(ja
+        ? `Preamp (${preampDb} dB) が対応範囲 (-36.0〜+12.0 dB) 外です。`
+        : `Preamp (${preampDb} dB) is outside supported range (-36.0..+12.0 dB).`);
+    }
     if (!specs.length) {
       throw new Error(ja
         ? '使えるフィルター設定（PK / LSC / HSC）が見つかりませんでした。'
@@ -3299,10 +3916,11 @@ details.wf-details[open] > summary {
       const tp = i === 0 ? 1 : (i === 10 ? 2 : 0);
       specs.push({ type: tp, enabled: false, fc: DEFAULT_FC[i], gain: 0, q: tp === 0 ? 1.41 : 0.71 });
     }
-    return { presetName, preampDb: clamp(Math.round(preampDb * 10) / 10, -36, 12), bands: specs };
+    return { presetName, preampDb: Math.round(preampDb * 100) / 100, bands: specs };
   }
 
   async function applyParsedEq(parsed, fallbackLabel) {
+    if (!state.dev || state.slotBusy || state.saveBusy || state.syncInFlight) return;
     state.bands = parsed.bands;
     state.preampDb = parsed.preampDb;
     state.eqEnabled = true;
@@ -3320,6 +3938,20 @@ details.wf-details[open] > summary {
     await sendWholeEqState(nameCmd);
   }
 
+  // E-09: Serialize async EQ file loads by generation, connection sequence, and active slot.
+  async function loadEqFromFile(f) {
+    if (!f || !state.dev || state.slotBusy || state.saveBusy) return;
+    const loadSeq = ++state.eqLoadSeq;
+    const connSeq = state.connSeq;
+    const slot = state.activeSlot;
+    const txt = await f.text();
+    if (loadSeq !== state.eqLoadSeq || connSeq !== state.connSeq || slot !== state.activeSlot ||
+        !state.dev || state.slotBusy || state.saveBusy) {
+      return;
+    }
+    await applyParsedEq(parseEqText(txt, f.name.toLowerCase().endsWith('.peace')), f.name);
+  }
+
   const triggerPeaceOpen = () => $('filePeaceIn').click();
   $('btnLoadPeace').addEventListener('click', triggerPeaceOpen);
   $('btnModalLoadPeace').addEventListener('click', triggerPeaceOpen);
@@ -3328,10 +3960,7 @@ details.wf-details[open] > summary {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
-    try {
-      const txt = await f.text();
-      await applyParsedEq(parseEqText(txt, f.name.toLowerCase().endsWith('.peace')), f.name);
-    } catch (err) { alert(err.message); }
+    try { await loadEqFromFile(f); } catch (err) { alert(err.message); }
   });
 
   function downloadBlob(name, content, mime) {
@@ -3343,10 +3972,11 @@ details.wf-details[open] > summary {
   }
 
   function exportPeaceFile() {
+    // M-05: Preserve full round-trip precision (0.01 dB Gain/Preamp, 0.01 Hz Fc, 0.0001 Q).
     const dispName = displaySlotName(state.liveName, state.activeSlot);
-    const lines = [`# Preset: ${dispName}`, `Preamp: ${state.preampDb.toFixed(1)} dB`];
+    const lines = [`# Preset: ${dispName}`, `Preamp: ${fmtDec(state.preampDb, 1, 2)} dB`];
     state.bands.forEach((b, i) => {
-      lines.push(`Filter ${i + 1}: ${b.enabled ? 'ON' : 'OFF'} ${FILT_NAMES[b.type]} Fc ${b.fc} Hz Gain ${b.gain.toFixed(1)} dB Q ${b.q.toFixed(2)}`);
+      lines.push(`Filter ${i + 1}: ${b.enabled ? 'ON' : 'OFF'} ${FILT_NAMES[b.type]} Fc ${fmtDec(b.fc, 0, 2)} Hz Gain ${fmtDec(b.gain, 1, 2)} dB Q ${fmtDec(b.q, 2, 4)}`);
     });
     downloadBlob(`${(dispName || 'biwamasu-eq').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')}.txt`, lines.join('\r\n') + '\r\n', 'text/plain;charset=utf-8');
   }
@@ -3366,10 +3996,7 @@ details.wf-details[open] > summary {
     e.preventDefault();
     const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
     if (!f) return;
-    try {
-      const txt = await f.text();
-      await applyParsedEq(parseEqText(txt, f.name.toLowerCase().endsWith('.peace')), f.name);
-    } catch (err) { alert(err.message); }
+    try { await loadEqFromFile(f); } catch (err) { alert(err.message); }
   });
 
   // AI Prompt & Paste Dialog
@@ -3393,9 +4020,25 @@ details.wf-details[open] > summary {
     $('lblAiMsg').textContent = ja ? 'AIへの依頼文をコピーしました。' : 'Copied AI prompt to clipboard.';
   });
   $('btnApplyPaste').addEventListener('click', async () => {
+    const ja = state.lang === 'ja';
+    // #17: Never close the AI paste dialog silently when disconnected or busy.
+    if (!state.dev) {
+      $('lblAiMsg').style.color = 'var(--red)';
+      $('lblAiMsg').textContent = ja
+        ? 'ミキサーに接続してから「読み込んで反映」を押してください。'
+        : 'Connect to Biwamasu Mixer before applying EQ settings.';
+      return;
+    }
+    if (state.slotBusy || state.saveBusy || state.syncInFlight) {
+      $('lblAiMsg').style.color = 'var(--red)';
+      $('lblAiMsg').textContent = ja
+        ? '保存または切替の処理中です。完了してからもう一度押してください。'
+        : 'A save or slot switch is in progress. Please wait and try again.';
+      return;
+    }
     try {
       const parsed = parseEqText($('txtEqPaste').value, false);
-      await applyParsedEq(parsed, state.lang === 'ja' ? 'AI・テキスト貼付' : 'AI / Pasted EQ');
+      await applyParsedEq(parsed, ja ? 'AI・テキスト貼付' : 'AI / Pasted EQ');
       closeModal('modalAi');
     } catch (err) {
       $('lblAiMsg').style.color = 'var(--red)';
@@ -3440,10 +4083,25 @@ details.wf-details[open] > summary {
   // Zadig-Free RP2350 WebUSB PICOBOOT Flasher + UF2 Parser
   // ===========================================================================
   let pendingUsbFlash = null;
+  let flashEraseStarted = false;
   function logFw(msg, isErr) {
     const el = $('fwLog');
     el.style.color = isErr ? 'var(--red)' : 'var(--text-sec)';
     el.textContent = msg;
+  }
+
+  function detectRoleFromBytes(flat) {
+    if (!flat || !flat.length) return null;
+    const ascii = new TextDecoder('latin1').decode(flat);
+    if (ascii.includes('Biwamasu Mixer TX')) return 'TX';
+    if (ascii.includes('Biwamasu Mixer')) return 'RX';
+    if (flat.length >= 28) {
+      const evenLen = flat.length & ~1;
+      const u16 = new TextDecoder('utf-16le').decode(flat.subarray(0, evenLen));
+      if (u16.includes('Biwamasu Mixer TX')) return 'TX';
+      if (u16.includes('Biwamasu Mixer')) return 'RX';
+    }
+    return null;
   }
 
   function detectUf2RoleFromPayload(sortedPages) {
@@ -3452,10 +4110,7 @@ details.wf-details[open] > summary {
     const flat = new Uint8Array(totalLen);
     let pos = 0;
     for (const [, p] of sortedPages) { flat.set(p, pos); pos += p.length; }
-    const ascii = new TextDecoder('latin1').decode(flat);
-    if (ascii.includes('Biwamasu Mixer TX')) return 'TX';
-    if (ascii.includes('Biwamasu Mixer')) return 'RX';
-    return null;
+    return detectRoleFromBytes(flat);
   }
 
   function parseUf2Image(arrayBuf) {
@@ -3479,11 +4134,24 @@ details.wf-details[open] > summary {
       const bIdx  = dv.getUint32(off + 20, true);
       const bTot  = dv.getUint32(off + 24, true);
       const fam   = dv.getUint32(off + 28, true);
-      if (fam === 0xe48bff56) sawRp2040 = true;
 
-      // Skip RP2350-E10 errata block at 0x10FFFF00 (emitted by picotool with family 0xe48bff57 or 0xe48bff59)
-      if (addr === 0x10ffff00 && (fam === 0xe48bff57 || fam === 0xe48bff59)) continue;
-      if ((flags & 0x0001) !== 0) continue; // Not main flash
+      if ((flags & 0x0001) !== 0) continue; // NOT_MAIN_FLASH: skip
+      // Skip RP2350-E10 errata block at 0x10FFFF00 (emitted by picotool with flags 0xA000 or 0x2000)
+      if (addr === 0x10ffff00 && (flags & 0x2000) !== 0 && (flags & ~0xa000) === 0 &&
+          (fam === 0xe48bff57 || fam === 0xe48bff59)) {
+        continue;
+      }
+      // #13: Strictly require FAMILY_ID_PRESENT (0x2000) and reject file-container (0x1000),
+      // MD5 checksum (0x4000), extension-tag (0x8000), or any unknown flags on flashable blocks.
+      if ((flags & 0x2000) === 0 || (flags & ~0x2000) !== 0) {
+        throw new Error(ja
+          ? `.uf2 に未対応または不正なブロックフラグ (0x${flags.toString(16)}) が含まれています。`
+          : `Unsupported or invalid .uf2 block flags (0x${flags.toString(16)}).`);
+      }
+      if (fam === 0xe48bff56) {
+        sawRp2040 = true;
+        continue;
+      }
       if (fam !== 0xe48bff59) continue;
 
       if (size !== 256 || (addr & 0xff) !== 0) {
@@ -3517,6 +4185,36 @@ details.wf-details[open] > summary {
       }
     }
     const sortedPages = Array.from(pages.entries()).sort((a, b) => a[0] - b[0]);
+    // C-02: Verify RP2350 bootability before any Flash erase:
+    // 1) Must contain boot page 0x10000000 with valid Cortex-M33 vector table (SRAM SP + Thumb Flash Reset_Handler)
+    // 2) Must contain RP2350 PICOBIN IMAGE_DEF markers (0xFFFFDED3 .. 0xAB123579) in the first 4 KB sector.
+    const bootPage = pages.get(0x10000000);
+    if (!bootPage) {
+      throw new Error(ja ? '.uf2 の先頭起動セクタ (0x10000000) が欠けています。' : '.uf2 is missing the boot vector page at 0x10000000.');
+    }
+    const maxWrittenEnd = sortedPages[sortedPages.length - 1][0] + 256;
+    const bootDv = new DataView(bootPage.buffer, bootPage.byteOffset, bootPage.byteLength);
+    const initSp = bootDv.getUint32(0, true);
+    const resetVec = bootDv.getUint32(4, true);
+    const resetAddr = resetVec & ~1;
+    if (initSp < 0x20000000 || initSp > 0x20082000 || (initSp & 3) !== 0 ||
+        (resetVec & 1) === 0 || resetAddr < 0x10000000 || resetAddr >= maxWrittenEnd) {
+      throw new Error(ja ? '.uf2 の起動ベクタが不正なため書き込みを中止しました。' : '.uf2 has an invalid RP2350 Cortex-M33 vector table.');
+    }
+    let hasPicobinStart = false, hasPicobinEnd = false;
+    for (const [addr, pageData] of sortedPages) {
+      if (addr >= 0x10001000) break;
+      const pdv = new DataView(pageData.buffer, pageData.byteOffset, pageData.byteLength);
+      for (let p = 0; p + 4 <= pageData.length; p += 4) {
+        const w = pdv.getUint32(p, true);
+        if (w === 0xffffded3) hasPicobinStart = true;
+        else if (w === 0xab123579 && hasPicobinStart) hasPicobinEnd = true;
+      }
+    }
+    if (!hasPicobinStart || !hasPicobinEnd) {
+      throw new Error(ja ? '.uf2 に RP2350 起動ブロック (IMAGE_DEF) が含まれていないため書き込みを拒否しました。' : '.uf2 is missing a valid RP2350 PICOBOOT IMAGE_DEF block.');
+    }
+
     const sectors = new Map();
     for (const [addr, pageData] of sortedPages) {
       const secBase = addr & ~0xfff;
@@ -3527,9 +4225,10 @@ details.wf-details[open] > summary {
       }
       sectors.get(secBase).set(pageData, addr - secBase);
     }
+    const detectedRole = detectUf2RoleFromPayload(sortedPages);
     return {
       sectors: Array.from(sectors.entries()).sort((a, b) => a[0] - b[0]),
-      detectedRole: detectUf2RoleFromPayload(sortedPages)
+      detectedRole
     };
   }
 
@@ -3537,6 +4236,7 @@ details.wf-details[open] > summary {
     return parseUf2Image(arrayBuf).sectors;
   }
 
+  const USB_TIMEOUT_MS = 5000;
   let picobootToken = 1;
   function makePicobootCmd(cmdId, cmdSize, transferLen, argsBuilder) {
     const buf = new ArrayBuffer(32);
@@ -3553,7 +4253,7 @@ details.wf-details[open] > summary {
 
   async function runPicobootCmd(usb, epOut, epIn, cmdBuf, outPayload) {
     const ja = state.lang === 'ja';
-    const cmdRes = await usb.transferOut(epOut, cmdBuf);
+    const cmdRes = await withTimeout(usb.transferOut(epOut, cmdBuf), USB_TIMEOUT_MS, 'PICOBOOT cmd out');
     if (cmdRes.status !== 'ok' || cmdRes.bytesWritten !== 32) {
       throw new Error(ja ? `PICOBOOTコマンド送信失敗 (${cmdRes.status})` : `PICOBOOT command failed (${cmdRes.status})`);
     }
@@ -3562,26 +4262,26 @@ details.wf-details[open] > summary {
     let readBytes = null;
     if (xferLen > 0) {
       if (cmdId & 0x80) {
-        const inRes = await usb.transferIn(epIn, xferLen);
+        const inRes = await withTimeout(usb.transferIn(epIn, xferLen), USB_TIMEOUT_MS, 'PICOBOOT read');
         if (inRes.status !== 'ok' || !inRes.data || inRes.data.byteLength !== xferLen) {
           throw new Error(ja ? `データ読み出し失敗 (${inRes.status})` : `PICOBOOT read failed (${inRes.status})`);
         }
         readBytes = new Uint8Array(inRes.data.buffer, inRes.data.byteOffset, inRes.data.byteLength);
       } else {
-        const outRes = await usb.transferOut(epOut, outPayload);
+        const outRes = await withTimeout(usb.transferOut(epOut, outPayload), USB_TIMEOUT_MS, 'PICOBOOT write');
         if (outRes.status !== 'ok' || outRes.bytesWritten !== xferLen) {
           throw new Error(ja ? `データ書き込み失敗 (${outRes.status})` : `PICOBOOT write failed (${outRes.status})`);
         }
       }
     }
     if (cmdId & 0x80) {
-      const zOut = await usb.transferOut(epOut, new Uint8Array(0));
+      const zOut = await withTimeout(usb.transferOut(epOut, new Uint8Array(0)), USB_TIMEOUT_MS, 'PICOBOOT status out');
       if (zOut.status !== 'ok') {
         throw new Error(ja ? `ステータス応答エラー (${zOut.status})` : `PICOBOOT status out failed (${zOut.status})`);
       }
     } else {
       // Request 1 byte (matching official picotool) so Windows WinUSB never short-circuits ZLP acks
-      const zIn = await usb.transferIn(epIn, 1);
+      const zIn = await withTimeout(usb.transferIn(epIn, 1), USB_TIMEOUT_MS, 'PICOBOOT status ack');
       if (zIn.status !== 'ok') {
         throw new Error(ja ? `書き込み完了応答エラー (${zIn.status})` : `PICOBOOT status ack failed (${zIn.status})`);
       }
@@ -3596,7 +4296,9 @@ details.wf-details[open] > summary {
   }
 
   let bootselRoleHint = null;
+  let bootselRebootedUsb = null;
   let pendingConfirmAction = null;
+  let flashPrepSeq = 0;
 
   function findPicobootInterface(usb, ja) {
     let pbItf = null, epOut = 0, epIn = 0;
@@ -3620,26 +4322,63 @@ details.wf-details[open] > summary {
   }
 
   async function tryAutoReconnectRx() {
-    if (!('hid' in navigator)) return;
-    for (let retry = 0; retry < 6; retry++) {
-      await new Promise(r => setTimeout(r, 700));
-      if (state.dev && state.dev.opened) break;
+    if (!('hid' in navigator)) return false;
+    for (let retry = 0; retry < 8; retry++) {
+      await new Promise(r => setTimeout(r, 600));
+      if (state.dev && state.dev.opened && state.rxBcd > 0) return true;
       const devs = await navigator.hid.getDevices();
       const rxD = devs.find(isRxMixerHid);
       if (rxD) {
-        try { await connectMixer(rxD); break; } catch (_) {}
+        try {
+          await connectMixer(rxD);
+          if (state.dev && state.dev.opened && state.rxBcd > 0) return true;
+        } catch (_) {}
       }
     }
+    return !!(state.dev && state.dev.opened && state.rxBcd > 0);
+  }
+
+  async function verifyTxNormalBoot() {
+    if (!('hid' in navigator)) return { verified: false, bcd: 0 };
+    for (let retry = 0; retry < 6; retry++) {
+      await new Promise(r => setTimeout(r, 500));
+      const devs = await navigator.hid.getDevices();
+      const txD = devs.find(isTxBridgeHid);
+      if (!txD) continue;
+      let openedHere = false;
+      try {
+        if (!txD.opened) { await withTimeout(txD.open(), HID_TIMEOUT_MS, 'txHid.open'); openedHere = true; }
+        const rawDv = await withTimeout(txD.receiveFeatureReport(0), HID_TIMEOUT_MS, 'txHid.receiveFeatureReport');
+        const dv = normalizeReportView(rawDv);
+        const sig = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+        if (sig === 'S2B5') {
+          const bcd = dv.getUint8(7) | (dv.getUint8(60) << 8);
+          if (bcd > 0) return { verified: true, bcd };
+        }
+      } catch (_) {
+      } finally {
+        if (openedHere) { try { await txD.close(); } catch (_) {} }
+      }
+    }
+    return { verified: false, bcd: 0 };
   }
 
   async function rebootPicobootDeviceNormal(usb, roleHint) {
     const ja = state.lang === 'ja';
-    await usb.open();
+    // P1-04: Never report a clean cancel/normal-mode recovery after Flash sector erase has already started.
+    if (flashEraseStarted || (pendingUsbFlash && pendingUsbFlash.eraseStarted)) {
+      $('btnExitBootsel').style.display = 'none';
+      if (pendingUsbFlash) $('btnContinueWebUsb').style.display = 'inline-flex';
+      throw new Error(ja
+        ? 'Flash 消去開始後に中断されたため、未書き込みのまま通常モードへ戻すことはできません。「手順の続き」から再書き込みを完了してください。'
+        : 'Flash erase already started; cannot cancel back to the previous firmware. Click "Continue" to finish reflashing.');
+    }
+    await withTimeout(usb.open(), USB_TIMEOUT_MS, 'usb.open');
     try {
-      if (!usb.configuration) await usb.selectConfiguration(1);
+      if (!usb.configuration) await withTimeout(usb.selectConfiguration(1), USB_TIMEOUT_MS, 'usb.selectConfiguration');
       const { pbItf, epOut, epIn } = findPicobootInterface(usb, ja);
-      await usb.claimInterface(pbItf);
-      await usb.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x41, value: 0, index: pbItf });
+      await withTimeout(usb.claimInterface(pbItf), USB_TIMEOUT_MS, 'usb.claimInterface');
+      await withTimeout(usb.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x41, value: 0, index: pbItf }), USB_TIMEOUT_MS, 'usb.controlTransferOut');
       await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x01, 1, 0, dv => dv.setUint8(16, 2)));
       if (usb.productId === 0x0003) {
         await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x02, 12, 0, dv => {
@@ -3656,24 +4395,55 @@ details.wf-details[open] > summary {
         }));
       }
     } finally {
-      try { await usb.close(); } catch (_) {}
+      try { await withTimeout(usb.close(), 2000, 'usb.close'); } catch (_) {}
     }
 
-    pendingUsbFlash = null;
-    bootselRoleHint = null;
-    $('btnContinueWebUsb').style.display = 'none';
-    $('btnExitBootsel').style.display = 'none';
     $('fwProgress').style.width = '0%';
-
+    // P1-04: Confirm actual HID re-enumeration & firmware version readback before declaring normal-mode recovery.
     if (roleHint === 'TX') {
       logFw(ja
-        ? '書き込みを中止し、Switch2側（Pico①）を通常モードへ戻しました。必要であればSwitch2ドックへ繋ぎ直してください。'
-        : 'Canceled and rebooted Switch 2 side (Pico 1) back to normal mode.', false);
+        ? '通常モードへの再起動を指示しました。Switch2側（Pico①）の起動応答を確認しています...'
+        : 'Reboot command sent. Verifying Switch 2 side (Pico 1) normal-mode HID response...', false);
+      const txRes = await verifyTxNormalBoot();
+      if (txRes.verified) {
+        pendingUsbFlash = null;
+        bootselRoleHint = null;
+        bootselRebootedUsb = null;
+        flashEraseStarted = false;
+        $('btnContinueWebUsb').style.display = 'none';
+        $('btnExitBootsel').style.display = 'none';
+        logFw(ja
+          ? `書き込みを中止し、Switch2側（Pico①）の通常モード復帰を確認しました（${formatBcd(txRes.bcd)}）。必要であればSwitch2ドックへ繋ぎ直してください。`
+          : `Canceled and verified Switch 2 side (Pico 1) normal-mode boot (${formatBcd(txRes.bcd)}).`, false);
+        return { rebootSent: true, verified: true, bcd: txRes.bcd };
+      }
+      logFw(ja
+        ? '再起動コマンドを送信しましたが、Switch2側（Pico①）の通常モード応答・バージョンを確認できませんでした。通常動作しない場合は「手順の続き」または手動で .uf2 を再書き込みしてください。'
+        : 'Reboot command sent, but Switch 2 side (Pico 1) normal-mode HID/version could not be verified. Reflash .uf2 if it does not boot normally.', true);
+      if (pendingUsbFlash) $('btnContinueWebUsb').style.display = 'inline-flex';
+      return { rebootSent: true, verified: false, bcd: 0 };
     } else {
       logFw(ja
-        ? '書き込みを中止し、通常モードへ戻しました。ミキサーへ自動で再接続します。'
-        : 'Canceled and rebooted back to normal mode. Reconnecting automatically...', false);
-      await tryAutoReconnectRx();
+        ? '通常モードへの再起動を指示しました。ミキサーの再接続とバージョン応答を確認しています...'
+        : 'Reboot command sent. Waiting for mixer HID re-enumeration and version verification...', false);
+      const rxOk = await tryAutoReconnectRx();
+      if (rxOk) {
+        pendingUsbFlash = null;
+        bootselRoleHint = null;
+        bootselRebootedUsb = null;
+        flashEraseStarted = false;
+        $('btnContinueWebUsb').style.display = 'none';
+        $('btnExitBootsel').style.display = 'none';
+        logFw(ja
+          ? `書き込みを中止し、通常モードへの復帰を確認しました（${formatBcd(state.rxBcd)}）。`
+          : `Canceled and verified normal-mode boot (${formatBcd(state.rxBcd)}).`, false);
+        return { rebootSent: true, verified: true, bcd: state.rxBcd };
+      }
+      logFw(ja
+        ? '再起動コマンドは送信しましたが、通常モードでの HID 再接続・バージョン確認ができませんでした。起動していない場合は「手順の続き」または手動で .uf2 を再書き込みしてください。'
+        : 'Reboot command sent, but normal-mode HID reconnection and version check failed. Reflash .uf2 if the board did not boot.', true);
+      if (pendingUsbFlash) $('btnContinueWebUsb').style.display = 'inline-flex';
+      return { rebootSent: true, verified: false, bcd: 0 };
     }
   }
 
@@ -3689,6 +4459,14 @@ details.wf-details[open] > summary {
   }
 
   async function exitBootselInteractiveInner(ja) {
+    if (flashEraseStarted || (pendingUsbFlash && pendingUsbFlash.eraseStarted)) {
+      $('btnExitBootsel').style.display = 'none';
+      if (pendingUsbFlash) $('btnContinueWebUsb').style.display = 'inline-flex';
+      logFw(ja
+        ? 'Flash 消去開始後に中断されたため、未書き込みのまま通常モードへ戻すことはできません。「手順の続き」または手動コピーで .uf2 を再書き込みしてください。'
+        : 'Flash erase already started; cannot return to normal mode without reflashing. Click "Continue" or copy the .uf2 file manually to recover.', true);
+      return;
+    }
     if (isFramed || !('usb' in navigator)) {
       logFw(ja
         ? 'このブラウザでは自動再起動が使えません。USBケーブルを一度抜き差しすると通常モードに戻ります。'
@@ -3696,8 +4474,10 @@ details.wf-details[open] > summary {
       return;
     }
     try {
+      // #11: Never auto-reboot an unrelated paired RP2350 Boot board; only skip the chooser when
+      // paired contains the exact single board that this page just rebooted into BOOTSEL.
       const paired = await listPairedRp2350Boot();
-      let usb = paired.length === 1 ? paired[0] : null;
+      let usb = (paired.length === 1 && bootselRebootedUsb && paired[0] === bootselRebootedUsb) ? paired[0] : null;
       if (!usb) {
         logFw(ja
           ? '通常モードへ戻す「RP2350 Boot」を一覧から選んで「接続」を押してください...'
@@ -3721,6 +4501,41 @@ details.wf-details[open] > summary {
   $('btnExitBootsel').addEventListener('click', exitBootselInteractive);
   $('btnManualExitBootsel').addEventListener('click', exitBootselInteractive);
 
+  // #11: Read existing Flash via PICOBOOT 0x84 before any erase so a TX image can never overwrite an RX board (or vice versa).
+  async function probePicobootExistingRole(usb, epOut, epIn) {
+    const maxSectors = 32; // 128 KB covers both TX (~32 KB) and RX (~82 KB) binaries
+    const chunks = [];
+    let blankRun = 0;
+    for (let s = 0; s < maxSectors; s++) {
+      const addr = 0x10000000 + s * 4096;
+      const rb = await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x84, 8, 4096, dv => {
+        dv.setUint32(16, addr, true);
+        dv.setUint32(20, 4096, true);
+      }));
+      let allBlank = true;
+      for (let k = 0; k < rb.length; k++) {
+        if (rb[k] !== 0xff && rb[k] !== 0x00) { allBlank = false; break; }
+      }
+      if (allBlank) {
+        blankRun++;
+        // Stop early on virgin flash (2 blank sectors) or past firmware end (2 blank sectors after data)
+        if (blankRun >= 2) break;
+        continue;
+      }
+      blankRun = 0;
+      chunks.push(rb);
+      // Fast exit if TX signature is already found in this sector
+      if (detectRoleFromBytes(rb) === 'TX') return 'TX';
+    }
+    if (!chunks.length) return null;
+    let total = 0;
+    for (const c of chunks) total += c.length;
+    const flat = new Uint8Array(total);
+    let off = 0;
+    for (const c of chunks) { flat.set(c, off); off += c.length; }
+    return detectRoleFromBytes(flat);
+  }
+
   async function executePicobootSectors(usb, sectors, roleLabel) {
     const ja = state.lang === 'ja';
     if (usb.productId === 0x0003) {
@@ -3728,62 +4543,144 @@ details.wf-details[open] > summary {
         ? '初代 Raspberry Pi Pico (RP2040) が繋がっています。このミキサーには「Pico 2 H (RP2350)」を使ってください。'
         : 'Original Raspberry Pi Pico (RP2040) detected. Biwamasu Mixer requires Pico 2 H (RP2350).');
     }
+    // #12 / P1-04: Track whether Flash erase has begun; preserve retry controls until verification + reboot succeeds.
+    pendingUsbFlash = { sectors, roleLabel, eraseStarted: flashEraseStarted };
     $('btnContinueWebUsb').style.display = 'none';
     $('btnExitBootsel').style.display = 'none';
-    pendingUsbFlash = null;
-    bootselRoleHint = null;
 
-    await usb.open();
+    let succeeded = false;
     try {
-      if (!usb.configuration) await usb.selectConfiguration(1);
-      const { pbItf, epOut, epIn } = findPicobootInterface(usb, ja);
+      await withTimeout(usb.open(), USB_TIMEOUT_MS, 'usb.open');
+      try {
+        if (!usb.configuration) await withTimeout(usb.selectConfiguration(1), USB_TIMEOUT_MS, 'usb.selectConfiguration');
+        const { pbItf, epOut, epIn } = findPicobootInterface(usb, ja);
 
-      await usb.claimInterface(pbItf);
-      await usb.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x41, value: 0, index: pbItf });
-      await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x01, 1, 0, dv => dv.setUint8(16, 2)));
-      await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x06, 0, 0));
+        await withTimeout(usb.claimInterface(pbItf), USB_TIMEOUT_MS, 'usb.claimInterface');
+        await withTimeout(usb.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x41, value: 0, index: pbItf }), USB_TIMEOUT_MS, 'usb.controlTransferOut');
+        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x01, 1, 0, dv => dv.setUint8(16, 2)));
 
-      for (let i = 0; i < sectors.length; i++) {
-        const [secAddr, secBytes] = sectors[i];
-        logFw(ja ? `ファームウェアを書き込んでいます... (${i + 1} / ${sectors.length})` : `Writing firmware... (${i + 1} / ${sectors.length})`, false);
+        // #11: Verify existing board role BEFORE issuing a single erase command.
+        if (roleLabel === 'RX' || roleLabel === 'TX') {
+          logFw(ja ? '接続された基板の種類を確認しています...' : 'Checking target board firmware signature...', false);
+          await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x07, 0, 0));
+          const existingRole = await probePicobootExistingRole(usb, epOut, epIn);
+          if (existingRole && existingRole !== roleLabel) {
+            const curDesc = existingRole === 'TX' ? (ja ? 'Switch2側（Pico① / TX）' : 'Switch 2 side (Pico 1 / TX)') : (ja ? 'PC側（Pico② / RX）' : 'PC side (Pico 2 / RX)');
+            const wantDesc = roleLabel === 'TX' ? (ja ? 'Switch2側（Pico① / TX）' : 'Switch 2 side (Pico 1 / TX)') : (ja ? 'PC側（Pico② / RX）' : 'PC side (Pico 2 / RX)');
+            throw new Error(ja
+              ? `別の基板が選ばれています！接続先の基板には「${curDesc}」が入っていますが、書き込もうとしているのは「${wantDesc}」用です。安全のため消去せずに中止しました。`
+              : `Wrong board selected! Connected board currently runs ${curDesc}, but this image is for ${wantDesc}. Aborted before erasing Flash.`);
+          }
+        }
+
+        // #12: Power-loss / mid-flash disconnect safe order:
+        // 1) Erase boot sector 0x10000000 FIRST (invalidates IMAGE_DEF so any disconnect auto-boots into BOOTSEL).
+        // 2) Erase, write, and verify all non-boot sectors (1..N-1).
+        // 3) Write and verify boot sector 0x10000000 LAST.
+        const bootIdx = sectors.findIndex(([addr]) => addr === 0x10000000);
+        if (bootIdx < 0) {
+          throw new Error(ja ? '起動セクタ (0x10000000) が見つかりません。' : 'Missing boot sector 0x10000000.');
+        }
+        const [bootAddr, bootBytes] = sectors[bootIdx];
+        const bodySectors = sectors.filter((_, idx) => idx !== bootIdx);
+        const totalSteps = sectors.length;
+        let writtenCount = 0;
+
+        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x06, 0, 0));
+        logFw(ja ? '起動ヘッダを一時無効化しています...' : 'Invalidating boot header before write...', false);
+        // P1-04: Mark Flash erase started BEFORE the first destructive erase so post-erase cancel is disabled.
+        flashEraseStarted = true;
+        if (pendingUsbFlash) pendingUsbFlash.eraseStarted = true;
         await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x03, 8, 0, dv => {
-          dv.setUint32(16, secAddr, true);
+          dv.setUint32(16, bootAddr, true);
           dv.setUint32(20, 4096, true);
         }));
-        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x05, 8, 4096, dv => {
-          dv.setUint32(16, secAddr, true);
-          dv.setUint32(20, 4096, true);
-        }), secBytes);
-        $('fwProgress').style.width = `${(((i + 1) / sectors.length) * 85).toFixed(1)}%`;
-      }
 
-      await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x07, 0, 0));
-      logFw(ja ? '書き込んだデータを照合しています...' : 'Verifying written flash sectors...', false);
-      for (let i = 0; i < sectors.length; i++) {
-        const [secAddr, secBytes] = sectors[i];
-        const rb = await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x84, 8, 4096, dv => {
-          dv.setUint32(16, secAddr, true);
+        for (let i = 0; i < bodySectors.length; i++) {
+          const [secAddr, secBytes] = bodySectors[i];
+          writtenCount++;
+          logFw(ja ? `ファームウェアを書き込んでいます... (${writtenCount} / ${totalSteps})` : `Writing firmware... (${writtenCount} / ${totalSteps})`, false);
+          await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x03, 8, 0, dv => {
+            dv.setUint32(16, secAddr, true);
+            dv.setUint32(20, 4096, true);
+          }));
+          await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x05, 8, 4096, dv => {
+            dv.setUint32(16, secAddr, true);
+            dv.setUint32(20, 4096, true);
+          }), secBytes);
+          $('fwProgress').style.width = `${((writtenCount / totalSteps) * 75).toFixed(1)}%`;
+        }
+
+        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x07, 0, 0));
+        logFw(ja ? '本体データを照合しています...' : 'Verifying written body sectors...', false);
+        for (let i = 0; i < bodySectors.length; i++) {
+          const [secAddr, secBytes] = bodySectors[i];
+          const rb = await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x84, 8, 4096, dv => {
+            dv.setUint32(16, secAddr, true);
+            dv.setUint32(20, 4096, true);
+          }));
+          for (let k = 0; k < 4096; k++) {
+            if (rb[k] !== secBytes[k]) {
+              throw new Error(ja
+                ? `書き込み照合エラーが発生しました (0x${(secAddr + k).toString(16)})。USBケーブルを確認して再試行してください。`
+                : `Flash readback verification failed at 0x${(secAddr + k).toString(16)}.`);
+            }
+          }
+          $('fwProgress').style.width = `${(75 + (((i + 1) / Math.max(1, bodySectors.length)) * 15)).toFixed(1)}%`;
+        }
+
+        // Write and verify boot sector 0x10000000 LAST after all body sectors passed readback.
+        writtenCount++;
+        logFw(ja ? `起動セクタを書き込んでいます... (${writtenCount} / ${totalSteps})` : `Writing boot sector... (${writtenCount} / ${totalSteps})`, false);
+        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x06, 0, 0));
+        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x05, 8, 4096, dv => {
+          dv.setUint32(16, bootAddr, true);
+          dv.setUint32(20, 4096, true);
+        }), bootBytes);
+        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x07, 0, 0));
+        const bootRb = await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x84, 8, 4096, dv => {
+          dv.setUint32(16, bootAddr, true);
           dv.setUint32(20, 4096, true);
         }));
         for (let k = 0; k < 4096; k++) {
-          if (rb[k] !== secBytes[k]) {
+          if (bootRb[k] !== bootBytes[k]) {
             throw new Error(ja
-              ? `書き込み照合エラーが発生しました (0x${(secAddr + k).toString(16)})。USBケーブルを確認して再試行してください。`
-              : `Flash readback verification failed at 0x${(secAddr + k).toString(16)}.`);
+              ? `起動セクタの照合エラーが発生しました (0x${(bootAddr + k).toString(16)})。USBケーブルを確認して再試行してください。`
+              : `Boot sector readback verification failed at 0x${(bootAddr + k).toString(16)}.`);
           }
         }
-        $('fwProgress').style.width = `${(85 + (((i + 1) / sectors.length) * 15)).toFixed(1)}%`;
-      }
+        $('fwProgress').style.width = '100.0%';
 
-      logFw(ja ? '照合完了。基板を再起動しています...' : 'Verification passed. Rebooting board...', false);
-      await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x0a, 16, 0, dv => {
-        dv.setUint32(16, 0x14, true);
-        dv.setUint32(20, 150, true);
-        dv.setUint32(24, 0x10000000, true);
-        dv.setUint32(28, 0, true);
-      }));
+        logFw(ja ? '照合完了。基板を再起動しています...' : 'Verification passed. Rebooting board...', false);
+        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x0a, 16, 0, dv => {
+          dv.setUint32(16, 0x14, true);
+          dv.setUint32(20, 150, true);
+          dv.setUint32(24, 0x10000000, true);
+          dv.setUint32(28, 0, true);
+        }));
+        succeeded = true;
+      } finally {
+        try { await withTimeout(usb.close(), 2000, 'usb.close'); } catch (_) {}
+      }
+    } catch (err) {
+      if (flashEraseStarted) {
+        const suffix = ja
+          ? '（Flash 消去開始後に中断されたため、通常モードへは戻せません。「手順の続き」から再書き込みを完了してください）'
+          : ' (Flash erase already started; click "Continue" to finish reflashing.)';
+        throw new Error((err && err.message ? err.message : String(err)) + suffix);
+      }
+      throw err;
     } finally {
-      try { await usb.close(); } catch (_) {}
+      if (succeeded) {
+        pendingUsbFlash = null;
+        bootselRoleHint = null;
+        bootselRebootedUsb = null;
+        flashEraseStarted = false;
+      } else {
+        // P1-04: After Flash erase has started, hide "Cancel & Reboot to Normal Mode" and guide user to reflash.
+        $('btnContinueWebUsb').style.display = 'inline-flex';
+        $('btnExitBootsel').style.display = flashEraseStarted ? 'none' : 'inline-flex';
+      }
     }
 
     if (roleLabel === 'TX') {
@@ -3792,15 +4689,18 @@ details.wf-details[open] > summary {
         : 'Switch 2 side (Pico 1) update & verification complete. Reconnect Pico 1\'s USB cable back to the Switch 2 dock.', false);
     } else if (roleLabel === 'RX') {
       logFw(ja
-        ? 'PC側（Pico②）の書き込み・照合が完了しました。自動で再接続します。（保存済みプロファイル 1〜6 はそのまま残っています）'
-        : 'PC side (Pico 2) update & verification complete. Reconnecting automatically. (Saved Profiles 1-6 remain intact.)', false);
+        ? 'PC側（Pico②）の書き込み・照合が完了しました。自動で再接続してバージョンを確認します...'
+        : 'PC side (Pico 2) update & verification complete. Reconnecting to verify firmware version...', false);
+      const rxOk = await tryAutoReconnectRx();
+      if (rxOk) {
+        logFw(ja
+          ? `PC側（Pico②）の更新・再起動を確認しました（${formatBcd(state.rxBcd)}）。保存済みプロファイル 1〜6 はそのまま残っています。`
+          : `PC side (Pico 2) update & normal boot verified (${formatBcd(state.rxBcd)}). Saved Profiles 1-6 remain intact.`, false);
+      }
     } else {
       logFw(ja
         ? '書き込み・照合が完了しました。（ミキサー本体に保存したプロファイル 1〜6 はそのまま残っています）'
         : 'Firmware write & verification complete. (Saved Profiles 1-6 remain intact.)', false);
-    }
-    if (roleLabel === 'RX') {
-      await tryAutoReconnectRx();
     }
   }
 
@@ -3812,10 +4712,16 @@ details.wf-details[open] > summary {
         : 'WebUSB is not supported in this browser. Use "Manual Update" below instead.');
     }
     const { sectors, detectedRole } = parseUf2Image(uf2ArrayBuffer);
+    // C-02: Require a recognized Biwamasu Mixer firmware role (RX or TX) matching the selected target.
+    if (!detectedRole) {
+      throw new Error(ja
+        ? 'この .uf2 ファイルは Biwamasu Mixer 用のファームウェアと判別できないため書き込みを拒否しました。'
+        : 'Refusing to flash an unrecognized .uf2 image (missing Biwamasu Mixer RX/TX role signature).');
+    }
     let effRole = roleLabel;
     if (effRole === 'AUTO') {
-      effRole = detectedRole || 'CUSTOM';
-    } else if ((effRole === 'RX' && detectedRole === 'TX') || (effRole === 'TX' && detectedRole === 'RX')) {
+      effRole = detectedRole;
+    } else if (effRole !== detectedRole) {
       throw new Error(ja
         ? `選んだ .uf2 ファイルは「${detectedRole === 'TX' ? 'Switch2側（Pico①）' : 'PC側（Pico②）'}用」です。書き込み先の基板と一致していません。`
         : `This .uf2 image is for ${detectedRole === 'TX' ? 'Switch 2 side (Pico 1)' : 'PC side (Pico 2)'}, which does not match the selected target.`);
@@ -3824,11 +4730,15 @@ details.wf-details[open] > summary {
     $('fwProgress').style.width = '0%';
     $('btnContinueWebUsb').style.display = 'none';
     $('btnExitBootsel').style.display = 'none';
+    bootselRebootedUsb = null;
+    flashEraseStarted = false;
 
     const beforeBoots = await listPairedRp2350Boot();
     let rebootedTarget = false;
+    let hidPromptCanceled = false;
 
-    // Always transition the intended target board into BOOTSEL FIRST so we never accidentally flash a different idle board
+    // C-01 / #11: Always identify & reboot the intended target board via HID first; if HID prompt is
+    // canceled or the board is not connected in normal mode, NEVER fall through blindly to WebUSB.
     if (effRole === 'RX' && ('hid' in navigator)) {
       if (state.dev && state.dev.opened) {
         logFw(ja ? 'PC側（Pico②）を書き込みモードに切り替えています...' : 'Switching PC side (Pico 2) to flash mode...', false);
@@ -3840,21 +4750,25 @@ details.wf-details[open] > summary {
       } else {
         const hidDevs = await navigator.hid.getDevices();
         let rxHid = hidDevs.find(isRxMixerHid);
-        if (!rxHid && beforeBoots.length === 0) {
+        if (!rxHid) {
           try {
             logFw(ja ? '一覧が出てきたら「Biwamasu Mixer」を選んでください...' : 'If prompted, select "Biwamasu Mixer"...', false);
             const picked = await navigator.hid.requestDevice({
               filters: [{ usagePage: HID_USAGE_PAGE, usage: RX_HID_USAGE }]
             });
             if (picked && picked.length) rxHid = picked[0];
-          } catch (_) {}
+            else hidPromptCanceled = true;
+          } catch (err) {
+            if (err && err.name === 'NotFoundError') hidPromptCanceled = true;
+            else throw err;
+          }
         }
         if (rxHid) {
           logFw(ja ? 'PC側（Pico②）を書き込みモードに切り替えています...' : 'Switching PC side (Pico 2) to flash mode...', false);
-          if (!rxHid.opened) await rxHid.open();
-          const cmd = new Uint8Array(63); cmd[0] = 0x7f; cmd[1] = 0xa5;
+          if (!rxHid.opened) await withTimeout(rxHid.open(), HID_TIMEOUT_MS, 'rxHid.open');
+          const { buf: cmd } = packHidReport([0x7f, 0xa5]);
           try {
-            await rxHid.sendFeatureReport(0, cmd);
+            await withTimeout(rxHid.sendFeatureReport(0, cmd), HID_TIMEOUT_MS, 'rxHid.sendFeatureReport');
           } finally {
             try { await rxHid.close(); } catch (_) {}
           }
@@ -3866,21 +4780,25 @@ details.wf-details[open] > summary {
     } else if (effRole === 'TX' && ('hid' in navigator)) {
       const hidDevs = await navigator.hid.getDevices();
       let txHid = hidDevs.find(isTxBridgeHid);
-      if (!txHid && beforeBoots.length === 0) {
+      if (!txHid) {
         try {
           logFw(ja ? '一覧が出てきたら「Biwamasu Mixer TX」を選んでください...' : 'If prompted, select "Biwamasu Mixer TX"...', false);
           const picked = await navigator.hid.requestDevice({
             filters: [{ usagePage: HID_USAGE_PAGE, usage: TX_HID_USAGE }]
           });
           if (picked && picked.length) txHid = picked[0];
-        } catch (_) {}
+          else hidPromptCanceled = true;
+        } catch (err) {
+          if (err && err.name === 'NotFoundError') hidPromptCanceled = true;
+          else throw err;
+        }
       }
       if (txHid) {
         logFw(ja ? 'Switch2側（Pico①）を書き込みモードに切り替えています...' : 'Switching Switch 2 side (Pico 1) to flash mode...', false);
-        if (!txHid.opened) await txHid.open();
-        const cmd = new Uint8Array(63); cmd[0] = 0x7f; cmd[1] = 0xa5;
+        if (!txHid.opened) await withTimeout(txHid.open(), HID_TIMEOUT_MS, 'txHid.open');
+        const { buf: cmd } = packHidReport([0x7f, 0xa5]);
         try {
-          await txHid.sendFeatureReport(0, cmd);
+          await withTimeout(txHid.sendFeatureReport(0, cmd), HID_TIMEOUT_MS, 'txHid.sendFeatureReport');
         } finally {
           try { await txHid.close(); } catch (_) {}
         }
@@ -3890,14 +4808,34 @@ details.wf-details[open] > summary {
       }
     }
 
+    if (!rebootedTarget && hidPromptCanceled) {
+      pendingUsbFlash = { sectors, roleLabel: effRole };
+      $('btnContinueWebUsb').style.display = 'inline-flex';
+      if (beforeBoots.length > 0) {
+        $('btnExitBootsel').style.display = 'inline-flex';
+      }
+      logFw(ja
+        ? (beforeBoots.length > 0
+            ? '対象基板の選択がキャンセルされました（すでに別の RP2350 Boot が接続されているため自動進行を中止しました）。手動 BOOTSEL 済みの対象基板へ書き込む場合のみ「手順の続き」を押してください。'
+            : '対象基板が見つからないか選択がキャンセルされました。新品基板や手動 BOOTSEL 済みの基板へ書き込む場合は「手順の続き」を押してください。（通常モードの Switch2 側を更新する場合は先に Pico① を PC へ繋いでください）')
+        : (beforeBoots.length > 0
+            ? 'Board selection was canceled (another RP2350 Boot device is already connected, so auto-fallback was blocked). Click "Continue" only if you intentionally want to flash a board already in BOOTSEL.'
+            : 'Target board not found or selection canceled. Click "Continue" to flash a virgin or manually BOOTSEL-entered board.'),
+        beforeBoots.length > 0);
+      return;
+    }
+
     const afterBoots = await listPairedRp2350Boot();
     let usb = null;
     if (rebootedTarget) {
       const newlyAppeared = afterBoots.filter(d => !beforeBoots.includes(d));
-      if (newlyAppeared.length === 1) usb = newlyAppeared[0];
-      else if (afterBoots.length === 1 && beforeBoots.length === 0) usb = afterBoots[0];
-    } else if (afterBoots.length === 1) {
-      usb = afterBoots[0];
+      if (newlyAppeared.length === 1) {
+        usb = newlyAppeared[0];
+        bootselRebootedUsb = usb;
+      } else if (afterBoots.length === 1 && beforeBoots.length === 0) {
+        usb = afterBoots[0];
+        bootselRebootedUsb = usb;
+      }
     }
 
     if (!usb) {
@@ -3950,10 +4888,14 @@ details.wf-details[open] > summary {
     } catch (err) {
       if (err && err.name === 'NotFoundError') {
         $('btnContinueWebUsb').style.display = 'inline-flex';
-        $('btnExitBootsel').style.display = 'inline-flex';
-        logFw(ja
-          ? '接続許可がキャンセルされました。続ける場合は「手順の続き」を、やめて元に戻す場合は「書き込まずに通常モードへ戻す」を押してください。'
-          : 'Selection canceled. Click "Continue" to retry, or "Cancel & Reboot to Normal Mode" to exit flash mode.', false);
+        $('btnExitBootsel').style.display = flashEraseStarted ? 'none' : 'inline-flex';
+        logFw(flashEraseStarted
+          ? (ja
+              ? '接続許可がキャンセルされました。Flash 消去開始後のため「手順の続き」から再書き込みを完了してください。'
+              : 'Selection canceled. Flash erase already started; click "Continue" to finish reflashing.')
+          : (ja
+              ? '接続許可がキャンセルされました。続ける場合は「手順の続き」を、やめて元に戻す場合は「書き込まずに通常モードへ戻す」を押してください。'
+              : 'Selection canceled. Click "Continue" to retry, or "Cancel & Reboot to Normal Mode" to exit flash mode.'), flashEraseStarted);
         return;
       }
       logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true);
@@ -3963,12 +4905,15 @@ details.wf-details[open] > summary {
   });
 
   function askFlashConfirmation({ title, lead, notes, actionLabel, onConfirm }) {
+    // #11: Never overwrite an already-open confirmation modal from a slower concurrent async fetch/read.
+    if (state.flashBusy || $('modalFlashConfirm').classList.contains('open')) return false;
     $('dlgFlashTitle').textContent = title;
     $('flashConfirmLead').textContent = lead;
     $('flashConfirmNotes').textContent = notes;
     $('btnConfirmFlashGo').textContent = actionLabel;
     pendingConfirmAction = onConfirm;
     openModal('modalFlashConfirm');
+    return true;
   }
 
   $('btnConfirmFlashGo').addEventListener('click', async () => {
@@ -3988,10 +4933,29 @@ details.wf-details[open] > summary {
   });
 
   async function fetchSameOriginUf2(filename) {
+    const ja = state.lang === 'ja';
     const res = await fetch(`./${filename}`, { cache: 'no-store' });
     if (!res.ok) {
-      throw new Error(state.lang === 'ja'
-        ? `サーバー上の ${filename} が見つかりませんでした (HTTP ${res.status})。下の「手動で書き換える場合」から .uf2 ファイルを指定してください。`
+      // #20: Provide clear guidance instead of raw HTTP 404 when Pages is deployed without hosted .uf2 (pending PID).
+      if (res.status === 404) {
+        let pendingPid = false;
+        try {
+          const stRes = await fetch('./fw-status.json', { cache: 'no-store' });
+          if (stRes.ok) {
+            const st = await stRes.json();
+            if (st && st.uf2Hosted === false) pendingPid = true;
+          }
+        } catch (_) {}
+        throw new Error(pendingPid
+          ? (ja
+              ? `この公開ページではオープンソース USB PID 取得待ちのため、ビルド済み ${filename} はまだ同梱されていません。ご自身でビルドした .uf2 を下の「手元の .uf2 を選んで書き込む」から指定してください。`
+              : `Prebuilt ${filename} is not hosted on this page yet (pending official open-source USB PID allocation). Build locally and select your .uf2 via "Select Local .uf2 to Write" below.`)
+          : (ja
+              ? `このページには ${filename} が同梱されていません。下の「手元の .uf2 を選んで書き込む」からビルド済みの .uf2 ファイルを指定してください。`
+              : `${filename} is not bundled alongside this page. Use "Select Local .uf2 to Write" below to pick your local .uf2 file.`));
+      }
+      throw new Error(ja
+        ? `サーバーから ${filename} を取得できませんでした (HTTP ${res.status})。下の「手元の .uf2 を選んで書き込む」から .uf2 ファイルを指定してください。`
         : `Could not fetch ${filename} (HTTP ${res.status}). Choose a .uf2 file under "Manual Update" below.`);
     }
     return await res.arrayBuffer();
@@ -3999,8 +4963,11 @@ details.wf-details[open] > summary {
 
   $('btnFlashRxAuto').addEventListener('click', async () => {
     const ja = state.lang === 'ja';
+    if (state.flashBusy || $('modalFlashConfirm').classList.contains('open')) return;
+    const mySeq = ++flashPrepSeq;
     try {
       const buf = await fetchSameOriginUf2('biwamasu-mixer-rx.uf2');
+      if (mySeq !== flashPrepSeq || state.flashBusy || $('modalFlashConfirm').classList.contains('open')) return;
       parseUf2Image(buf);
       const latestStr = formatBcd(LATEST_FW_BCD);
       const connected = !!(state.dev && state.dev.opened);
@@ -4015,8 +4982,8 @@ details.wf-details[open] > summary {
               ? `PC側（Pico② / ミキサー本体）にファームウェア ${latestStr} を書き込みますか？`
               : `Write firmware ${latestStr} to PC side (Pico 2 / Mixer)?`),
         notes: ja
-          ? '・書き込み中は数秒間だけ音が止まり、基板が書き込みモードに切り替わります。（Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です）\n・初回のみブラウザ上部にデバイスの接続許可が出ます。一覧から「RP2350 Boot」を選んで「接続」を押してください。\n・ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。途中でやめた場合も、USBを抜かずに画面のボタンで通常モードへ戻せます。'
-          : '- Audio pauses briefly while the board enters flash mode. (Ignore any "RP2350" folder window that opens automatically.)\n- On the first update, select "RP2350 Boot" in your browser\'s device popup and click Connect.\n- Saved Profiles 1-6 remain intact. If you cancel midway, you can reboot back to normal mode from this page without unplugging USB.',
+          ? '・書き込み中は数秒間だけ音が止まり、基板が書き込みモードに切り替わります。（Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です）\n・初回のみブラウザ上部にデバイスの接続許可が出ます。一覧から「RP2350 Boot」を選んで「接続」を押してください。\n・ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。消去開始前にやめた場合はボタンで通常モードへ戻せます（消去開始後に中断した場合は再書き込みで復旧してください）。'
+          : '- Audio pauses briefly while the board enters flash mode. (Ignore any "RP2350" folder window that opens automatically.)\n- On the first update, select "RP2350 Boot" in your browser\'s device popup and click Connect.\n- Saved Profiles 1-6 remain intact. Before Flash erase begins you can cancel back to normal mode (if interrupted after erase starts, reflash to recover).',
         actionLabel: alreadyLatest ? (ja ? '再書き込みを開始' : 'Reinstall Now') : (ja ? '書き込みを開始する' : 'Start Write'),
         onConfirm: () => flashViaWebUsb(buf, 'RX')
       });
@@ -4025,8 +4992,11 @@ details.wf-details[open] > summary {
 
   $('btnFlashTxAuto').addEventListener('click', async () => {
     const ja = state.lang === 'ja';
+    if (state.flashBusy || $('modalFlashConfirm').classList.contains('open')) return;
+    const mySeq = ++flashPrepSeq;
     try {
       const buf = await fetchSameOriginUf2('biwamasu-mixer-tx.uf2');
+      if (mySeq !== flashPrepSeq || state.flashBusy || $('modalFlashConfirm').classList.contains('open')) return;
       parseUf2Image(buf);
       const latestStr = formatBcd(LATEST_FW_BCD);
       const connected = !!(state.dev && state.dev.opened);
@@ -4049,7 +5019,10 @@ details.wf-details[open] > summary {
     } catch (err) { logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true); }
   });
 
-  $('btnPickLocalUf2').addEventListener('click', () => $('fileUf2In').click());
+  $('btnPickLocalUf2').addEventListener('click', () => {
+    if (state.flashBusy || $('modalFlashConfirm').classList.contains('open')) return;
+    $('fileUf2In').click();
+  });
   // Manual downloads: confirm the same-origin file exists first (e.g. no .uf2 is hosted before the PID is issued).
   [['lnkDlRx', 'biwamasu-mixer-rx.uf2'], ['lnkDlTx', 'biwamasu-mixer-tx.uf2']].forEach(([id, fname]) => {
     $(id).addEventListener('click', async (e) => {
@@ -4065,24 +5038,29 @@ details.wf-details[open] > summary {
   $('fileUf2In').addEventListener('change', async (e) => {
     const f = e.target.files[0];
     e.target.value = '';
-    if (!f) return;
+    if (!f || state.flashBusy || $('modalFlashConfirm').classList.contains('open')) return;
+    const mySeq = ++flashPrepSeq;
     const ja = state.lang === 'ja';
     try {
       const buf = await f.arrayBuffer();
+      if (mySeq !== flashPrepSeq || state.flashBusy || $('modalFlashConfirm').classList.contains('open')) return;
       const { detectedRole } = parseUf2Image(buf);
+      if (!detectedRole) {
+        throw new Error(ja
+          ? 'この .uf2 ファイルは Biwamasu Mixer 用のファームウェアと判別できないため書き込みを拒否しました。'
+          : 'Refusing to flash an unrecognized .uf2 image (missing Biwamasu Mixer RX/TX role signature).');
+      }
       const roleDesc = detectedRole === 'TX'
         ? (ja ? 'Switch2側（Pico①）用' : 'for Switch 2 side (Pico 1)')
-        : (detectedRole === 'RX'
-            ? (ja ? 'PC側（Pico②）用' : 'for PC side (Pico 2)')
-            : (ja ? 'RP2350用' : 'for RP2350'));
+        : (ja ? 'PC側（Pico②）用' : 'for PC side (Pico 2)');
       askFlashConfirmation({
         title: ja ? '指定した .uf2 ファイルの書き込み確認' : 'Confirm Local .uf2 Write',
         lead: ja
           ? `選択したファイル「${f.name}」（${roleDesc}）を書き込みますか？`
           : `Write selected file "${f.name}" (${roleDesc})?`,
         notes: ja
-          ? '・書き込み中は数秒間だけ音が止まり、基板が書き込みモードに切り替わります。（Switch2側用の場合は先にPico①をPCへ繋いでください）\n・ブラウザ上部に接続許可が出たら「RP2350 Boot」を選んで「接続」を押してください。\n・途中でやめた場合も、USBを抜かずに「書き込まずに通常モードへ戻す」ボタンで復帰できます。'
-          : '- Audio pauses briefly while the target board switches to flash mode. (Connect Pico 1 to PC first if writing TX firmware.)\n- Select "RP2350 Boot" in the browser popup if prompted.\n- If canceled, click "Cancel & Reboot to Normal Mode" without unplugging USB.',
+          ? '・書き込み中は数秒間だけ音が止まり、基板が書き込みモードに切り替わります。（Switch2側用の場合は先にPico①をPCへ繋いでください）\n・ブラウザ上部に接続許可が出たら「RP2350 Boot」を選んで「接続」を押してください。\n・消去開始前にやめた場合は「書き込まずに通常モードへ戻す」で復帰できます（消去開始後に中断した場合は再書き込みで復旧してください）。'
+          : '- Audio pauses briefly while the target board switches to flash mode. (Connect Pico 1 to PC first if writing TX firmware.)\n- Select "RP2350 Boot" in the browser popup if prompted.\n- Before Flash erase begins you can cancel back to normal mode (if interrupted after erase starts, reflash to recover).',
         actionLabel: ja ? '書き込みを開始する' : 'Start Write',
         onConfirm: () => flashViaWebUsb(buf, 'AUTO')
       });
@@ -4094,6 +5072,7 @@ details.wf-details[open] > summary {
     await sendHidCmd([0x7f, 0xa5]);
     await disconnectMixer();
     bootselRoleHint = 'RX';
+    flashEraseStarted = false;
     switchTab('flash');
     $('btnExitBootsel').style.display = 'inline-flex';
     logFw(state.lang === 'ja'
@@ -4132,13 +5111,14 @@ details.wf-details[open] > summary {
       }
       const d = picked[0];
       if (!d.opened) await d.open();
-      const cmd = new Uint8Array(63); cmd[0] = 0x7f; cmd[1] = 0xa5;
+      const { buf: cmd } = packHidReport([0x7f, 0xa5]);
       try {
         await d.sendFeatureReport(0, cmd);
       } finally {
         try { await d.close(); } catch (_) {}
       }
       bootselRoleHint = 'TX';
+      flashEraseStarted = false;
       $('btnExitBootsel').style.display = 'inline-flex';
       logFw(ja
         ? 'Switch2側（Pico①）が書き込みモードに切り替わりました。開いた「RP2350」ドライブへ biwamasu-mixer-tx.uf2 をコピーしてください。（やめる場合は右の「書き込まずに通常モードへ戻す」）'

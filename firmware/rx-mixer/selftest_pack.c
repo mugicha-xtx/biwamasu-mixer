@@ -89,6 +89,11 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
     CHECK(g_m80 > 0.000099f && g_m80 < 0.000101f);
     float g_p24 = dsp_db_x100_to_linear(2400);
     CHECK(g_p24 > 15.84f && g_p24 < 15.86f);
+    float g_p25 = dsp_db_x100_to_linear(2500);
+    CHECK(g_p25 > 17.77f && g_p25 < 17.79f);
+    CHECK(dsp_db_x100_to_linear(2600) == g_p25);
+    float g_m25 = dsp_db_x100_to_linear(-2500);
+    CHECK(g_m25 > 0.0561f && g_m25 < 0.0563f);
     CHECK(dsp_db_x100_to_linear(0) == 1.0f);
     float g_m20 = dsp_db_x100_to_linear(-2000);
     CHECK(g_m20 > 0.0999f && g_m20 < 0.1001f);
@@ -208,21 +213,16 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
     p.master_db_x100 = 0;
     p.eq_enabled = true;
     p.eq_target = DSP_EQ_TARGET_ALL;
-    dsp_mixer_set_params(m, &p);
-    dsp_eq_set_preamp_db_x100(&m->eq, -1204); // ~0.25x preamp so effect on DC/constant is unmistakable
-    m->cur_master_gain = m->target_master_gain;
-    m->eq.cur_preamp = m->eq.preamp_linear;
-    m->eq.cur_mix = 1.0f;
-    m->cur_pc_eq_split = 1.0f;
+    dsp_mixer_apply_profile_atomic(m, &p, -1204, m->eq.defs, true); // ~0.25x preamp, snapped immediately
     dsp_pc_set_active(m, true);
-    for (unsigned pkt = 0; pkt < 8u; pkt++) {
+    for (unsigned pkt = 0; pkt < 10u; pkt++) {
         for (unsigned i = 0; i < 48u; i++) {
             u16_le(pcm + i * 4u, 4096u);
             u16_le(pcm + i * 4u + 2u, (uint16_t)(-4096));
         }
         dsp_pc_push_s16le(m, pcm, 48u);
     }
-    for (unsigned blk = 0; blk < 6u; blk++) {
+    for (unsigned blk = 0; blk < 8u; blk++) {
         dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
     }
     int32_t pc_with_eq = i2s[62];
@@ -230,8 +230,7 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
 
     // Flip to GAME_ONLY -> PC must bypass the -12 dB EQ preamp and return to ~268.4M!
     p.eq_target = DSP_EQ_TARGET_GAME_ONLY;
-    dsp_mixer_set_params(m, &p);
-    m->cur_pc_eq_split = 0.0f;
+    dsp_mixer_apply_profile_atomic(m, &p, -1204, m->eq.defs, true);
     for (unsigned pkt = 0; pkt < 4u; pkt++) {
         dsp_pc_push_s16le(m, pcm, 48u);
     }
@@ -289,25 +288,177 @@ uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic) {
         CHECK(c24.b1 < -20.0f);
     }
 
-    // 9. Per-band state reset on enable flip / type change / large Fc jump (no stale z1/z2 click).
-    dsp_mixer_init(m);
-    eq = &m->eq;
+    // 8b. TPT SVF stability across all Gain/Fc/Q extremes (A-05)
     {
-        dsp_eq_band_def_t d3 = { DSP_EQ_FILT_PK, 1u, 0u, 1000.0f, 6.0f, 1.41f }; // default band 3 is PK 250 Hz
-        CHECK(dsp_eq_set_band_def(eq, 3u, &d3));
-        CHECK((eq->band_reset_mask & (1u << 3)) != 0u);
-        eq->states[3].z1_l = 0.5f;
-        eq->states[3].z2_r = -0.25f;
-        float rl = 0.0f, rr = 0.0f;
-        dsp_eq_process_stereo(eq, &rl, &rr);
-        CHECK(eq->band_reset_mask == 0u && eq->states[3].z1_l == 0.0f && eq->states[3].z2_r == 0.0f);
-        dsp_eq_band_def_t d3b = d3;
-        d3b.fc_hz = 1100.0f; // small move: keep state
-        CHECK(dsp_eq_set_band_def(eq, 3u, &d3b));
-        CHECK((eq->band_reset_mask & (1u << 3)) == 0u);
-        d3b.enabled = 0u;
-        CHECK(dsp_eq_set_band_def(eq, 3u, &d3b));
-        CHECK((eq->band_reset_mask & (1u << 3)) != 0u);
+        static const float fcs[] = { 10.0f, 10.3f, 20000.0f, 23500.0f };
+        static const float qs[] = { 0.1f, 20.0f };
+        static const float gains[] = { 24.0f, -0.1f, -30.0f };
+        for (unsigned t = 0; t <= DSP_EQ_FILT_HSC; t++) {
+            for (unsigned fi = 0; fi < 4u; fi++) {
+                for (unsigned qi = 0; qi < 2u; qi++) {
+                    for (unsigned gi = 0; gi < 3u; gi++) {
+                        dsp_eq_band_def_t d = { (uint8_t)t, 1u, 0u, fcs[fi], gains[gi], qs[qi] };
+                        dsp_svf_coeff_t sc;
+                        CHECK(dsp_compute_svf(&d, &sc));
+                        CHECK(dsp_svf_stable(&sc));
+                    }
+                }
+            }
+        }
+    }
+
+    // 9. A-01: Opposite Game/Master simultaneous move (+25/-50 -> -25/0) must have zero overshoot
+    {
+        dsp_mixer_init(m);
+        p = m->params;
+        p.game_db_x100 = 2500;
+        p.master_db_x100 = -5000;
+        p.eq_enabled = false;
+        dsp_mixer_apply_profile_atomic(m, &p, 0, m->eq.defs, true);
+        dsp_sw_set_active(m, true);
+        for (unsigned i = 0; i < 48u; i++) {
+            u16_le(pcm + i * 4u, 16384u);
+            u16_le(pcm + i * 4u + 2u, 16384u);
+        }
+        for (unsigned k = 0; k < 4u; k++) dsp_sw_push_s16le(m, pcm, 48u);
+        for (unsigned b = 0; b < 4u; b++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+
+        p.game_db_x100 = -2500;
+        p.master_db_x100 = 0;
+        dsp_mixer_set_params(m, &p);
+        int32_t max_out = 0;
+        for (unsigned b = 0; b < 24u; b++) {
+            if (dsp_sw_level(m) < 128u) dsp_sw_push_s16le(m, pcm, 48u);
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+            for (unsigned i = 0; i < DSP_I2S_BLOCK_FRAMES * 2u; i++) {
+                int32_t v = i2s[i] < 0 ? -i2s[i] : i2s[i];
+                if (v > max_out) max_out = v;
+            }
+        }
+        // Expected steady-state: 0.5 * 10^(-25/20) * 2^31 ~= 60,380,940 (must stay < 66,000,000, never +50 dB!)
+        CHECK(max_out > 55000000 && max_out < 66000000);
+    }
+
+    // 9b. A-02: Rapidly toggling high-Q Fc with 0 input must output exact zero (no parametric oscillation)
+    {
+        dsp_mixer_init(m);
+        p = m->params;
+        p.master_db_x100 = 0;
+        p.eq_enabled = true;
+        dsp_mixer_apply_profile_atomic(m, &p, 0, m->eq.defs, true);
+        dsp_eq_band_def_t da = { DSP_EQ_FILT_PK, 1u, 0u, 31.25f, 18.0f, 20.0f };
+        dsp_eq_band_def_t db = { DSP_EQ_FILT_PK, 1u, 0u, 46.875f, 18.0f, 20.0f };
+        for (unsigned iter = 0; iter < 16u; iter++) {
+            CHECK(dsp_eq_set_band_def(&m->eq, 0u, (iter & 1u) ? &db : &da));
+            for (unsigned b = 0; b < 8u; b++) {
+                dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+                for (unsigned i = 0; i < DSP_I2S_BLOCK_FRAMES * 2u; i++) CHECK(i2s[i] == 0);
+            }
+        }
+    }
+
+    // 9c. A-03 / A-04 / D-02: Atomic preamp+EQ commit and safe EQ OFF transition produce zero boost spikes
+    {
+        dsp_mixer_init(m);
+        p = m->params;
+        p.master_db_x100 = 0;
+        p.eq_enabled = true;
+        dsp_mixer_apply_profile_atomic(m, &p, 0, m->eq.defs, true);
+        dsp_sw_set_active(m, true);
+        for (unsigned i = 0; i < 48u; i++) {
+            int16_t s = (i & 1u) ? 4096 : -4096; // Nyquist alternating tone hits HSC full gain
+            u16_le(pcm + i * 4u, (uint16_t)s);
+            u16_le(pcm + i * 4u + 2u, (uint16_t)s);
+        }
+        for (unsigned k = 0; k < 4u; k++) dsp_sw_push_s16le(m, pcm, 48u);
+        for (unsigned b = 0; b < 4u; b++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+
+        // A-03: Commit 2x HSC +18 dB + Preamp -36 dB atomically (net HF gain = 0 dB, input = 0.125 FS -> <= 0.15 FS)
+        dsp_eq_band_def_t hsc2[DSP_EQ_BANDS];
+        dsp_eq_default_defs(hsc2);
+        hsc2[0] = (dsp_eq_band_def_t){ DSP_EQ_FILT_HSC, 1u, 0u, 1000.0f, 18.0f, 0.71f };
+        hsc2[1] = (dsp_eq_band_def_t){ DSP_EQ_FILT_HSC, 1u, 0u, 1000.0f, 18.0f, 0.71f };
+        dsp_eq_commit_defs(&m->eq, -3600, hsc2);
+        int32_t peak_a03 = 0;
+        for (unsigned b = 0; b < 16u; b++) {
+            if (dsp_sw_level(m) < 128u) dsp_sw_push_s16le(m, pcm, 48u);
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+            for (unsigned i = 0; i < DSP_I2S_BLOCK_FRAMES * 2u; i++) {
+                int32_t v = i2s[i] < 0 ? -i2s[i] : i2s[i];
+                if (v > peak_a03) peak_a03 = v;
+            }
+        }
+        CHECK(peak_a03 < 450000000); // ~0.21 FS ceiling (old bug clipped at 2.14e9 = +36 dB spike!)
+
+        // A-04: Turn EQ OFF, then 2 ms later commit 3x HSC +24 dB while OFF -> must never boost!
+        dsp_mixer_set_eq_enabled(m, false);
+        for (unsigned b = 0; b < 3u; b++) {
+            if (dsp_sw_level(m) < 128u) dsp_sw_push_s16le(m, pcm, 48u);
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+        }
+        dsp_eq_band_def_t hsc3[DSP_EQ_BANDS];
+        dsp_eq_default_defs(hsc3);
+        hsc3[0] = (dsp_eq_band_def_t){ DSP_EQ_FILT_HSC, 1u, 0u, 1000.0f, 24.0f, 0.71f };
+        hsc3[1] = (dsp_eq_band_def_t){ DSP_EQ_FILT_HSC, 1u, 0u, 1000.0f, 24.0f, 0.71f };
+        hsc3[2] = (dsp_eq_band_def_t){ DSP_EQ_FILT_HSC, 1u, 0u, 1000.0f, 24.0f, 0.71f };
+        dsp_eq_commit_defs(&m->eq, 0, hsc3);
+        int32_t peak_a04 = 0;
+        for (unsigned b = 0; b < 16u; b++) {
+            if (dsp_sw_level(m) < 128u) dsp_sw_push_s16le(m, pcm, 48u);
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+            for (unsigned i = 0; i < DSP_I2S_BLOCK_FRAMES * 2u; i++) {
+                int32_t v = i2s[i] < 0 ? -i2s[i] : i2s[i];
+                if (v > peak_a04) peak_a04 = v;
+            }
+        }
+        CHECK(peak_a04 < 450000000);
+    }
+
+    // 9d. A-07: USB host reset stops/flushes muted PC audio BEFORE clearing Windows mute
+    {
+        dsp_mixer_init(m);
+        p = m->params;
+        p.master_db_x100 = 0;
+        p.pc_trim_db_x100 = 2500;
+        dsp_mixer_apply_profile_atomic(m, &p, 0, m->eq.defs, true);
+        dsp_mixer_set_win_mute(m, 0u, true);
+        dsp_pc_set_active(m, true);
+        for (unsigned i = 0; i < 48u; i++) {
+            u16_le(pcm + i * 4u, 16384u);
+            u16_le(pcm + i * 4u + 2u, 16384u);
+        }
+        for (unsigned k = 0; k < 4u; k++) dsp_pc_push_s16le(m, pcm, 48u);
+        dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+        dsp_mixer_reset_usb_host_state(m);
+        for (unsigned b = 0; b < 4u; b++) {
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+            for (unsigned i = 0; i < DSP_I2S_BLOCK_FRAMES * 2u; i++) CHECK(i2s[i] == 0);
+        }
+    }
+
+    // 9e. M-08 & M-09: Switch short burst primes within 6 ms (9 blocks); sub-prime PC flushes after 20 ms (30 blocks)
+    {
+        dsp_mixer_init(m);
+        p = m->params;
+        p.master_db_x100 = 0;
+        dsp_mixer_apply_profile_atomic(m, &p, 0, m->eq.defs, true);
+        dsp_sw_set_active(m, true);
+        for (unsigned i = 0; i < 48u; i++) {
+            u16_le(pcm + i * 4u, 4096u);
+            u16_le(pcm + i * 4u + 2u, 4096u);
+        }
+        dsp_sw_push_s16le(m, pcm, 48u);
+        for (unsigned b = 0; b < DSP_SW_PRIME_MAX_BLOCKS + 2u; b++) {
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+        }
+        CHECK(dsp_sw_level(m) == 0u);
+
+        dsp_pc_set_active(m, true);
+        dsp_pc_push_s16le(m, pcm, 48u); // < DSP_PC_PRIME (144)
+        for (unsigned b = 0; b < DSP_PC_STALE_MAX_BLOCKS; b++) {
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+        }
+        CHECK(dsp_pc_level(m) == 0u);
     }
 
     // 10. Gain smoothing must land exactly on its target (no 0.99999 stall / subnormal tail).

@@ -15,6 +15,7 @@
 
 enum {
     DSP_EQ_BANDS = 11,
+    DSP_EQ_XFADE_SAMPLES = 384, // 8.0 ms linear crossfade at 48 kHz
     DSP_PROFILE_SLOTS = 6,
     DSP_PROFILE_NAME_LEN = 32,
 
@@ -23,28 +24,30 @@ enum {
     DSP_SW_PRIME = 96,
     DSP_SW_TARGET = 96,
     DSP_SW_HARD_HIGH = 512,
+    DSP_SW_PRIME_MAX_BLOCKS = 9, // 9 * 32 frames = 6.0 ms (matches RAW USB 6 ms prime deadline)
     DSP_PC_PRIME = 144,
     DSP_PC_TARGET = 144,
     DSP_PC_HARD_HIGH = 576,
+    DSP_PC_STALE_MAX_BLOCKS = 30, // 30 * 32 frames = 20.0 ms stale sub-prime flush
     DSP_CHAT_PRIME = 96,
     DSP_CHAT_TARGET = 96,
     DSP_CHAT_HARD_HIGH = 512,
     DSP_I2S_BLOCK_FRAMES = 32,
 
-    DSP_GAME_DB_MIN_X100 = -6000,
-    DSP_GAME_DB_MAX_X100 = 2400,
+    DSP_GAME_DB_MIN_X100 = -2500,
+    DSP_GAME_DB_MAX_X100 = 2500,
     DSP_GAME_DB_DEFAULT_X100 = 0,
 
     DSP_MASTER_DB_MIN_X100 = -8000,
     DSP_MASTER_DB_MAX_X100 = 600,
     DSP_MASTER_DB_DEFAULT_X100 = -4500,
 
-    DSP_PC_TRIM_DB_MIN_X100 = -2400,
-    DSP_PC_TRIM_DB_MAX_X100 = 2400,
+    DSP_PC_TRIM_DB_MIN_X100 = -2500,
+    DSP_PC_TRIM_DB_MAX_X100 = 2500,
     DSP_PC_TRIM_DB_DEFAULT_X100 = 0,
 
-    DSP_MIC_SEND_DB_MIN_X100 = -6000,
-    DSP_MIC_SEND_DB_MAX_X100 = 2400,
+    DSP_MIC_SEND_DB_MIN_X100 = -2500,
+    DSP_MIC_SEND_DB_MAX_X100 = 2500,
     DSP_MIC_SEND_DB_DEFAULT_X100 = 0,
 
     DSP_PREAMP_DB_MIN_X100 = -3600,
@@ -80,10 +83,30 @@ enum {
 #define DSP_EQ_FC_MAX_HZ 23500.0f
 #define DSP_EQ_Q_MIN 0.10f
 #define DSP_EQ_Q_MAX 20.0f
+#define DSP_SVF_SANITY_LIMIT 1.0e30f
 
 typedef struct {
     float b0, b1, b2, a1, a2;
 } dsp_biquad_coeff_t;
+
+// Cytomic linear trapezoidal (TPT/ZDF) SVF coefficients: immune to low-Fc float32 cancellation.
+typedef struct {
+    float a1, a2, a3;
+    float m0, m1, m2;
+} dsp_svf_coeff_t;
+
+typedef struct {
+    float ic1_l, ic2_l, ic1_r, ic2_r;
+} dsp_svf_state_t;
+
+typedef struct {
+    bool enabled;
+    uint8_t count;     // Active non-zero stages in cut/boost-interleaved order (0..DSP_EQ_BANDS)
+    uint8_t eq_target; // DSP_EQ_TARGET_ALL or DSP_EQ_TARGET_GAME_ONLY (included in bank equality)
+    float pre_gain;    // <= 1.0f applied before stages for intermediate headroom
+    float post_gain;   // >= 1.0f applied after stages
+    dsp_svf_coeff_t stages[DSP_EQ_BANDS];
+} dsp_eq_bank_cfg_t;
 
 typedef struct {
     uint8_t type;    // DSP_EQ_FILT_PK / LSC / HSC
@@ -97,21 +120,35 @@ typedef struct {
 _Static_assert(sizeof(dsp_eq_band_def_t) == 16, "dsp_eq_band_def_t must be 16 bytes");
 
 typedef struct {
-    float z1_l, z2_l, z1_r, z2_r;
-} dsp_biquad_state_t;
-
-typedef struct {
+    // Core 0 canonical state & staged snapshot (mutated under dsp_lock_irq)
     bool enabled;
-    bool reset_pending;
-    uint16_t band_reset_mask;
+    bool snap_immediate;
     int16_t preamp_db_x100;
     float preamp_linear;
-    float cur_preamp;
-    float cur_mix;
-    float last_mix; // Core 1 publishes cur_mix here under lock; Core 0 reads this instead
     dsp_eq_band_def_t defs[DSP_EQ_BANDS];
-    dsp_biquad_coeff_t coeffs[DSP_EQ_BANDS];
-    dsp_biquad_state_t states[DSP_EQ_BANDS];
+    dsp_eq_bank_cfg_t staged_cfg;
+    uint32_t staged_gen;
+
+    // Core 1 real-time dual-bank crossfade state (owned exclusively by Core 1 once running)
+    dsp_eq_bank_cfg_t cur_cfg;
+    dsp_svf_state_t cur_st[DSP_EQ_BANDS];
+    dsp_eq_bank_cfg_t next_cfg;
+    dsp_svf_state_t next_st[DSP_EQ_BANDS];
+    uint32_t active_gen;
+    uint32_t next_gen;
+    uint16_t xfade_pos; // 0 = steady, 1..DSP_EQ_XFADE_SAMPLES = crossfading cur -> next
+    // Paired path snapshots frozen for the duration of each 384-sample crossfade (#1 / P1-01)
+    float xf_old_game_out, xf_old_pc_out_l, xf_old_pc_out_r, xf_old_pc_split, xf_old_master_gain;
+    float xf_old_pc_eq_out_l, xf_old_pc_eq_out_r, xf_old_pc_bypass_out_l, xf_old_pc_bypass_out_r;
+    float xf_old_game_gain, xf_old_pc_gain_l, xf_old_pc_gain_r;
+    float xf_new_game_out, xf_new_pc_out_l, xf_new_pc_out_r, xf_new_pc_split, xf_new_master_gain;
+    float xf_new_pc_eq_out_l, xf_new_pc_eq_out_r, xf_new_pc_bypass_out_l, xf_new_pc_bypass_out_r;
+    float xf_new_game_gain, xf_new_pc_gain_l, xf_new_pc_gain_r;
+    bool prev_game_muted;
+    bool mute_gate_armed;
+    float out_gate;     // Smoothly attenuates/clears EQ resonance tail when all EQ inputs are muted
+    float fault_mute;   // Emergency recovery ramp after NaN/Inf/runaway detection
+    uint32_t fault_count;
 } dsp_eq_t;
 
 typedef struct {
@@ -153,6 +190,7 @@ typedef struct {
     uint32_t sw_write, sw_read;
     uint32_t sw_underflows, sw_overflows, sw_high, sw_low;
     bool sw_primed, sw_ended, sw_active;
+    uint16_t sw_prime_blocks;
     uint32_t sw_fade_in;
     float sw_tail_l, sw_tail_r;
 
@@ -161,22 +199,37 @@ typedef struct {
     uint32_t pc_write, pc_read;
     uint32_t pc_underflows, pc_overflows, pc_high, pc_low;
     bool pc_primed, pc_active;
+    uint16_t pc_stale_blocks;
+    uint32_t pc_fade_in;
+    float pc_tail_l, pc_tail_r;
+    uint32_t pc_nonzero_hold; // counts down samples since last non-zero PC audio
     int16_t pc_hist[4][2];
     uint32_t pc_phase_q16;
     uint32_t pc_step_q16;
     float pc_err_lp;
 
-    // Gains (linear + smoothed)
+    // Gains (linear + combined-path smoothed to eliminate game*master quadratic overshoot)
     dsp_params_t params;
     float target_game_gain;
     float target_pc_gain_l;
     float target_pc_gain_r;
     float target_master_gain;
+    float target_game_out;
+    float target_pc_out_l;
+    float target_pc_out_r;
     float cur_game_gain;
     float cur_pc_gain_l;
     float cur_pc_gain_r;
     float cur_master_gain;
+    float cur_game_out;
+    float cur_pc_out_l;
+    float cur_pc_out_r;
+    float cur_pc_eq_out_l;     // Effective PC -> EQ path gain (directly smoothed to prevent transient amplification)
+    float cur_pc_eq_out_r;
+    float cur_pc_bypass_out_l; // Effective PC -> Bypass path gain (directly smoothed)
+    float cur_pc_bypass_out_r;
     float cur_pc_eq_split; // 1.0f = PC goes through EQ, 0.0f = PC bypasses EQ
+    float meter_master_env; // Peak-following master gain envelope for spike-free headroom metering (#4)
 
     // EQ, meters, and tone test state
     dsp_eq_t eq;
@@ -198,9 +251,11 @@ uint32_t dsp_crc32(const uint8_t *data, size_t len);
 float dsp_db_x100_to_linear(int32_t db_x100);
 bool dsp_float_sane(float x);
 bool dsp_biquad_stable(const dsp_biquad_coeff_t *c);
+bool dsp_svf_stable(const dsp_svf_coeff_t *c);
 bool dsp_eq_band_def_sanitize(dsp_eq_band_def_t *d);
 void dsp_eq_default_defs(dsp_eq_band_def_t defs[DSP_EQ_BANDS]);
 bool dsp_compute_rbj_biquad(const dsp_eq_band_def_t *def, dsp_biquad_coeff_t *out_coeff);
+bool dsp_compute_svf(const dsp_eq_band_def_t *def, dsp_svf_coeff_t *out_coeff);
 
 void dsp_eq_init_flat(dsp_eq_t *eq, bool enabled);
 void dsp_eq_reset_states(dsp_eq_t *eq);
@@ -212,6 +267,11 @@ void dsp_eq_process_stereo(dsp_eq_t *eq, float *l_io, float *r_io);
 void dsp_mixer_init(dsp_mixer_t *m);
 void dsp_mixer_recompute_gains(dsp_mixer_t *m);
 void dsp_mixer_set_params(dsp_mixer_t *m, const dsp_params_t *p);
+void dsp_mixer_set_params_and_preamp(dsp_mixer_t *m, const dsp_params_t *p, int32_t preamp_db_x100);
+void dsp_mixer_apply_profile_atomic(dsp_mixer_t *m, const dsp_params_t *p,
+                                    int32_t preamp_db_x100, const dsp_eq_band_def_t defs[DSP_EQ_BANDS],
+                                    bool instant_gains);
+void dsp_mixer_reset_usb_host_state(dsp_mixer_t *m);
 void dsp_mixer_set_win_mute(dsp_mixer_t *m, uint8_t ch, bool muted);
 void dsp_mixer_set_win_vol_q8(dsp_mixer_t *m, uint8_t ch, int16_t vol_q8);
 void dsp_mixer_set_chat_win_mute(dsp_mixer_t *m, uint8_t ch, bool muted);
