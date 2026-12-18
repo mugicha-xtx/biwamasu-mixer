@@ -2,7 +2,7 @@
 
 **（🚧現在、オープンソース用 USB PID の取得待ち中のため、Releases への配布ZIP公開は PID 取得後になります。）**
 
-**Biwamasu Mixer** は、Switch2のUSB音声（バーチャルサラウンド対応）とPCの音（Discord・動画など）をハードウェア側でミックスして聴ける、オープンソースの自作オーディオミキサーです。市販のマイコン基板（**Raspberry Pi Pico 2 H × 2台 ＋ Pimoroni Pico Omnibus ＋ Pimoroni Pico Audio Pack**）を、はんだ付け不要・ジャンパ線3本で繋いで組めます。
+**Biwamasu Mixer** は、Switch2のUSB音声とPCの音をハードウェア側でミックスして聴ける、オープンソースの自作オーディオミキサーです。市販のマイコン基板（**Raspberry Pi Pico 2 H × 2台 ＋ Pimoroni Pico Omnibus ＋ Pimoroni Pico Audio Pack**）を、はんだ付け不要・ジャンパ線3本で繋いで組めます。
 
 > **目次**：[注意事項](#cautions) ｜ [買ってくるもの](#買ってくるものリスト) ｜ [ファームウェア書き込み](#ファームウェアのダウンロードと書き込み) ｜ [組み立て・配線](#組み立て配線手順) ｜ [使い方・EQ設定](#使い方) ｜ [マイク併用・ゲームチャット逆送](#mic-guide) ｜ [よくある質問（FAQ）](#よくある質問faq)
 
