@@ -48,6 +48,18 @@ jobs:
             .\scripts\Build-Release.ps1
             Copy-Item -Recurse -Force -Path "dist/release/web" -Destination "_site"
           } else {
+            $ProgressPreference = 'SilentlyContinue'
+            $lock = Get-Content -Raw -LiteralPath tools/downloads.sha256.json | ConvertFrom-Json
+            New-Item -ItemType Directory -Force -Path '.deps/boundary-test' | Out-Null
+            $uZip = '.deps/unicorn.zip'
+            if (!(Test-Path -LiteralPath $uZip) -or ((Get-FileHash -LiteralPath $uZip -Algorithm SHA256).Hash -ne $lock.'unicorn.zip')) {
+              Invoke-WebRequest -UseBasicParsing 'https://files.pythonhosted.org/packages/70/3d/de7be9bd1addabe6d8a1369381f8a080400c349850e978689c5e18287957/unicorn-2.1.4-cp37-abi3-win_amd64.whl' -OutFile $uZip
+            }
+            if ((Get-FileHash -LiteralPath $uZip -Algorithm SHA256).Hash -ne $lock.'unicorn.zip') {
+              throw "Checksum mismatch: $uZip"
+            }
+            Expand-Archive -LiteralPath $uZip -DestinationPath '.deps/boundary-test' -Force
+
             python tests/test_web_tool.py
             if ($LASTEXITCODE -ne 0) { throw "tests/test_web_tool.py failed (exit code $LASTEXITCODE)" }
             python tests/verify_release_clean.py
@@ -56,7 +68,8 @@ jobs:
             Copy-Item -LiteralPath "web/index.html" -Destination "_site/index.html" -Force
             Copy-Item -LiteralPath "LICENSE", "THIRD_PARTY_NOTICES.md" -Destination "_site" -Force
             Get-ChildItem -LiteralPath "licenses" -File | Copy-Item -Destination "_site/licenses" -Force
-            [IO.File]::WriteAllText("_site/fw-status.json", '{"uf2Hosted":false,"reason":"pending_official_pid"}' + "`n", [Text.UTF8Encoding]::new($false))
+            $fwStatusPath = Join-Path $PWD.Path '_site/fw-status.json'
+            [IO.File]::WriteAllText($fwStatusPath, '{"uf2Hosted":false,"reason":"pending_official_pid"}' + "`n", [Text.UTF8Encoding]::new($false))
           }
 
       - name: Upload Pages artifact
