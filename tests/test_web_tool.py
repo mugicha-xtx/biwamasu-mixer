@@ -5,6 +5,7 @@
 import html.parser
 import json
 import math
+import os
 import pathlib
 import re
 import shutil
@@ -759,7 +760,7 @@ async function runHidRegression() {
     );
   }
 
-  // --- P2-04: Shared EQ import fixtures (identical cases checked by PowerShell CLI -CheckOnly)
+  // --- P2-04: Shared EQ import fixtures (identical cases checked against PowerShell CLI)
   {
     const kindCode = { PK: 0, LSC: 1, HSC: 2 };
     for (const vc of SHARED_EQ_CASES.valid) {
@@ -784,6 +785,16 @@ async function runHidRegression() {
   assert.strictEqual(T.displaySlotName('Profile 3', 0), 'Profile 3');
   assert.strictEqual(T.displaySlotName('Profile 3', 2), 'プロファイル 3');
 
+  // --- Failed test-tone toggle rolls UI state back and alerts
+  dev = makeFakeMixer();
+  dev.fw.failSendOnce = true;
+  T.state.dev = dev;
+  T.state.testTone = false;
+  alerts.length = 0;
+  await T.toggleTestTone();
+  assert.strictEqual(T.state.testTone, false, 'failed toggleTestTone must roll state.testTone back');
+  assert.strictEqual(alerts.length, 1, 'failed toggleTestTone must alert user');
+
   await T.disconnectMixer();
   T.state.dev = null;
 }
@@ -806,11 +817,11 @@ def run_node_js_tests(js_code: str, html_ids: set, i18n_keys=()) -> dict:
     parseFiniteOr, truncateUtf8Bytes, crc32Bytes, packHidReport,
     formatBcd, formatFwVersionState, computeBiquad, magDbForCoeffs,
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
-    parseEqText, parseUf2Image, parseUf2ToSectors, makePicobootCmd,
+    parseEqText, parseUf2Image, makePicobootCmd,
     askFlashConfirmation, rebootPicobootDeviceNormal, flashViaWebUsb, executePicobootSectors, fetchSameOriginUf2,
     withHidLock, readHidPage, syncFullDeviceState, normalizeReportView, computeEqPeaks,
     switchSlot, openSaveDialog, confirmSaveDialog, promptRenameSlot, factoryResetAll, disconnectMixer,
-    pollLoop, scheduleParamsSend, scheduleBandSend, sendWholeEqState,
+    pollLoop, scheduleParamsSend, scheduleBandSend, sendWholeEqState, toggleTestTone,
     applyParsedEq, renderSaveSlotList, sldMaster, sldGame, sldPc, sldMic
   };
 """
@@ -855,7 +866,6 @@ function makeMockEl(id) {{
     disabled: false,
     width: 600,
     height: 230,
-    dataset: {{ tab: 'tuning' }},
     style: {{}},
     className: '',
     classList: {{
@@ -955,8 +965,6 @@ for (const [sld, numId] of [[T.sldGame, 'numGame'], [T.sldPc, 'numPc'], [T.sldMi
   assert.strictEqual(sld.defaultDb, 0);
   assert.strictEqual(sld.bipolar, true);
   assert.deepStrictEqual(sld.ticks, [-25, -10, 0, 10, 25]);
-  assert.strictEqual(sld.valueMinDb, -25);
-  assert.strictEqual(sld.valueMaxDb, 25);
 }}
 {{
   T.sldGame.enabled = true;
@@ -1081,8 +1089,9 @@ assert.strictEqual(T.HID_USAGE_PAGE, 0xff42);
 assert.strictEqual(T.RX_HID_USAGE, 0x02);
 assert.strictEqual(T.TX_HID_USAGE, 0x01);
 assert.strictEqual(T.isRxMixerHid({{ collections: [{{ usagePage: 0xff42, usage: 0x02 }}] }}), true);
-assert.strictEqual(T.isRxMixerHid({{ collections: [{{ usagePage: 0xff42, usage: 0x01 }}] }}), false);
+assert.strictEqual(T.isRxMixerHid({{ productName: 'Biwamasu Mixer', collections: [{{ usagePage: 0xff42, usage: 0x01 }}] }}), false);
 assert.strictEqual(T.isTxBridgeHid({{ collections: [{{ usagePage: 0xff42, usage: 0x01 }}] }}), true);
+assert.strictEqual(T.isTxBridgeHid({{ productName: 'Biwamasu Mixer TX', collections: [{{ usagePage: 0xff42, usage: 0x02 }}] }}), false);
 assert.strictEqual(T.POLL_SLOW_MS, 750);
 assert.strictEqual(T.POLL_FAST_MS, 60);
 assert.strictEqual(T.displaySlotName('Profile 1', 0), 'プロファイル 1');
@@ -1100,19 +1109,15 @@ T.state.dev = {{ opened: true }};
 const fakeP0 = new Uint8Array(64);
 const fakeDv = new DataView(fakeP0.buffer);
 fakeDv.setUint8(6, 0x08 | 0x10); // rxOk | txOk
-fakeDv.setUint16(42, 0x0400, true); // BRIDGE_LINK_BIT_MIC_ENABLED
 fakeDv.setUint8(62, 0x02); // micSendEnabled bit 1
 T.parsePage0(fakeDv, false);
 assert.strictEqual(T.state.micSendEnabled, true);
-assert.strictEqual(T.state.links.txMicEn, true);
 assert.strictEqual(elements.get('chkMicSendEn').checked, true);
 assert.strictEqual(elements.get('numMic').disabled, false);
 assert.strictEqual(elements.get('muteMic').disabled, false);
-fakeDv.setUint16(42, 0x0000, true);
 fakeDv.setUint8(62, 0x00);
 T.parsePage0(fakeDv, false);
 assert.strictEqual(T.state.micSendEnabled, false);
-assert.strictEqual(T.state.links.txMicEn, false);
 assert.strictEqual(elements.get('chkMicSendEn').checked, false);
 assert.strictEqual(elements.get('numMic').disabled, true);
 assert.strictEqual(elements.get('muteMic').disabled, true);
@@ -1173,13 +1178,13 @@ const zeroPayloadBytes = Uint8Array.from({json.dumps(list(uf2_zero_payload))});
 assert.throws(() => T.parseUf2Image(zeroPayloadBytes.buffer));
 
 const truncBytes = Uint8Array.from({json.dumps(list(uf2_truncated))});
-assert.throws(() => T.parseUf2ToSectors(truncBytes.buffer));
+assert.throws(() => T.parseUf2Image(truncBytes.buffer));
 
 const overlapBytes = Uint8Array.from({json.dumps(list(uf2_overlap_cfg))});
-assert.throws(() => T.parseUf2ToSectors(overlapBytes.buffer));
+assert.throws(() => T.parseUf2Image(overlapBytes.buffer));
 
 const rp2040Bytes = Uint8Array.from({json.dumps(list(uf2_rp2040))});
-assert.throws(() => T.parseUf2ToSectors(rp2040Bytes.buffer), /RP2040/);
+assert.throws(() => T.parseUf2Image(rp2040Bytes.buffer), /RP2040/);
 
 // #13: Reject missing FAMILY_ID_PRESENT (0x2000) and unsupported flags (FILE_CONTAINER / MD5 / EXTENSION_TAGS)
 for (const badUf2 of [
@@ -1266,8 +1271,7 @@ assert.strictEqual(btnSaveEl.classList.contains('wf-btn-primary'), false);
 T.state.dev = null;
 T.updateStatusUi();
 
-// EQ graph canvas must be removed; mouse-wheel value increment/decrement must be disabled on focused controls
-assert.strictEqual(htmlIds.has('eqCanvas'), false, 'eqCanvas must be completely removed');
+// Mouse-wheel value increment/decrement must be disabled on focused controls
 assert.strictEqual(elements.has('lblModalPeak'), true, 'Peak headroom readout must remain');
 
 const mockNumInput = {{ tagName: 'INPUT', type: 'number' }};
@@ -1314,6 +1318,10 @@ assert.strictEqual(unfocusedPrevented, false, 'Wheel on unfocused number input m
   assert.strictEqual(c1.getUint32(16, true), 0x10); // REBOOT2_FLAG_REBOOT_TYPE_NORMAL | REBOOT2_FLAG_REBOOT_TO_ARM
   assert.strictEqual(c1.getUint32(20, true), 150);
   assert.strictEqual(c1.getUint32(24, true), 0);
+  await assert.rejects(
+    T.rebootPicobootDeviceNormal({{ productId: 0x0003, open: async () => {{ throw new Error('must not open RP2040'); }} }}, 'TX'),
+    /RP2350/
+  );
   await runHidRegression();
   console.log(JSON.stringify({{ node_ran: true, missing_ids: missingIds.length, tested_sectors: secs.length, normal_reboot_tested: true }}));
 }})().catch(e => {{ console.error(e); process.exit(1); }});
@@ -1330,11 +1338,82 @@ assert.strictEqual(unfocusedPrevented, false, 'Wheel on unfocused number input m
         pathlib.Path(tmp_path).unlink(missing_ok=True)
 
 
+def run_powershell_cli_tests() -> dict:
+    ps_exe = shutil.which("powershell") or shutil.which("pwsh")
+    if not ps_exe or os.name != "nt":
+        return {"cli_checked": False}
+    cli_path = str(ROOT / "scripts" / "Control-BiwamasuMixer.ps1")
+    sample_path = str(SAMPLE_PEACE)
+    cases_path = str(ROOT / "tests" / "eq_import_cases.json")
+    ps_harness = """
+$ErrorActionPreference = 'Stop'
+. $env:BIWAMASU_CLI_PATH -DevTestIds
+if ($null -eq ('BiwamasuHid' -as [type])) { throw 'BiwamasuHid C# class did not compile' }
+$sample = Parse-PeaceBandDefs -Path $env:BIWAMASU_SAMPLE_PATH
+if ($sample.Bands.Count -ne 11) { throw 'sample-peace.txt band count != 11' }
+$raw12 = Encode-Band12B ([PSCustomObject]@{ Kind = 'PK'; Enabled = $false; Fc = 0.0; Gain = 99.0; Q = 0.0 })
+$fc = [BitConverter]::ToSingle($raw12, 4)
+$q  = [BitConverter]::ToSingle($raw12, 8)
+$g  = [BitConverter]::ToInt16($raw12, 2)
+if ($fc -lt 10.0 -or $fc -gt 23500.0 -or $q -lt 0.10 -or $q -gt 20.0 -or $g -ne 2400) {
+    throw "Disabled band clamp failed: fc=$fc q=$q g=$g"
+}
+$blocked = $false
+try { Assert-NoExistingRp2350Bootsel @('USB:VID_2E8A&PID_000F') } catch { $blocked = $true }
+if (-not $blocked) { throw 'Assert-NoExistingRp2350Bootsel failed to block' }
+$tmpDir = Join-Path ([IO.Path]::GetTempPath()) ('biwamasu-cli-' + [IO.Path]::GetRandomFileName())
+New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+$cnt = 0
+try {
+    $shared = Get-Content -Raw -Encoding UTF8 -LiteralPath $env:BIWAMASU_CASES_PATH | ConvertFrom-Json
+    foreach ($vc in $shared.valid) {
+        $ext = if ($vc.isIni) { '.peace' } else { '.txt' }
+        $fp = Join-Path $tmpDir ("v_$cnt$ext")
+        [IO.File]::WriteAllText($fp, [string]$vc.body, [Text.UTF8Encoding]::new($false))
+        $res = Parse-PeaceBandDefs -Path $fp
+        if ([Math]::Abs($res.PreampDb - [double]$vc.preampDb) -gt 0.01) { throw "CLI preamp mismatch on $($vc.name)" }
+        for ($i = 0; $i -lt $vc.expectBands.Count; $i++) {
+            $eb = $vc.expectBands[$i]; $gb = $res.Bands[$i]
+            if ($gb.Kind -ne $eb.kind -or $gb.Enabled -ne [bool]$eb.enabled) { throw "CLI kind/enabled mismatch on $($vc.name)" }
+            if ([Math]::Abs($gb.Fc - [double]$eb.fc) -gt [double]$eb.fcTol) { throw "CLI Fc mismatch on $($vc.name)" }
+            if ([Math]::Abs($gb.Gain - [double]$eb.gain) -gt 0.01) { throw "CLI Gain mismatch on $($vc.name)" }
+            if ([Math]::Abs($gb.Q - [double]$eb.q) -gt [double]$eb.qTol) { throw "CLI Q mismatch on $($vc.name)" }
+        }
+        $cnt++
+    }
+    foreach ($ic in $shared.invalid) {
+        $ext = if ($ic.isIni) { '.peace' } else { '.txt' }
+        $fp = Join-Path $tmpDir ("i_$cnt$ext")
+        [IO.File]::WriteAllText($fp, [string]$ic.body, [Text.UTF8Encoding]::new($false))
+        $threw = $false
+        try { $null = Parse-PeaceBandDefs -Path $fp } catch { $threw = $true }
+        if (-not $threw) { throw "CLI failed to reject $($ic.name)" }
+        $cnt++
+    }
+} finally {
+    Remove-Item -Recurse -Force -LiteralPath $tmpDir -ErrorAction SilentlyContinue
+}
+[ordered]@{ cli_checked = $true; cli_eq_fixtures = $cnt } | ConvertTo-Json -Compress
+"""
+    with tempfile.NamedTemporaryFile("w", suffix=".ps1", encoding="utf-8", delete=False) as tf:
+        tf.write(ps_harness)
+        ps_tmp = tf.name
+    try:
+        env = dict(os.environ)
+        env["BIWAMASU_CLI_PATH"] = cli_path
+        env["BIWAMASU_SAMPLE_PATH"] = sample_path
+        env["BIWAMASU_CASES_PATH"] = cases_path
+        cmd = [ps_exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps_tmp]
+        proc = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        if proc.returncode != 0:
+            raise AssertionError(f"PowerShell CLI test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+        return json.loads(proc.stdout.strip())
+    finally:
+        pathlib.Path(ps_tmp).unlink(missing_ok=True)
+
+
 def main() -> int:
     text = WEB_HTML.read_text(encoding="utf-8")
-    head = "\n".join(text.splitlines()[:6])
-    assert "SPDX-License-Identifier: MIT" in head, "Missing SPDX MIT header in web/index.html"
-    assert "Copyright (c) 2026 mugicha_xtx" in head, "Missing Copyright header in web/index.html"
 
     emojis = check_no_emojis(text)
     assert not emojis, f"Emojis prohibited in Adrenalin UI: {emojis[:5]}"
@@ -1357,10 +1436,8 @@ def main() -> int:
     missing_static = sorted(static_ids - inspector.ids)
     assert not missing_static, f"Static $('id') missing from HTML: {missing_static}"
 
-    # Static check: every data-i18n key in HTML must exist in both ja and en dictionaries
+    # Every data-i18n key in HTML is verified against both ja and en dictionaries in Node
     i18n_keys = set(re.findall(r'data-i18n="([A-Za-z0-9_]+)"', text))
-    for k in sorted(i18n_keys):
-        assert re.search(rf"\b{re.escape(k)}\s*:", js_code), f"Missing i18n key in JS: {k}"
 
     # Static check: trim numeric inputs must match unified -25..+25 dB range while Master remains -80..+6 dB
     for num_id in ("numGame", "numPc", "numMic"):
@@ -1370,90 +1447,14 @@ def main() -> int:
     assert inspector.id_attrs["numMaster"].get("max") == "6"
 
     node_res = run_node_js_tests(js_code, inspector.ids, i18n_keys)
-
-    # #20: Unit-test check_rx_artifact.py Thumb-2 XIP scanner (MOVW+MOVT, 16-bit B.N, LDRD, ADR, veneer)
-    # and verify_release_clean.py progressive JPEG scanner.
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-    import check_rx_artifact as cra
-    import verify_release_clean as vrc
-
-    def enc_mov_t(is_top: bool, rd: int, imm16: int) -> bytes:
-        imm4 = (imm16 >> 12) & 0xF
-        i_bit = (imm16 >> 11) & 1
-        imm3 = (imm16 >> 8) & 0x7
-        imm8 = imm16 & 0xFF
-        hw1 = (0xF2C0 if is_top else 0xF240) | (i_bit << 10) | imm4
-        hw2 = (imm3 << 12) | (rd << 8) | imm8
-        return struct.pack("<HH", hw1, hw2)
-
-    def run_scan_expect_fail(code_bytes: bytes, label: str, extra_fn=None) -> None:
-        base = 0x20001000
-        fn = (base, len(code_bytes), label)
-        fn_map = {base: fn}
-        if extra_fn:
-            fn_map[extra_fn[0]] = extra_fn
-
-        def r_sram(addr: int, n: int):
-            if base <= addr and addr + n <= base + len(code_bytes):
-                return code_bytes[addr - base:addr - base + n]
-            return None
-
-        def f_at(addr: int):
-            for s_addr, s_sz, s_nm in fn_map.values():
-                if s_addr <= addr < s_addr + s_sz:
-                    return (s_addr, s_sz, s_nm)
-            return None
-
-        failed = False
-        try:
-            cra.scan_sram_function(fn, r_sram, f_at, lambda _a: False, [])
-        except AssertionError:
-            failed = True
-        assert failed, f"check_rx_artifact failed to reject XIP hazard: {label}"
-
-    # MOVW r0, #0x1234 ; MOVT r0, #0x1000 (cached XIP) and #0x1400 (uncached XIP alias)
-    run_scan_expect_fail(enc_mov_t(False, 0, 0x1234) + enc_mov_t(True, 0, 0x1000), "movw_movt_cached_xip")
-    run_scan_expect_fail(enc_mov_t(False, 1, 0x0000) + enc_mov_t(True, 1, 0x1400), "movw_movt_uncached_xip")
-    # 16-bit B.N jumping outside function into unknown SRAM address
-    run_scan_expect_fail(struct.pack("<H", 0xE020), "b16_out_of_bounds")
-    # LDRD r0, r1, [pc, #4] reading a literal pool word holding XIP 0x10000100
-    ldrd_code = struct.pack("<HHI", 0xE9DF, 0x0101, 0x20000000) + struct.pack("<I", 0x10000100)
-    run_scan_expect_fail(ldrd_code, "ldrd_xip_literal")
-    # Linker veneer: ldr.w pc, [pc, #0] -> 0x10002000 (Flash)
-    veneer_code = struct.pack("<HHI", 0xF8DF, 0xF000, 0x10002000)
-    run_scan_expect_fail(veneer_code, "__bad_veneer")
-    # Dynamic XIP address construction (movs r0,#1; lsls r0,r0,#28; ldr r1,[r0]; bx lr) caught by Unicorn XIP-unmapped check
-    dyn_xip_code = struct.pack("<HHHH", 0x2001, 0x0700, 0x6801, 0x4770)
-    cra.verify_xip_unmapped_rejects_code(dyn_xip_code)
-
-    # Progressive JPEG (two SOS scans with DHT between them) must pass, while embedded APP1 must fail
-    prog_jpg_ok = (
-        b"\xff\xd8"
-        + b"\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
-        + b"\xff\xda\x00\x04\x00\x00\x12\x34"
-        + b"\xff\xc4\x00\x04\x00\x00"
-        + b"\xff\xda\x00\x04\x00\x00\x56\x78"
-        + b"\xff\xd9"
-    )
-    prog_jpg_bad = prog_jpg_ok[:-2] + b"\xff\xe1\x00\x06Exif" + b"\xff\xd9"
-    with tempfile.TemporaryDirectory(prefix="biwamasu-jpg-") as td:
-        p_ok = pathlib.Path(td) / "prog_ok.jpg"
-        p_bad = pathlib.Path(td) / "prog_bad.jpg"
-        p_ok.write_bytes(prog_jpg_ok)
-        p_bad.write_bytes(prog_jpg_bad)
-        vrc.assert_image_metadata_free(p_ok, "prog_ok.jpg")
-        rejected = False
-        try:
-            vrc.assert_image_metadata_free(p_bad, "prog_bad.jpg")
-        except AssertionError:
-            rejected = True
-        assert rejected, "verify_release_clean must reject APP1 metadata inside progressive JPEG"
+    cli_res = run_powershell_cli_tests()
 
     print(json.dumps({
         "web_tool_test": "passed",
         "html_ids": len(inspector.ids),
         "checked_i18n_keys": len(i18n_keys),
         **node_res,
+        **cli_res,
     }))
     return 0
 

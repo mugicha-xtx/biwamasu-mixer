@@ -120,19 +120,6 @@ bool dsp_float_sane(float x) {
     return (x == x) && (x > -100000.0f && x < 100000.0f);
 }
 
-bool dsp_biquad_stable(const dsp_biquad_coeff_t *c) {
-    if (!dsp_float_sane(c->b0) || !dsp_float_sane(c->b1) || !dsp_float_sane(c->b2) ||
-        !dsp_float_sane(c->a1) || !dsp_float_sane(c->a2)) return false;
-    // +24 dB shelves reach |b1| ~ 31.7; stability is decided by the poles (a1, a2) only.
-    if (!(c->b0 > -64.0f && c->b0 < 64.0f &&
-          c->b1 > -64.0f && c->b1 < 64.0f &&
-          c->b2 > -64.0f && c->b2 < 64.0f &&
-          c->a1 > -2.0f && c->a1 < 2.0f)) return false;
-    if (!(c->a2 > -1.0f && c->a2 < 1.0f)) return false;
-    float abs_a1 = c->a1 < 0.0f ? -c->a1 : c->a1;
-    return (1.0f + c->a2) > abs_a1;
-}
-
 // Verify Jury stability directly on the rounded float32 TPT SVF transition matrix F:
 //   F = [[2*a1 - 1, -2*a2], [2*a2, 1 - 2*a3]]
 //   det(F) = (2*a1 - 1)*(1 - 2*a3) + 4*a2^2, trace(F) = 2*(a1 - a3).
@@ -187,66 +174,6 @@ void dsp_eq_default_defs(dsp_eq_band_def_t defs[DSP_EQ_BANDS]) {
             .q = q
         };
     }
-}
-
-bool dsp_compute_rbj_biquad(const dsp_eq_band_def_t *def, dsp_biquad_coeff_t *out_coeff) {
-    if (!def || !out_coeff) return false;
-    dsp_eq_band_def_t d = *def;
-    if (!dsp_eq_band_def_sanitize(&d)) return false;
-
-    if (!d.enabled || (d.gain_db > -0.0005f && d.gain_db < 0.0005f)) {
-        *out_coeff = (dsp_biquad_coeff_t){ 1.0f, 0.0f, 0.0f, 0.0f, 0.0f };
-        return true;
-    }
-
-    const double fs = 48000.0;
-    const double two_pi = 6.28318530717958647692;
-    const double gdb = (double)d.gain_db;
-    const double a_amp = pow10_d(gdb * 0.025);      // 10^(gdb / 40)
-    const double sqrt_a = pow10_d(gdb * 0.0125);    // sqrt(A) = 10^(gdb / 80)
-    const double w0 = two_pi * (double)d.fc_hz / fs;
-    double sw = 0.0, cw = 1.0;
-    sin_cos_w0(w0, &sw, &cw);
-    const double alpha = sw / (2.0 * (double)d.q);
-
-    double b0, b1, b2, a0, a1, a2;
-    if (d.type == DSP_EQ_FILT_PK) {
-        b0 = 1.0 + alpha * a_amp;
-        b1 = -2.0 * cw;
-        b2 = 1.0 - alpha * a_amp;
-        a0 = 1.0 + alpha / a_amp;
-        a1 = -2.0 * cw;
-        a2 = 1.0 - alpha / a_amp;
-    } else if (d.type == DSP_EQ_FILT_LSC) {
-        double sa = 2.0 * sqrt_a * alpha;
-        b0 = a_amp * ((a_amp + 1.0) - (a_amp - 1.0) * cw + sa);
-        b1 = 2.0 * a_amp * ((a_amp - 1.0) - (a_amp + 1.0) * cw);
-        b2 = a_amp * ((a_amp + 1.0) - (a_amp - 1.0) * cw - sa);
-        a0 = (a_amp + 1.0) + (a_amp - 1.0) * cw + sa;
-        a1 = -2.0 * ((a_amp - 1.0) + (a_amp + 1.0) * cw);
-        a2 = (a_amp + 1.0) + (a_amp - 1.0) * cw - sa;
-    } else {
-        double sa = 2.0 * sqrt_a * alpha;
-        b0 = a_amp * ((a_amp + 1.0) + (a_amp - 1.0) * cw + sa);
-        b1 = -2.0 * a_amp * ((a_amp - 1.0) + (a_amp + 1.0) * cw);
-        b2 = a_amp * ((a_amp + 1.0) + (a_amp - 1.0) * cw - sa);
-        a0 = (a_amp + 1.0) - (a_amp - 1.0) * cw + sa;
-        a1 = 2.0 * ((a_amp - 1.0) - (a_amp + 1.0) * cw);
-        a2 = (a_amp + 1.0) - (a_amp - 1.0) * cw - sa;
-    }
-
-    if (a0 == 0.0) return false;
-    double inv_a0 = 1.0 / a0;
-    dsp_biquad_coeff_t c = {
-        .b0 = (float)(b0 * inv_a0),
-        .b1 = (float)(b1 * inv_a0),
-        .b2 = (float)(b2 * inv_a0),
-        .a1 = (float)(a1 * inv_a0),
-        .a2 = (float)(a2 * inv_a0)
-    };
-    if (!dsp_biquad_stable(&c)) return false;
-    *out_coeff = c;
-    return true;
 }
 
 // Compute Cytomic TPT SVF coefficients in double precision, mathematically identical to RBJ PK/LSC/HSC,
@@ -473,11 +400,6 @@ DSP_INLINE_CRITICAL void copy_bank_cfg_inline(dsp_eq_bank_cfg_t *dst, const dsp_
     }
 }
 
-void dsp_eq_reset_states(dsp_eq_t *eq) {
-    zero_svf_states_inline(eq->cur_st);
-    zero_svf_states_inline(eq->next_st);
-}
-
 DSP_INLINE_CRITICAL void zero_f32_inline(float *dst, unsigned n) {
     volatile float *vd = dst;
     for (unsigned i = 0; i < n; i++) {
@@ -605,31 +527,6 @@ void dsp_eq_init_flat(dsp_eq_t *eq, bool enabled) {
     zero_svf_states_inline(eq->next_st);
 }
 
-void dsp_eq_set_preamp_db_x100(dsp_eq_t *eq, int32_t preamp_db_x100) {
-    float lin = clamp_preamp_linear(&preamp_db_x100);
-    dsp_eq_band_def_t defs_copy[DSP_EQ_BANDS];
-    bool en_now;
-    uint8_t tgt_now;
-    uint32_t irq = 0;
-    dsp_lock_irq(&irq);
-    en_now = eq->enabled;
-    tgt_now = eq->staged_cfg.eq_target;
-    memcpy(defs_copy, eq->defs, sizeof(defs_copy));
-    dsp_unlock_irq(irq);
-
-    dsp_eq_bank_cfg_t next_cfg;
-    build_eq_bank_cfg(en_now, tgt_now, lin, defs_copy, &next_cfg);
-
-    dsp_lock_irq(&irq);
-    eq->preamp_db_x100 = (int16_t)preamp_db_x100;
-    eq->preamp_linear = lin;
-    if (!bank_cfg_equal(&eq->staged_cfg, &next_cfg)) {
-        eq->staged_cfg = next_cfg;
-        eq->staged_gen++;
-    }
-    dsp_unlock_irq(irq);
-}
-
 bool dsp_eq_set_band_def(dsp_eq_t *eq, unsigned band, const dsp_eq_band_def_t *def) {
     if (band >= DSP_EQ_BANDS || !def) return false;
     dsp_eq_band_def_t clean = *def;
@@ -693,17 +590,6 @@ void dsp_eq_commit_defs(dsp_eq_t *eq, int32_t preamp_db_x100, const dsp_eq_band_
         eq->staged_gen++;
     }
     dsp_unlock_irq(irq);
-}
-
-void dsp_eq_process_stereo(dsp_eq_t *eq, float *l_io, float *r_io) {
-    if (eq->active_gen != eq->staged_gen) {
-        copy_bank_cfg_inline(&eq->cur_cfg, &eq->staged_cfg);
-        zero_svf_states_inline(eq->cur_st);
-        eq->active_gen = eq->staged_gen;
-        eq->xfade_pos = 0u;
-    }
-    if (!eq->cur_cfg.enabled) return;
-    (void)dsp_eq_run_bank_block(&eq->cur_cfg, eq->cur_st, l_io, r_io, 1u);
 }
 
 static void recompute_gains_unlocked(dsp_mixer_t *m) {
@@ -773,13 +659,6 @@ void dsp_mixer_init(dsp_mixer_t *m) {
     m->eq.mute_gate_armed = false;
 }
 
-void dsp_mixer_recompute_gains(dsp_mixer_t *m) {
-    uint32_t irq = 0;
-    dsp_lock_irq(&irq);
-    recompute_gains_unlocked(m);
-    dsp_unlock_irq(irq);
-}
-
 void dsp_mixer_set_params_and_preamp(dsp_mixer_t *m, const dsp_params_t *p, int32_t preamp_db_x100) {
     float lin = clamp_preamp_linear(&preamp_db_x100);
     dsp_eq_band_def_t defs_copy[DSP_EQ_BANDS];
@@ -802,14 +681,6 @@ void dsp_mixer_set_params_and_preamp(dsp_mixer_t *m, const dsp_params_t *p, int3
     }
     recompute_gains_unlocked(m);
     dsp_unlock_irq(irq);
-}
-
-void dsp_mixer_set_params(dsp_mixer_t *m, const dsp_params_t *p) {
-    uint32_t irq = 0;
-    dsp_lock_irq(&irq);
-    int32_t pre_db = m->eq.preamp_db_x100;
-    dsp_unlock_irq(irq);
-    dsp_mixer_set_params_and_preamp(m, p, pre_db);
 }
 
 void dsp_mixer_apply_profile_atomic(dsp_mixer_t *m, const dsp_params_t *p,
@@ -948,30 +819,6 @@ void dsp_mixer_set_chat_win_vol_q8(dsp_mixer_t *m, uint8_t ch, int16_t vol_q8) {
     dsp_lock_irq(&irq);
     m->params.chat_win_vol_db_x100[ch] = db_x100;
     recompute_gains_unlocked(m);
-    dsp_unlock_irq(irq);
-}
-
-void dsp_mixer_set_eq_enabled(dsp_mixer_t *m, bool enabled) {
-    dsp_eq_band_def_t defs_copy[DSP_EQ_BANDS];
-    float pre_lin;
-    uint8_t tgt_now;
-    uint32_t irq = 0;
-    dsp_lock_irq(&irq);
-    pre_lin = m->eq.preamp_linear;
-    tgt_now = m->params.eq_target;
-    memcpy(defs_copy, m->eq.defs, sizeof(defs_copy));
-    dsp_unlock_irq(irq);
-
-    dsp_eq_bank_cfg_t next_cfg;
-    build_eq_bank_cfg(enabled, tgt_now, pre_lin, defs_copy, &next_cfg);
-
-    dsp_lock_irq(&irq);
-    m->eq.enabled = enabled;
-    m->params.eq_enabled = enabled;
-    if (!bank_cfg_equal(&m->eq.staged_cfg, &next_cfg)) {
-        m->eq.staged_cfg = next_cfg;
-        m->eq.staged_gen++;
-    }
     dsp_unlock_irq(irq);
 }
 

@@ -25,11 +25,10 @@ enum {
     AS_MIC_LEN         = 9 + 9 + 7 + 11 + 9 + 7,
     AUDIO_SPK_LENGTH   = AC_SPK_TOTAL_LEN + AS_SPK_LEN,
     AUDIO_LENGTH       = AC_TOTAL_LEN + AS_SPK_LEN + AS_MIC_LEN,
-    CONFIG_SPK_LENGTH  = 9 + AUDIO_SPK_LENGTH + (PROBE_HID ? TUD_HID_DESC_LEN : 0),
-    CONFIG_LENGTH      = 9 + AUDIO_LENGTH + (PROBE_HID ? TUD_HID_DESC_LEN : 0)
+    CONFIG_SPK_LENGTH  = 9 + AUDIO_SPK_LENGTH + TUD_HID_DESC_LEN,
+    CONFIG_LENGTH      = 9 + AUDIO_LENGTH + TUD_HID_DESC_LEN
 };
 
-#if PROBE_HID
 static const uint8_t hid_report[] = {
     0x06, 0x42, 0xff, 0x09, 0x01, 0xa1, 0x01, // Usage Page 0xFF42 ('B'), Usage 0x01 (Biwamasu Mixer TX)
     0x15, 0x00, 0x26, 0xff, 0x00, 0x75, 0x08, 0x95, 63,
@@ -39,10 +38,9 @@ static const uint8_t hid_report[] = {
     0xc0
 };
 const uint8_t *tud_hid_descriptor_report_cb(uint8_t instance) { (void)instance; return hid_report; }
-#endif
 
 const uint8_t probe_config_spk_only[] = {
-    TUD_CONFIG_DESCRIPTOR(1, PROBE_HID ? 3 : 2, 0, CONFIG_SPK_LENGTH, 0, 100),
+    TUD_CONFIG_DESCRIPTOR(1, 3, 0, CONFIG_SPK_LENGTH, 0, 100),
 
     // Interface 0: Audio Control (Speaker OUT only — leaves Switch 2 built-in mic untouched)
     TUD_AUDIO10_DESC_STD_AC(0, 0, 4),
@@ -58,15 +56,13 @@ const uint8_t probe_config_spk_only[] = {
     TUD_AUDIO10_DESC_STD_AS_ISO_EP(0x01, TUSB_XFER_ISOCHRONOUS | TUSB_ISO_EP_ATT_SYNCHRONOUS, 192, 1, 0),
     TUD_AUDIO10_DESC_CS_AS_ISO_EP(AUDIO10_CS_AS_ISO_DATA_EP_ATT_SAMPLING_FRQ, 0, 0),
 
-#if PROBE_HID
     // Interface 2: Vendor HID (diagnostics & software BOOTSEL entry)
     TUD_HID_DESCRIPTOR(2, 0, HID_ITF_PROTOCOL_NONE, sizeof(hid_report), 0x82, 64, 10),
-#endif
 };
 _Static_assert(sizeof(probe_config_spk_only) == CONFIG_SPK_LENGTH, "Speaker-only descriptor length");
 
 const uint8_t probe_configuration_descriptor[] = {
-    TUD_CONFIG_DESCRIPTOR(1, PROBE_HID ? 4 : 3, 0, CONFIG_LENGTH, 0, 100),
+    TUD_CONFIG_DESCRIPTOR(1, 4, 0, CONFIG_LENGTH, 0, 100),
 
     // Interface 0: Audio Control (Speaker OUT + GameChat Mic IN)
     TUD_AUDIO10_DESC_STD_AC(0, 0, 4),
@@ -97,10 +93,8 @@ const uint8_t probe_configuration_descriptor[] = {
     TUD_AUDIO10_DESC_STD_AS_ISO_EP(0x81, TUSB_XFER_ISOCHRONOUS | TUSB_ISO_EP_ATT_ASYNCHRONOUS, 100, 1, 0),
     TUD_AUDIO10_DESC_CS_AS_ISO_EP(AUDIO10_CS_AS_ISO_DATA_EP_ATT_SAMPLING_FRQ, 0, 0),
 
-#if PROBE_HID
     // Interface 3: Vendor HID (diagnostics & software BOOTSEL entry)
     TUD_HID_DESCRIPTOR(3, 0, HID_ITF_PROTOCOL_NONE, sizeof(hid_report), 0x82, 64, 10),
-#endif
 };
 _Static_assert(sizeof(probe_configuration_descriptor) == CONFIG_LENGTH, "Descriptor length");
 const uint8_t *tud_descriptor_device_cb(void) { return (const uint8_t *)&probe_device_descriptor; }

@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 mugicha_xtx
 """Audit public-release/ for privacy hygiene, stripped image metadata, SPDX/license completeness, and clean working tree."""
+import getpass
 import json
 import pathlib
+import platform
 import re
 import struct
 import sys
@@ -144,15 +146,27 @@ if __name__ == '__main__':
         for macro in ('USB_VID', 'BRIDGE_USB_PID', 'MIXER_USB_PID'):
             assert usb_defaults[macro] == 0, f'include/usb_ids.h must keep 0x0000u default before official allocation ({macro}=0x{usb_defaults[macro]:04x})'
 
-    forbidden_binaries = {'.uf2', '.elf', '.bin', '.map', '.wav', '.zip', '.exe', '.dll', '.pdb'}
-    image_exts = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.tiff', '.heic'}
+    forbidden_dirs = {'dist', 'captures', 'raw_photos', '__pycache__', '.vs', '.vscode', '.idea', 'node_modules'}
+    forbidden_binaries = {
+        '.uf2', '.elf', '.bin', '.map', '.wav', '.zip', '.exe', '.dll', '.pdb',
+        '.tmp', '.temp', '.bak', '.orig', '.rej', '.swp', '.swo', '.pyc', '.pyo', '.log', '.user', '.suo',
+    }
+    forbidden_names = {'Thumbs.db', 'Desktop.ini', '.DS_Store'}
+    image_exts = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.tiff', '.heic', '.ico'}
     forbidden_patterns = [
         ('win_users_path', re.compile(r'[a-z]:[\\/]+users[\\/]', re.I)),
         ('unix_home_path', re.compile(r"""(?:^|[\s"'`(])/(?:Users|home)/[A-Za-z0-9._-]+""")),
+        ('local_drive_path', re.compile(r'(?<![A-Za-z0-9])(?:[ABD-Z]:(?:\\+|/(?!/))[A-Za-z0-9_.]|C:(?:\\+|/(?!/))(?!Program Files\b|Windows\b)[A-Za-z0-9_.])', re.I)),
         ('win_endpoint_id', re.compile(r'\{0\.0\.[01]\.00000000\}', re.I)),
         ('guid', re.compile(r'\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}', re.I)),
         ('hostname', re.compile(r'DESKTOP-[A-Z0-9]+|LAPTOP-[A-Z0-9]+', re.I)),
     ]
+    cur_user = getpass.getuser()
+    if cur_user and len(cur_user) >= 3 and cur_user.lower() not in {'runner', 'root', 'admin', 'user'}:
+        forbidden_patterns.append(('current_os_user', re.compile(rf'[\\/]{re.escape(cur_user)}(?:[\\/]|$)', re.I)))
+    cur_host = platform.node()
+    if cur_host and len(cur_host) >= 4:
+        forbidden_patterns.append(('current_machine_unc', re.compile(rf'\\\\{re.escape(cur_host)}[\\/]', re.I)))
     email_rx = re.compile(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}')
 
     spdx_exts = {'.c', '.h', '.pio', '.ps1', '.py', '.html', '.svg'}
@@ -162,18 +176,20 @@ if __name__ == '__main__':
 
     for p in sorted(root.rglob('*')):
         parts = set(p.parts)
-        if parts & {'.deps', '.git', '__pycache__', 'raw_photos'}:
+        if parts & {'.deps', '.git'}:
             continue
         rel = p.relative_to(root).as_posix()
         if allow_build_dirs and (rel == 'dist' or rel.startswith('dist/') or rel.startswith('build-') or rel.startswith('build/')):
             continue
         if p.is_dir():
-            assert not rel.startswith('build') and rel != 'dist', f'Stray build/dist dir left in public-release: {rel}'
+            assert not rel.startswith('build') and p.name not in forbidden_dirs, f'Stray directory left in public-release: {rel}'
             continue
 
         checked_files += 1
         ext = p.suffix.lower()
-        assert ext not in forbidden_binaries, f'Binary artifact must not sit in source repo before PID allocation: {rel}'
+        assert ext not in forbidden_binaries and p.name not in forbidden_names and not p.name.endswith('~'), (
+            f'Temporary file or binary artifact must not sit in source repo: {rel}'
+        )
 
         if ext in image_exts:
             assert rel.startswith('images/') and ext in {'.jpg', '.png'}, f'Image outside images/ or disallowed extension: {rel}'

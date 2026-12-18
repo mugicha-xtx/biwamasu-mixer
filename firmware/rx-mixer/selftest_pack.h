@@ -5,6 +5,6 @@
 #include "dsp_core.h"
 #include "rx_usb.h"
 
-// Runs deterministic DSP, EQ, CRC, resampler, and UART/USB packet tests.
-// Returns 0 on success or the failing line number.
+// Minimal boot-time hardware math & safe-default check (RP2350 DCP double, TPT SVF, CRC32).
+// Allocates zero static scratch buffers; returns 0 on success or the failing line number.
 uint32_t pack_selftest_run(dsp_mixer_t *m, rx_usb_audio_t *mic);

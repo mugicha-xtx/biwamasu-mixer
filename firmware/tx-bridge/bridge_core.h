@@ -87,14 +87,12 @@ uint32_t bridge_crc(const uint8_t *p, unsigned n);
 unsigned bridge_encode(uint8_t out[256], const bridge_pcm_t *p, uint8_t type, uint16_t flags, uint32_t drops, uint32_t bad);
 void bridge_put32(uint8_t *p, uint32_t n);
 
-unsigned bridge_mic_encode(uint8_t out[128], uint8_t type, uint16_t flags, uint16_t seq, const uint8_t *pcm, uint16_t size);
 void bridge_mic_parser_reset(bridge_mic_parser_t *s);
 void bridge_mic_feed(bridge_mic_parser_t *s, const uint8_t *data, unsigned count, bridge_mic_cb_t cb, void *ctx);
 
 void bridge_mic_ring_init(bridge_mic_ring_t *r);
 void bridge_mic_ring_flush_unlocked(bridge_mic_ring_t *r);
 unsigned bridge_mic_ring_level(const bridge_mic_ring_t *r);
-void bridge_mic_ring_push_unlocked(bridge_mic_ring_t *r, const uint8_t *pcm, unsigned size);
 void bridge_mic_ring_note_ctrl_seq_unlocked(bridge_mic_ring_t *r, uint16_t seq, bool is_end);
 void bridge_mic_ring_push_seq_unlocked(bridge_mic_ring_t *r, uint16_t seq, const uint8_t *pcm, unsigned size);
 void bridge_mic_ring_set_mute_unlocked(bridge_mic_ring_t *r, uint8_t ch, bool muted);

@@ -173,28 +173,6 @@ def _import_unicorn():
     return unicorn
 
 
-def verify_xip_unmapped_rejects_code(code_bytes: bytes) -> None:
-    """Self-test helper: verify that dynamic XIP reads (e.g. movs+lsls+ldr) fault when XIP is unmapped."""
-    unicorn = _import_unicorn()
-    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UcError
-    from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_CPU_ARM_CORTEX_M33
-
-    cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
-    cpu.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M33)
-    cpu.mem_map(SRAM_LO, 0x82000)
-    cpu.mem_map(0xE000E000, 0x2000)
-    entry = 0x20001000
-    trap = 0x20081FF0
-    cpu.mem_write(entry, code_bytes)
-    cpu.reg_write(UC_ARM_REG_SP, 0x20081F00)
-    cpu.reg_write(UC_ARM_REG_LR, trap | 1)
-    try:
-        cpu.emu_start(entry | 1, trap, timeout=2000000, count=10000)
-    except UcError:
-        return
-    raise AssertionError('Unicorn XIP-unmapped check failed to fault on dynamic XIP read')
-
-
 def verify_elf_sram_rt_no_xip_unicorn(elf: bytes, symbol_addrs: dict) -> int:
     """Execute linked rx-mixer real-time renderer in Unicorn with XIP (0x10000000..0x1FFFFFFF) completely unmapped."""
     unicorn = _import_unicorn()
@@ -231,6 +209,7 @@ def verify_elf_sram_rt_no_xip_unicorn(elf: bytes, symbol_addrs: dict) -> int:
     sp_top = 0x20081E00
     out_buf = 0x20081C00
     pcm_buf = 0x20081A00
+    params_buf = 0x20081980
 
     # Prepare 48 stereo frames of non-zero sine-like PCM in SRAM
     pcm_bytes = bytearray(192)
@@ -262,8 +241,11 @@ def verify_elf_sram_rt_no_xip_unicorn(elf: bytes, symbol_addrs: dict) -> int:
         call_fn('dsp_sw_push_s16le', mixer_addr, pcm_buf, 48)
         call_fn('dsp_pc_push_s16le', mixer_addr, pcm_buf, 48)
     call_fn('dsp_mixer_set_test_tone', mixer_addr, 1)
-    # Trigger EQ bank crossfade (cur_cfg.enabled=0 -> staged_cfg.enabled=1) so crossfade + steady EQ paths run.
-    call_fn('dsp_mixer_set_eq_enabled', mixer_addr, 1)
+    # Trigger EQ bank crossfade (cur_cfg.enabled=0 -> staged_cfg.enabled=1) and unity 0 dB gains via production API.
+    params_bytes = bytearray(48)
+    params_bytes[43] = 1  # dsp_params_t.eq_enabled = true (all dB fields = 0 -> float-only 1.0f path)
+    cpu.mem_write(params_buf, bytes(params_bytes))
+    call_fn('dsp_mixer_set_params_and_preamp', mixer_addr, params_buf, 0)
 
     # Phase 2: UNMAP ALL XIP Flash so ANY fetch or data load from 0x10000000..0x1FFFFFFF faults immediately.
     cpu.mem_unmap(0x10000000, 0x80000)

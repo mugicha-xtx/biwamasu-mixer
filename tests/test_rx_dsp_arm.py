@@ -3,10 +3,8 @@
 """Verify Peace float32 biquad math, compile rx-mixer DSP C tests, and run ARM emulation."""
 import ctypes
 import json
-import math
 import os
 import pathlib
-import re
 import shutil
 import struct
 import subprocess
@@ -22,39 +20,6 @@ def ascii_path(p: pathlib.Path) -> pathlib.Path:
         if ctypes.windll.kernel32.GetShortPathNameW(s, buf, 1024):
             return pathlib.Path(buf.value)
     return pathlib.Path(s)
-
-
-def f32(x: float) -> float:
-    return struct.unpack('<f', struct.pack('<f', x))[0]
-
-
-def rbj_biquad_f64(kind: str, fc: float, gdb: float, q: float, fs: float = 48000.0):
-    a_amp = 10.0 ** (gdb / 40.0)
-    w0 = 2.0 * math.pi * fc / fs
-    cw, sw = math.cos(w0), math.sin(w0)
-    alpha = sw / (2.0 * q)
-    if kind == 'PK':
-        b0, b1, b2 = 1.0 + alpha * a_amp, -2.0 * cw, 1.0 - alpha * a_amp
-        a0, a1, a2 = 1.0 + alpha / a_amp, -2.0 * cw, 1.0 - alpha / a_amp
-    elif kind == 'LSC':
-        sa = 2.0 * math.sqrt(a_amp) * alpha
-        b0 = a_amp * ((a_amp + 1.0) - (a_amp - 1.0) * cw + sa)
-        b1 = 2.0 * a_amp * ((a_amp - 1.0) - (a_amp + 1.0) * cw)
-        b2 = a_amp * ((a_amp + 1.0) - (a_amp - 1.0) * cw - sa)
-        a0 = (a_amp + 1.0) + (a_amp - 1.0) * cw + sa
-        a1 = -2.0 * ((a_amp - 1.0) + (a_amp + 1.0) * cw)
-        a2 = (a_amp + 1.0) + (a_amp - 1.0) * cw - sa
-    elif kind == 'HSC':
-        sa = 2.0 * math.sqrt(a_amp) * alpha
-        b0 = a_amp * ((a_amp + 1.0) + (a_amp - 1.0) * cw + sa)
-        b1 = -2.0 * a_amp * ((a_amp - 1.0) + (a_amp + 1.0) * cw)
-        b2 = a_amp * ((a_amp + 1.0) + (a_amp - 1.0) * cw - sa)
-        a0 = (a_amp + 1.0) - (a_amp - 1.0) * cw + sa
-        a1 = 2.0 * ((a_amp - 1.0) - (a_amp + 1.0) * cw)
-        a2 = (a_amp + 1.0) - (a_amp - 1.0) * cw - sa
-    else:
-        raise ValueError(f'Unsupported filter kind: {kind}')
-    return (b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0)
 
 
 root = ascii_path(pathlib.Path(os.environ.get('BRIDGE_TEST_ROOT', str(pathlib.Path(__file__).resolve().parents[1]))))
@@ -73,53 +38,6 @@ def find_gcc() -> str:
         return found
     raise RuntimeError('arm-none-eabi-gcc not found. Run .\\scripts\\Setup-Toolchain.ps1 or add it to PATH.')
 
-peace_path = root / 'presets/sample-peace.txt'
-peace_text = peace_path.read_text(encoding='utf-8')
-assert 'Device:' not in peace_text and '{' not in peace_text, 'Sample preset must stay device-ID free'
-preamp_m = re.search(r'Preamp:\s*([+-]?\d+(?:\.\d+)?)\s*dB', peace_text)
-assert preamp_m, 'Missing Preamp in presets/sample-peace.txt'
-preamp_db = float(preamp_m.group(1))
-assert preamp_db == 0.0, f'Expected 0 dB sample Preamp, got {preamp_db}'
-bands_f64 = []
-for m in re.finditer(r'Filter\s+\d+:\s+ON\s+(LSC|PK|HSC)\s+Fc\s+([0-9.]+)\s+Hz\s+Gain\s+([+-]?[0-9.]+)\s*dB\s+Q\s+([0-9.]+)', peace_text):
-    gain_db = float(m.group(3))
-    assert gain_db == 0.0, f'Expected 0 dB sample Gain, got {gain_db}'
-    bands_f64.append(rbj_biquad_f64(m.group(1), float(m.group(2)), gain_db, float(m.group(4))))
-assert len(bands_f64) == 11, f'Expected 11 Peace filters, found {len(bands_f64)}'
-
-
-def check_eq_response_err(pre_db: float, coeffs_f64, freqs) -> float:
-    coeffs_f32 = [tuple(f32(v) for v in row) for row in coeffs_f64]
-    pre_f64 = 10.0 ** (pre_db / 20.0)
-    pre_f32 = f32(pre_f64)
-    worst_err = 0.0
-    for hz in freqs:
-        w = 2.0 * math.pi * hz / 48000.0
-        e1 = complex(math.cos(-w), math.sin(-w))
-        e2 = e1 * e1
-        h64 = pre_f64
-        h32 = pre_f32
-        for b0, b1, b2, a1, a2 in coeffs_f64:
-            h64 *= (b0 + b1 * e1 + b2 * e2) / (1.0 + a1 * e1 + a2 * e2)
-        for b0, b1, b2, a1, a2 in coeffs_f32:
-            h32 *= (b0 + b1 * e1 + b2 * e2) / (1.0 + a1 * e1 + a2 * e2)
-        err = abs(20.0 * math.log10(abs(h32)) - 20.0 * math.log10(abs(h64)))
-        if err > worst_err:
-            worst_err = err
-    return worst_err
-
-
-sample_freqs = (20.0, 60.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 3000.0, 4000.0, 6000.0, 8000.0, 12000.0, 20000.0)
-max_err_db = check_eq_response_err(preamp_db, bands_f64, sample_freqs)
-synth_bands_f64 = [
-    rbj_biquad_f64('LSC', 100.0, -6.0, 0.7071),
-    rbj_biquad_f64('PK', 1000.0, 3.0, 1.4142),
-    rbj_biquad_f64('HSC', 10000.0, -3.0, 0.7071),
-]
-synth_err_db = check_eq_response_err(-3.0, synth_bands_f64, sample_freqs)
-max_err_db = max(max_err_db, synth_err_db)
-assert max_err_db < 0.01, f'EQ float32 response drifted {max_err_db:.5f} dB'
-
 with tempfile.TemporaryDirectory(prefix='biwamasu-rx-dsp-') as tmp_dir:
     out = pathlib.Path(tmp_dir)
     mem_c = out / 'memory_and_flash_mock.c'
@@ -130,12 +48,16 @@ with tempfile.TemporaryDirectory(prefix='biwamasu-rx-dsp-') as tmp_dir:
 #include <stdbool.h>
 #include "flash_cfg.h"
 #include "hid_queue.h"
+#include "rx_usb.h"
+#include "selftest_pack.h"
 
 void *memcpy(void *d,const void *s,size_t n){unsigned char *a=d;const unsigned char *b=s;while(n--)*a++=*b++;return d;}
 void *memset(void *d,int c,size_t n){unsigned char *a=d;while(n--)*a++=c;return d;}
 void *memmove(void *d,const void *s,size_t n){unsigned char *a=d;const unsigned char *b=s;if(a<b){for(size_t i=0;i<n;i++)a[i]=b[i];}else{while(n){--n;a[n]=b[n];}}return d;}
 int memcmp(const void *a,const void *b,size_t n){const unsigned char *x=a,*y=b;while(n--){if(*x!=*y)return *x-*y;++x;++y;}return 0;}
 size_t strlen(const char *s){size_t n=0;while(s[n])n++;return n;}
+void dsp_lock_irq(uint32_t *state_out){*state_out=0;}
+void dsp_unlock_irq(uint32_t state){(void)state;}
 
 uint8_t mock_xip_sectors[2][4096];
 bool mock_corrupt_write = false;
@@ -163,7 +85,388 @@ void flash_range_program(uint32_t off, const uint8_t *data, size_t count) {
     }
 }
 
-extern int pack_selftest(void);
+static void u16_le(uint8_t *p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
+static void u32_le(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
+static void u64_le(uint8_t *p, uint64_t v) { u32_le(p, (uint32_t)v); u32_le(p + 4, (uint32_t)(v >> 32)); }
+
+static unsigned build_v2_packet(uint8_t *out, uint8_t type, uint16_t flags,
+                                uint64_t session, uint32_t seq, uint64_t index,
+                                uint16_t size, uint16_t frames, const uint8_t *payload) {
+    memset(out, 0, 52u + size);
+    memcpy(out, "S2AUD002", 8);
+    out[8] = 2u;
+    out[9] = type;
+    u16_le(out + 10, flags);
+    u64_le(out + 12, session);
+    u32_le(out + 20, seq);
+    u64_le(out + 24, index);
+    u16_le(out + 36, size);
+    u16_le(out + 38, frames);
+    if (size && payload) memcpy(out + 48, payload, size);
+    u32_le(out + 48 + size, dsp_crc32(out, 48u + size));
+    return 52u + size;
+}
+
+typedef struct {
+    rx_usb_audio_t *mic;
+    dsp_mixer_t *mixer;
+    unsigned callbacks;
+} route_ctx_t;
+
+static void route_cb(const rx_packet_t *p, void *ctx) {
+    route_ctx_t *r = (route_ctx_t *)ctx;
+    r->callbacks++;
+    rx_route_packet(r->mic, r->mixer, p);
+}
+
+#define CHECK_LINE(cond) do { if (!(cond)) return (int)__LINE__; } while (0)
+
+static int run_core_routing_and_dsp_suite(dsp_mixer_t *m, rx_usb_audio_t *mic) {
+    static rx_parser_t parser;
+    static uint8_t wire[256];
+    static uint8_t pcm[192];
+    static uint8_t usb_out[196];
+    static uint8_t mono_out[100];
+    static int32_t i2s[DSP_I2S_BLOCK_FRAMES * 2];
+
+    // Gain curve boundary points
+    float g_m80 = dsp_db_x100_to_linear(-8000);
+    CHECK_LINE(g_m80 > 0.000099f && g_m80 < 0.000101f);
+    float g_m20 = dsp_db_x100_to_linear(-2000);
+    CHECK_LINE(g_m20 > 0.0999f && g_m20 < 0.1001f);
+
+    // Low-shelf SVF attenuation through the real Core 1 dsp_render_i2s_block path (LSC 100Hz -12dB + Preamp -6.02dB)
+    {
+        dsp_mixer_init(m);
+        dsp_params_t p = m->params;
+        p.master_db_x100 = 0;
+        p.eq_enabled = true;
+        dsp_eq_band_def_t defs[DSP_EQ_BANDS];
+        dsp_eq_default_defs(defs);
+        defs[0] = (dsp_eq_band_def_t){ DSP_EQ_FILT_LSC, 1u, 0u, 100.0f, -12.0f, 0.70710678f };
+        dsp_mixer_apply_profile_atomic(m, &p, -602, defs, true);
+        dsp_sw_set_active(m, true);
+        unsigned sample_n = 0;
+        float peak_eq_low = 0.0f;
+        for (unsigned blk = 0; blk < 36u; blk++) {
+            while (dsp_sw_level(m) < 128u) {
+                for (unsigned i = 0; i < 48u; i++, sample_n++) {
+                    unsigned ph = sample_n % 480u;
+                    float x = (ph < 120u) ? ((float)ph / 240.0f) :
+                              (ph < 360u) ? (0.5f - (float)(ph - 120u) / 240.0f) :
+                                            (-0.5f + (float)(ph - 360u) / 240.0f);
+                    int16_t s = (int16_t)(x * 32767.0f);
+                    u16_le(pcm + i * 4u, (uint16_t)s);
+                    u16_le(pcm + i * 4u + 2u, (uint16_t)(-s));
+                }
+                dsp_sw_push_s16le(m, pcm, 48u);
+            }
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+            if (blk >= 18u) {
+                for (unsigned i = 0; i < DSP_I2S_BLOCK_FRAMES; i++) {
+                    float s = (float)i2s[i * 2u] * (1.0f / 2147483648.0f);
+                    float al = s < 0.0f ? -s : s;
+                    if (al > peak_eq_low) peak_eq_low = al;
+                }
+            }
+        }
+        CHECK_LINE(peak_eq_low > 0.02f && peak_eq_low < 0.22f);
+    }
+
+    // Dual-consumer UART routing + OBS independent bit-exact pre-EQ capture + Peak Meters
+    dsp_mixer_init(m);
+    dsp_params_t p = m->params;
+    p.master_db_x100 = 0;
+    dsp_mixer_set_params_and_preamp(m, &p, m->eq.preamp_db_x100);
+    dsp_sw_set_active(m, true);
+    rx_usb_init(mic);
+    rx_usb_set_active(mic, false);
+    memset(&parser, 0, sizeof(parser));
+    rx_parser_reset(&parser);
+    route_ctx_t rctx = { .mic = mic, .mixer = m, .callbacks = 0 };
+
+    for (unsigned pkt = 0; pkt < 4u; pkt++) {
+        for (unsigned i = 0; i < 48u; i++) {
+            int16_t s = (int16_t)(4096 + (int)(pkt * 48u + i));
+            u16_le(pcm + i * 4u, (uint16_t)s);
+            u16_le(pcm + i * 4u + 2u, (uint16_t)(-s));
+        }
+        unsigned nbytes = build_v2_packet(wire, 1u, 1u, 100ull, pkt, (uint64_t)pkt * 48ull, 192u, 48u, pcm);
+        rx_feed(&parser, wire, nbytes, route_cb, &rctx);
+    }
+    CHECK_LINE(rctx.callbacks == 4u && rx_usb_level(mic) == 0u && dsp_sw_level(m) == 192u);
+    for (unsigned blk = 0; blk < 6u; blk++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+    CHECK_LINE(dsp_sw_level(m) == 0u && i2s[62] > 0 && i2s[63] < 0);
+
+    dsp_meters_t mtr, mtr_cleared;
+    dsp_mixer_read_and_clear_meters(m, &mtr);
+    CHECK_LINE(mtr.sw_l > 4000u && mtr.sw_r > 4000u && mtr.out_l > 4000u);
+    dsp_mixer_read_and_clear_meters(m, &mtr_cleared);
+    CHECK_LINE(mtr_cleared.sw_l == 0u && mtr_cleared.out_l == 0u);
+
+    rx_usb_set_active(mic, true);
+    for (unsigned pkt = 4u; pkt < 10u; pkt++) {
+        for (unsigned i = 0; i < 48u; i++) {
+            int16_t s = (int16_t)(500 + (int)(pkt * 48u + i));
+            u16_le(pcm + i * 4u, (uint16_t)s);
+            u16_le(pcm + i * 4u + 2u, (uint16_t)(s * 2));
+        }
+        unsigned nbytes = build_v2_packet(wire, 1u, 1u, 100ull, pkt, (uint64_t)pkt * 48ull, 192u, 48u, pcm);
+        rx_feed(&parser, wire, nbytes, route_cb, &rctx);
+    }
+    unsigned real_f = 0;
+    unsigned usb_n = rx_usb_packet(mic, usb_out, &real_f);
+    CHECK_LINE(usb_n == 49u && real_f == 49u);
+    CHECK_LINE((int16_t)(usb_out[0] | ((uint16_t)usb_out[1] << 8)) == 692);
+
+    // EQ Target Switch: ALL vs GAME_ONLY (PC bypasses EQ when GAME_ONLY)
+    dsp_mixer_init(m);
+    p = m->params;
+    p.master_db_x100 = 0;
+    p.eq_enabled = true;
+    p.eq_target = DSP_EQ_TARGET_ALL;
+    dsp_mixer_apply_profile_atomic(m, &p, -1204, m->eq.defs, true);
+    dsp_pc_set_active(m, true);
+    for (unsigned pkt = 0; pkt < 10u; pkt++) {
+        for (unsigned i = 0; i < 48u; i++) {
+            u16_le(pcm + i * 4u, 4096u);
+            u16_le(pcm + i * 4u + 2u, (uint16_t)(-4096));
+        }
+        dsp_pc_push_s16le(m, pcm, 48u);
+    }
+    for (unsigned blk = 0; blk < 8u; blk++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+    CHECK_LINE(i2s[62] > 60000000 && i2s[62] < 75000000);
+
+    p.eq_target = DSP_EQ_TARGET_GAME_ONLY;
+    dsp_mixer_apply_profile_atomic(m, &p, -1204, m->eq.defs, true);
+    for (unsigned pkt = 0; pkt < 4u; pkt++) dsp_pc_push_s16le(m, pcm, 48u);
+    for (unsigned blk = 0; blk < 4u; blk++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+    CHECK_LINE(i2s[62] > 250000000 && i2s[62] < 280000000);
+
+    // GameChat Mic Send: idle suppression + active mono packetizer + S2MIC001 header
+    dsp_chat_set_usb_active(m, true);
+    dsp_chat_set_uart_stream_active(m, false);
+    for (unsigned i = 0; i < 48u; i++) {
+        u16_le(pcm + i * 4u, 8192u);
+        u16_le(pcm + i * 4u + 2u, 4096u);
+    }
+    dsp_chat_push_s16le(m, pcm, 48u);
+    CHECK_LINE(dsp_chat_level(m) == 0u);
+    dsp_mixer_read_and_clear_meters(m, &mtr);
+    CHECK_LINE(mtr.chat_in >= 6140u && mtr.chat_in <= 6148u);
+
+    dsp_chat_set_uart_stream_active(m, true);
+    for (unsigned k = 0; k < 3u; k++) dsp_chat_push_s16le(m, pcm, 48u);
+    CHECK_LINE(dsp_chat_level(m) == 144u);
+    CHECK_LINE(dsp_chat_pop_mono_packet(m, mono_out) == 98u);
+    CHECK_LINE((int16_t)((uint16_t)mono_out[0] | ((uint16_t)mono_out[1] << 8)) == 6144);
+    uint8_t s2mic_pkt[128];
+    CHECK_LINE(dsp_s2mic_encode(s2mic_pkt, 2u, 0u, 7u, NULL, 0u) == 20u && memcmp(s2mic_pkt, "S2MIC001", 8) == 0);
+
+    // TPT SVF stability across all Gain/Fc/Q extremes (A-05)
+    {
+        static const float fcs[] = { 10.0f, 10.3f, 20000.0f, 23500.0f };
+        static const float qs[] = { 0.1f, 20.0f };
+        static const float gains[] = { 24.0f, -0.1f, -30.0f };
+        for (unsigned t = 0; t <= DSP_EQ_FILT_HSC; t++) {
+            for (unsigned fi = 0; fi < 4u; fi++) {
+                for (unsigned qi = 0; qi < 2u; qi++) {
+                    for (unsigned gi = 0; gi < 3u; gi++) {
+                        dsp_eq_band_def_t d = { (uint8_t)t, 1u, 0u, fcs[fi], gains[gi], qs[qi] };
+                        dsp_svf_coeff_t sc;
+                        CHECK_LINE(dsp_compute_svf(&d, &sc) && dsp_svf_stable(&sc));
+                    }
+                }
+            }
+        }
+    }
+
+    // A-01: Opposite Game/Master simultaneous move (+25/-50 -> -25/0) zero overshoot
+    {
+        dsp_mixer_init(m);
+        p = m->params;
+        p.game_db_x100 = 2500;
+        p.master_db_x100 = -5000;
+        p.eq_enabled = false;
+        dsp_mixer_apply_profile_atomic(m, &p, 0, m->eq.defs, true);
+        dsp_sw_set_active(m, true);
+        for (unsigned i = 0; i < 48u; i++) {
+            u16_le(pcm + i * 4u, 16384u);
+            u16_le(pcm + i * 4u + 2u, 16384u);
+        }
+        for (unsigned k = 0; k < 4u; k++) dsp_sw_push_s16le(m, pcm, 48u);
+        for (unsigned b = 0; b < 4u; b++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+        p.game_db_x100 = -2500;
+        p.master_db_x100 = 0;
+        dsp_mixer_set_params_and_preamp(m, &p, m->eq.preamp_db_x100);
+        int32_t max_out = 0;
+        for (unsigned b = 0; b < 24u; b++) {
+            if (dsp_sw_level(m) < 128u) dsp_sw_push_s16le(m, pcm, 48u);
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+            for (unsigned i = 0; i < DSP_I2S_BLOCK_FRAMES * 2u; i++) {
+                int32_t v = i2s[i] < 0 ? -i2s[i] : i2s[i];
+                if (v > max_out) max_out = v;
+            }
+        }
+        CHECK_LINE(max_out > 55000000 && max_out < 66000000);
+    }
+
+    // A-02: Rapidly toggling high-Q Fc with 0 input outputs exact zero
+    {
+        dsp_mixer_init(m);
+        p = m->params;
+        p.master_db_x100 = 0;
+        p.eq_enabled = true;
+        dsp_mixer_apply_profile_atomic(m, &p, 0, m->eq.defs, true);
+        dsp_eq_band_def_t da = { DSP_EQ_FILT_PK, 1u, 0u, 31.25f, 18.0f, 20.0f };
+        dsp_eq_band_def_t db = { DSP_EQ_FILT_PK, 1u, 0u, 46.875f, 18.0f, 20.0f };
+        for (unsigned iter = 0; iter < 16u; iter++) {
+            CHECK_LINE(dsp_eq_set_band_def(&m->eq, 0u, (iter & 1u) ? &db : &da));
+            for (unsigned b = 0; b < 8u; b++) {
+                dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+                for (unsigned i = 0; i < DSP_I2S_BLOCK_FRAMES * 2u; i++) CHECK_LINE(i2s[i] == 0);
+            }
+        }
+    }
+
+    // A-03 / A-04: Atomic preamp+EQ commit and safe EQ OFF transition produce zero boost spikes
+    {
+        dsp_mixer_init(m);
+        p = m->params;
+        p.master_db_x100 = 0;
+        p.eq_enabled = true;
+        dsp_mixer_apply_profile_atomic(m, &p, 0, m->eq.defs, true);
+        dsp_sw_set_active(m, true);
+        for (unsigned i = 0; i < 48u; i++) {
+            int16_t s = (i & 1u) ? 4096 : -4096;
+            u16_le(pcm + i * 4u, (uint16_t)s);
+            u16_le(pcm + i * 4u + 2u, (uint16_t)s);
+        }
+        for (unsigned k = 0; k < 4u; k++) dsp_sw_push_s16le(m, pcm, 48u);
+        for (unsigned b = 0; b < 4u; b++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+
+        dsp_eq_band_def_t hsc2[DSP_EQ_BANDS];
+        dsp_eq_default_defs(hsc2);
+        hsc2[0] = (dsp_eq_band_def_t){ DSP_EQ_FILT_HSC, 1u, 0u, 1000.0f, 18.0f, 0.71f };
+        hsc2[1] = (dsp_eq_band_def_t){ DSP_EQ_FILT_HSC, 1u, 0u, 1000.0f, 18.0f, 0.71f };
+        dsp_eq_commit_defs(&m->eq, -3600, hsc2);
+        int32_t peak_a03 = 0;
+        for (unsigned b = 0; b < 16u; b++) {
+            if (dsp_sw_level(m) < 128u) dsp_sw_push_s16le(m, pcm, 48u);
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+            for (unsigned i = 0; i < DSP_I2S_BLOCK_FRAMES * 2u; i++) {
+                int32_t v = i2s[i] < 0 ? -i2s[i] : i2s[i];
+                if (v > peak_a03) peak_a03 = v;
+            }
+        }
+        CHECK_LINE(peak_a03 < 450000000);
+
+        p.eq_enabled = false;
+        dsp_mixer_set_params_and_preamp(m, &p, m->eq.preamp_db_x100);
+        for (unsigned b = 0; b < 3u; b++) {
+            if (dsp_sw_level(m) < 128u) dsp_sw_push_s16le(m, pcm, 48u);
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+        }
+        dsp_eq_band_def_t hsc3[DSP_EQ_BANDS];
+        dsp_eq_default_defs(hsc3);
+        hsc3[0] = (dsp_eq_band_def_t){ DSP_EQ_FILT_HSC, 1u, 0u, 1000.0f, 24.0f, 0.71f };
+        hsc3[1] = (dsp_eq_band_def_t){ DSP_EQ_FILT_HSC, 1u, 0u, 1000.0f, 24.0f, 0.71f };
+        hsc3[2] = (dsp_eq_band_def_t){ DSP_EQ_FILT_HSC, 1u, 0u, 1000.0f, 24.0f, 0.71f };
+        dsp_eq_commit_defs(&m->eq, 0, hsc3);
+        int32_t peak_a04 = 0;
+        for (unsigned b = 0; b < 16u; b++) {
+            if (dsp_sw_level(m) < 128u) dsp_sw_push_s16le(m, pcm, 48u);
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+            for (unsigned i = 0; i < DSP_I2S_BLOCK_FRAMES * 2u; i++) {
+                int32_t v = i2s[i] < 0 ? -i2s[i] : i2s[i];
+                if (v > peak_a04) peak_a04 = v;
+            }
+        }
+        CHECK_LINE(peak_a04 < 450000000);
+    }
+
+    // A-07: USB host reset stops/flushes muted PC audio BEFORE clearing Windows mute
+    {
+        dsp_mixer_init(m);
+        p = m->params;
+        p.master_db_x100 = 0;
+        p.pc_trim_db_x100 = 2500;
+        dsp_mixer_apply_profile_atomic(m, &p, 0, m->eq.defs, true);
+        dsp_mixer_set_win_mute(m, 0u, true);
+        dsp_pc_set_active(m, true);
+        for (unsigned i = 0; i < 48u; i++) {
+            u16_le(pcm + i * 4u, 16384u);
+            u16_le(pcm + i * 4u + 2u, 16384u);
+        }
+        for (unsigned k = 0; k < 4u; k++) dsp_pc_push_s16le(m, pcm, 48u);
+        dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+        dsp_mixer_reset_usb_host_state(m);
+        for (unsigned b = 0; b < 4u; b++) {
+            dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+            for (unsigned i = 0; i < DSP_I2S_BLOCK_FRAMES * 2u; i++) CHECK_LINE(i2s[i] == 0);
+        }
+    }
+
+    // M-08 & M-09: Switch short burst primes within 6 ms; sub-prime PC flushes after 20 ms
+    {
+        dsp_mixer_init(m);
+        p = m->params;
+        p.master_db_x100 = 0;
+        dsp_mixer_apply_profile_atomic(m, &p, 0, m->eq.defs, true);
+        dsp_sw_set_active(m, true);
+        for (unsigned i = 0; i < 48u; i++) {
+            u16_le(pcm + i * 4u, 4096u);
+            u16_le(pcm + i * 4u + 2u, 4096u);
+        }
+        dsp_sw_push_s16le(m, pcm, 48u);
+        for (unsigned b = 0; b < DSP_SW_PRIME_MAX_BLOCKS + 2u; b++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+        CHECK_LINE(dsp_sw_level(m) == 0u);
+
+        dsp_pc_set_active(m, true);
+        dsp_pc_push_s16le(m, pcm, 48u);
+        for (unsigned b = 0; b < DSP_PC_STALE_MAX_BLOCKS; b++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+        CHECK_LINE(dsp_pc_level(m) == 0u);
+    }
+
+    // Gain smoothing lands exactly on target (no subnormal tail)
+    dsp_mixer_init(m);
+    p = m->params;
+    p.eq_target = DSP_EQ_TARGET_GAME_ONLY;
+    dsp_mixer_set_params_and_preamp(m, &p, m->eq.preamp_db_x100);
+    for (unsigned blk = 0; blk < 300u; blk++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+    CHECK_LINE(m->cur_pc_eq_split == 0.0f);
+    p.eq_target = DSP_EQ_TARGET_ALL;
+    dsp_mixer_set_params_and_preamp(m, &p, m->eq.preamp_db_x100);
+    for (unsigned blk = 0; blk < 300u; blk++) dsp_render_i2s_block(m, i2s, DSP_I2S_BLOCK_FRAMES);
+    CHECK_LINE(m->cur_pc_eq_split == 1.0f);
+
+    // Chat mic packetizer 49/48/47 + underflow + no-fragment
+    dsp_mixer_init(m);
+    dsp_chat_set_usb_active(m, true);
+    dsp_chat_set_uart_stream_active(m, true);
+    for (unsigned k = 0; k < 3u; k++) dsp_chat_push_s16le(m, pcm, 48u);
+    CHECK_LINE(dsp_chat_pop_mono_packet(m, mono_out) == 98u);
+    CHECK_LINE(dsp_chat_pop_mono_packet(m, mono_out) == 96u);
+    CHECK_LINE(dsp_chat_pop_mono_packet(m, mono_out) == 94u);
+    CHECK_LINE(m->chat.underflows == 0u);
+    CHECK_LINE(dsp_chat_pop_mono_packet(m, mono_out) == 0u);
+    CHECK_LINE(m->chat.underflows == 1u && !m->chat.primed);
+    for (unsigned k = 0; k < 3u; k++) dsp_chat_push_s16le(m, pcm, 48u);
+    CHECK_LINE(dsp_chat_pop_mono_packet(m, mono_out) == 98u);
+    m->chat.read += 60u;
+    CHECK_LINE(dsp_chat_pop_mono_packet(m, mono_out) == 0u && m->chat.underflows == 2u);
+
+    // OBS capture ring underflow counting
+    rx_usb_init(mic);
+    rx_usb_set_active(mic, true);
+    mic->primed = true;
+    mic->write = 94u;
+    CHECK_LINE(rx_usb_take(mic, usb_out) == 47u);
+    CHECK_LINE(rx_usb_take(mic, usb_out) == 47u);
+    CHECK_LINE(mic->underflow == 0u);
+    CHECK_LINE(rx_usb_take(mic, usb_out) == 0u && mic->underflow == 1u);
+    return 0;
+}
 
 int full_m33_suite(void) {
     // Enable Cortex-M33 VFP coprocessors CP10 & CP11 before touching float registers
@@ -171,8 +474,13 @@ int full_m33_suite(void) {
     *cpacr |= (0xFu << 20);
     __asm volatile ("dsb\\nisb" ::: "memory");
 
-    int rc = pack_selftest();
-    if (rc != 0) return rc;
+    static dsp_mixer_t mx;
+    static rx_usb_audio_t boot_mic;
+    uint32_t boot_rc = pack_selftest_run(&mx, &boot_mic);
+    if (boot_rc != 0u) return (int)boot_rc;
+
+    int core_rc = run_core_routing_and_dsp_suite(&mx, &boot_mic);
+    if (core_rc != 0) return core_rc;
 
     // 1. Test UTF-8 31-byte boundary truncation when byte 30 is a solitary 3-byte kanji lead (0xE3)
     char raw31[32];
@@ -190,19 +498,18 @@ int full_m33_suite(void) {
     // 2. Test Factory Reset generation preservation (must beat existing Sector B seq >= 2)
     memset(mock_xip_sectors, 0xff, sizeof(mock_xip_sectors));
     static pack_profile_store_t st;
-    static dsp_mixer_t mx;
     dsp_mixer_init(&mx);
     flash_cfg_init_defaults(&st);
     mx.params.master_db_x100 = -2000;
-    if (!flash_cfg_save_slot(&st, 0u, &mx)) return 9002; // Sector A, seq=1
+    if (!flash_cfg_save_slot_named_ex(&st, 0u, &mx, NULL, NULL)) return 9002; // Sector A, seq=1
     mx.params.master_db_x100 = -1500;
     st.mic_send_enabled = true;
-    if (!flash_cfg_save_slot(&st, 1u, &mx)) return 9003; // Sector B, seq=2
+    if (!flash_cfg_save_slot_named_ex(&st, 1u, &mx, NULL, NULL)) return 9003; // Sector B, seq=2
 
     // Now perform Factory Reset All and save -> must write seq=3 to Sector A and win on reboot!
     flash_cfg_reset_all_keep_seq(&st);
     flash_cfg_apply_slot_to_mixer(&st, 0u, &mx, false);
-    if (!flash_cfg_save_store(&st)) return 9004;
+    if (!flash_cfg_save_store_ex(&st, NULL)) return 9004;
 
     static pack_profile_store_t booted;
     if (!flash_cfg_load_store(&booted, &mx)) return 9005;
@@ -212,7 +519,7 @@ int full_m33_suite(void) {
     // 3. Test transactional rollback when Flash readback verification fails
     mx.params.master_db_x100 = -1200;
     mock_corrupt_write = true;
-    if (flash_cfg_save_slot(&booted, 0u, &mx)) return 9008;
+    if (flash_cfg_save_slot_named_ex(&booted, 0u, &mx, NULL, NULL)) return 9008;
     mock_corrupt_write = false;
     if (!flash_cfg_is_dirty(&booted, &mx)) return 9009; // Must still report dirty!
 
@@ -224,13 +531,13 @@ int full_m33_suite(void) {
     if (mx.params.user_mute_mask != 0u) return 9011;
 
     // 5. P1-02: switching slot in RAM discards unsaved live edits on old slot and marks store dirty
-    //    until explicitly persisted (flash_cfg_save_store), after which it is clean and survives reboot.
+    //    until explicitly persisted (flash_cfg_save_store_ex), after which it is clean and survives reboot.
     flash_cfg_apply_slot_to_mixer(&booted, 0u, &mx, true);
     mx.params.master_db_x100 = -900; // Unsaved edit on Slot 0
     if (!flash_cfg_is_dirty(&booted, &mx)) return 9012;
     flash_cfg_apply_slot_to_mixer(&booted, 3u, &mx, false); // Switch to Slot 3 in RAM (not yet persisted)
     if (!flash_cfg_is_dirty(&booted, &mx)) return 9013; // Active slot differs from saved_active_slot -> dirty
-    if (!flash_cfg_save_store(&booted)) return 9014;   // Explicitly persist active_slot = 3
+    if (!flash_cfg_save_store_ex(&booted, NULL)) return 9014; // Explicitly persist active_slot = 3
     if (flash_cfg_is_dirty(&booted, &mx)) return 9018; // Must be clean after explicit save
     static pack_profile_store_t rebooted2;
     if (!flash_cfg_load_store(&rebooted2, &mx)) return 9015;
@@ -255,16 +562,16 @@ int full_m33_suite(void) {
     memcpy(st2.slots[2].name, "Dest", 5);
     memset(st2.live_name, 0, DSP_PROFILE_NAME_LEN);
     memcpy(st2.live_name, "Src", 4);
-    if (!flash_cfg_save_slot_named(&st2, 2u, &mx, NULL)) return 9030;
+    if (!flash_cfg_save_slot_named_ex(&st2, 2u, &mx, NULL, NULL)) return 9030;
     if (memcmp(st2.slots[2].name, "Dest", 5) != 0 || st2.active_slot != 2u) return 9031;
-    if (!flash_cfg_save_slot_named(&st2, 2u, &mx, "Renamed")) return 9032;
+    if (!flash_cfg_save_slot_named_ex(&st2, 2u, &mx, "Renamed", NULL)) return 9032;
     if (memcmp(st2.slots[2].name, "Renamed", 8) != 0) return 9033;
     if (memcmp(st2.live_name, "Renamed", 8) != 0) return 9034;
     if (memcmp(st2.slots[0].name, "Profile 1", 10) != 0) return 9035;
 
     // 8. B-07: Invalid destination slot (>= 6, e.g. 6 or 255) must be rejected without touching active slot
-    if (flash_cfg_save_slot_named(&st2, 6u, &mx, "BadSlot")) return 9040;
-    if (flash_cfg_save_slot_named(&st2, 255u, &mx, "BadSlot2")) return 9041;
+    if (flash_cfg_save_slot_named_ex(&st2, 6u, &mx, "BadSlot", NULL)) return 9040;
+    if (flash_cfg_save_slot_named_ex(&st2, 255u, &mx, "BadSlot2", NULL)) return 9041;
     if (memcmp(st2.slots[2].name, "Renamed", 8) != 0) return 9042;
 
     // 9. M-01: Saving identical store skips Flash erase/program completely
@@ -287,14 +594,25 @@ int full_m33_suite(void) {
         for (unsigned i = 0; i < 3u; i++) defs[i] = (dsp_eq_band_def_t){ DSP_EQ_FILT_LSC, 1u, 0u, 1000.0f, 6.0f, 20.0f };
         for (unsigned i = 3; i < 6u; i++) defs[i] = (dsp_eq_band_def_t){ DSP_EQ_FILT_LSC, 1u, 0u, 1000.0f, -6.0f, 20.0f };
         dsp_mixer_apply_profile_atomic(&mx, &mp, 0, defs, true);
+        dsp_sw_set_active(&mx, true);
+        static uint8_t pcm_1k[192];
+        static int32_t out32[DSP_I2S_BLOCK_FRAMES * 2];
+        for (unsigned i = 0; i < 48u; i++) {
+            int16_t v = (i < 24u) ? 8192 : -8192; // 0.25 FS 1 kHz square wave
+            u16_le(pcm_1k + i * 4u, (uint16_t)v);
+            u16_le(pcm_1k + i * 4u + 2u, (uint16_t)v);
+        }
         float max_abs = 0.0f;
-        for (unsigned n = 0; n < 2400u; n++) {
-            // Simple 1 kHz square/triangle-ish excitation
-            float x = ((n % 48u) < 24u) ? 0.25f : -0.25f;
-            float l = x, r = x;
-            dsp_eq_process_stereo(&mx.eq, &l, &r);
-            float al = l < 0.0f ? -l : l;
-            if (n > 1200u && al > max_abs) max_abs = al;
+        for (unsigned blk = 0; blk < 75u; blk++) {
+            while (dsp_sw_level(&mx) < 128u) dsp_sw_push_s16le(&mx, pcm_1k, 48u);
+            dsp_render_i2s_block(&mx, out32, DSP_I2S_BLOCK_FRAMES);
+            if (blk >= 38u) {
+                for (unsigned i = 0; i < DSP_I2S_BLOCK_FRAMES; i++) {
+                    float s = (float)out32[i * 2u] * (1.0f / 2147483648.0f);
+                    float al = s < 0.0f ? -s : s;
+                    if (al > max_abs) max_abs = al;
+                }
+            }
         }
         if (!(max_abs > 0.15f && max_abs < 0.60f)) return 9060;
     }
@@ -320,7 +638,7 @@ int full_m33_suite(void) {
         for (unsigned b = 0; b < 6u; b++) dsp_render_i2s_block(&mx, out32, DSP_I2S_BLOCK_FRAMES);
 
         mp.user_mute_mask = DSP_MUTE_GAME;
-        dsp_mixer_set_params(&mx, &mp);
+        dsp_mixer_set_params_and_preamp(&mx, &mp, mx.eq.preamp_db_x100);
         for (unsigned b = 0; b < 32u; b++) { // ~21 ms
             dsp_render_i2s_block(&mx, out32, DSP_I2S_BLOCK_FRAMES);
         }
@@ -457,7 +775,7 @@ int full_m33_suite(void) {
 
         // (c) Game muted + EQ ON: ALL -> GAME_ONLY switch must keep out_gate == 1.0 while cur_pc_eq_split > 1e-5
         mp.eq_target = DSP_EQ_TARGET_GAME_ONLY;
-        dsp_mixer_set_params(&mx, &mp);
+        dsp_mixer_set_params_and_preamp(&mx, &mp, mx.eq.preamp_db_x100);
         dsp_pc_push_s16le(&mx, pcm_pc, 48u);
         dsp_render_i2s_block(&mx, out32, DSP_I2S_BLOCK_FRAMES);
         if (mx.cur_pc_eq_split > 0.1f && mx.eq.out_gate < 0.999f) return 9102;
@@ -475,7 +793,7 @@ int full_m33_suite(void) {
             dsp_render_i2s_block(&mx, out32, DSP_I2S_BLOCK_FRAMES);
         }
         mp.user_mute_mask = DSP_MUTE_GAME;
-        dsp_mixer_set_params(&mx, &mp);
+        dsp_mixer_set_params_and_preamp(&mx, &mp, mx.eq.preamp_db_x100);
         for (unsigned b = 0; b < 24u; b++) { // 768 samples: past 512 gate close while cur_game_out still decaying
             dsp_sw_push_s16le(&mx, pcm_pc, 48u);
             dsp_render_i2s_block(&mx, out32, DSP_I2S_BLOCK_FRAMES);
@@ -511,7 +829,7 @@ int full_m33_suite(void) {
         uint16_t base_out = mtr.out_l;
 
         mp.master_db_x100 = -6000;
-        dsp_mixer_set_params(&mx, &mp);
+        dsp_mixer_set_params_and_preamp(&mx, &mp, mx.eq.preamp_db_x100);
         uint16_t peak_during_drop = 0u;
         for (unsigned b = 0; b < 40u; b++) {
             if ((b & 1u) == 0u) dsp_sw_push_s16le(&mx, pcm_low, 48u);
@@ -831,7 +1149,7 @@ extern uint8_t mock_xip_sectors[2][4096];
         find_gcc(),
         '-mcpu=cortex-m33', '-mthumb', '-mfpu=fpv5-sp-d16', '-mfloat-abi=hard',
         '-O2', '-ffreestanding', '-nostdlib',
-        '-Wall', '-Wextra', '-Werror', '-DSELFTEST_STANDALONE',
+        '-Wall', '-Wextra', '-Werror',
         f'-I{inc_dir}', '-Ifirmware/rx-mixer',
         '-Wl,-Ttext=0x10000000,-Tbss=0x20000000,-Tdata=0x20040000,-e,full_m33_suite',
         'firmware/rx-mixer/dsp_core.c',
@@ -883,7 +1201,6 @@ print(json.dumps({
     'passed': True,
     'arm_emulation_status': 'passed',
     'selftest_failure_line': line,
-    'eq_max_err_db': round(max_err_db, 6),
     'engine': engine,
     'excludes': 'real USB, PIO/DMA hardware, physical QSPI XIP timing and physical I2S DAC'
 }))

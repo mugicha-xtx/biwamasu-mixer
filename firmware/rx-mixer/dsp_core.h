@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#if defined(PICO_ON_DEVICE) && PICO_ON_DEVICE && !defined(SELFTEST_STANDALONE)
+#if defined(PICO_ON_DEVICE) && PICO_ON_DEVICE
 #define DSP_TIME_CRITICAL(fn) __attribute__((noinline, section(".time_critical." #fn))) fn
 #define DSP_INLINE_CRITICAL   static inline __attribute__((always_inline))
 #else
@@ -84,10 +84,6 @@ enum {
 #define DSP_EQ_Q_MIN 0.10f
 #define DSP_EQ_Q_MAX 20.0f
 #define DSP_SVF_SANITY_LIMIT 1.0e30f
-
-typedef struct {
-    float b0, b1, b2, a1, a2;
-} dsp_biquad_coeff_t;
 
 // Cytomic linear trapezoidal (TPT/ZDF) SVF coefficients: immune to low-Fc float32 cancellation.
 typedef struct {
@@ -250,23 +246,16 @@ void dsp_unlock_irq(uint32_t state);
 uint32_t dsp_crc32(const uint8_t *data, size_t len);
 float dsp_db_x100_to_linear(int32_t db_x100);
 bool dsp_float_sane(float x);
-bool dsp_biquad_stable(const dsp_biquad_coeff_t *c);
 bool dsp_svf_stable(const dsp_svf_coeff_t *c);
 bool dsp_eq_band_def_sanitize(dsp_eq_band_def_t *d);
 void dsp_eq_default_defs(dsp_eq_band_def_t defs[DSP_EQ_BANDS]);
-bool dsp_compute_rbj_biquad(const dsp_eq_band_def_t *def, dsp_biquad_coeff_t *out_coeff);
 bool dsp_compute_svf(const dsp_eq_band_def_t *def, dsp_svf_coeff_t *out_coeff);
 
 void dsp_eq_init_flat(dsp_eq_t *eq, bool enabled);
-void dsp_eq_reset_states(dsp_eq_t *eq);
-void dsp_eq_set_preamp_db_x100(dsp_eq_t *eq, int32_t preamp_db_x100);
 bool dsp_eq_set_band_def(dsp_eq_t *eq, unsigned band, const dsp_eq_band_def_t *def);
 void dsp_eq_commit_defs(dsp_eq_t *eq, int32_t preamp_db_x100, const dsp_eq_band_def_t defs[DSP_EQ_BANDS]);
-void dsp_eq_process_stereo(dsp_eq_t *eq, float *l_io, float *r_io);
 
 void dsp_mixer_init(dsp_mixer_t *m);
-void dsp_mixer_recompute_gains(dsp_mixer_t *m);
-void dsp_mixer_set_params(dsp_mixer_t *m, const dsp_params_t *p);
 void dsp_mixer_set_params_and_preamp(dsp_mixer_t *m, const dsp_params_t *p, int32_t preamp_db_x100);
 void dsp_mixer_apply_profile_atomic(dsp_mixer_t *m, const dsp_params_t *p,
                                     int32_t preamp_db_x100, const dsp_eq_band_def_t defs[DSP_EQ_BANDS],
@@ -276,7 +265,6 @@ void dsp_mixer_set_win_mute(dsp_mixer_t *m, uint8_t ch, bool muted);
 void dsp_mixer_set_win_vol_q8(dsp_mixer_t *m, uint8_t ch, int16_t vol_q8);
 void dsp_mixer_set_chat_win_mute(dsp_mixer_t *m, uint8_t ch, bool muted);
 void dsp_mixer_set_chat_win_vol_q8(dsp_mixer_t *m, uint8_t ch, int16_t vol_q8);
-void dsp_mixer_set_eq_enabled(dsp_mixer_t *m, bool enabled);
 void dsp_mixer_set_test_tone(dsp_mixer_t *m, bool enabled);
 void dsp_mixer_read_and_clear_meters(dsp_mixer_t *m, dsp_meters_t *out_meters);
 

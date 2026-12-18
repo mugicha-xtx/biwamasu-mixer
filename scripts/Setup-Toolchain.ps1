@@ -30,7 +30,10 @@ try {
     foreach ($d in $downloads) {
         $zip = Join-Path '.deps' $d[0]
         $expected = $lock.($d[0])
-        if ((Test-Path -LiteralPath $zip) -and $expected -and ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected)) {
+        if (!$expected) {
+            throw "Missing SHA-256 lock entry for $($d[0]) in $lockPath"
+        }
+        if ((Test-Path -LiteralPath $zip) -and ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected)) {
             Write-Host "Removing incomplete or corrupt $($d[0]) and downloading again..."
             Remove-Item -Force -LiteralPath $zip
         }
@@ -39,9 +42,9 @@ try {
             $part = "$zip.part"
             Invoke-WebRequest -UseBasicParsing $d[1] -OutFile $part
             Move-Item -Force -LiteralPath $part -Destination $zip
-        }
-        if (!$expected -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
-            throw "Checksum mismatch: $zip. Delete the incomplete file and retry."
+            if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
+                throw "Checksum mismatch: $zip. Delete the incomplete file and retry."
+            }
         }
         Expand-Archive -LiteralPath $zip -DestinationPath $d[2] -Force
     }

@@ -50,8 +50,7 @@ param(
     [switch]$ResetDefaults,
     [switch]$FactoryResetAll,
     [switch]$ClearClips,
-    [switch]$Bootsel,
-    [switch]$CheckOnly
+    [switch]$Bootsel
 )
 $ErrorActionPreference = 'Stop'
 
@@ -96,15 +95,6 @@ public static class BiwamasuHid {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern SafeFileHandle CreateFile(string p, uint a, uint share, IntPtr sec, uint mode, uint flags, IntPtr t);
     [DllImport("hid.dll", SetLastError = true)] static extern bool HidD_SetFeature(SafeFileHandle h, byte[] b, int n);
     [DllImport("hid.dll", SetLastError = true)] static extern bool HidD_GetFeature(SafeFileHandle h, byte[] b, int n);
-    [DllImport("hid.dll", SetLastError = true)] static extern bool HidD_GetAttributes(SafeFileHandle h, ref ATTRS a);
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct ATTRS {
-        public int size;
-        public ushort vid;
-        public ushort pid;
-        public ushort ver;
-    }
 
     [StructLayout(LayoutKind.Sequential)]
     struct IFACE {
@@ -226,14 +216,6 @@ public static class BiwamasuHid {
                 System.Threading.Thread.Sleep(5);
             }
             throw new IOException("HID page read mismatch on page " + page);
-        }
-    }
-
-    public static ushort ReadFirmwareBcd(string vidHex, string pidHex) {
-        using (SafeFileHandle chosen = OpenDevice(vidHex, pidHex)) {
-            ATTRS a = new ATTRS();
-            a.size = Marshal.SizeOf(typeof(ATTRS));
-            return HidD_GetAttributes(chosen, ref a) ? a.ver : (ushort)0;
         }
     }
 }
@@ -607,13 +589,6 @@ function Peak-ToDbfs([uint16]$peak) {
     return [Math]::Round(20.0 * [Math]::Log10([double]$peak / 32768.0), 1)
 }
 
-function Clamp-Double([double]$val, [double]$minVal, [double]$maxVal, [double]$fallback) {
-    if ([double]::IsNaN($val) -or [double]::IsInfinity($val)) { return $fallback }
-    if ($val -lt $minVal) { return $minVal }
-    if ($val -gt $maxVal) { return $maxVal }
-    return $val
-}
-
 function Clamp-TrimDbX100([double]$dbVal) {
     return Clamp-Int32 ($dbVal * 100.0) -2500 2500
 }
@@ -623,11 +598,13 @@ function Encode-Band12B($band) {
     $b[0] = switch ($band.Kind) { 'LSC' { 1 } 'HSC' { 2 } default { 0 } }
     $b[1] = if ($band.Enabled) { [byte]1 } else { [byte]0 }
     # #19: Clamp Fc/Q/Gain even on disabled bands so RX 0x42 batch validation never rejects the whole batch.
-    $gVal = Clamp-Double ([double]$band.Gain) -30.0 24.0 0.0
-    $fcVal = Clamp-Double ([double]$band.Fc) 10.0 23500.0 1000.0
+    $fcRaw = [double]$band.Fc
+    $fcVal = if ([double]::IsNaN($fcRaw) -or [double]::IsInfinity($fcRaw)) { 1000.0 } else { [Math]::Min([Math]::Max($fcRaw, 10.0), 23500.0) }
     $defQ = if ($band.Kind -eq 'PK') { 1.41 } else { 0.71 }
-    $qVal = Clamp-Double ([double]$band.Q) 0.10 20.0 $defQ
-    $gX100 = Clamp-Int32 ($gVal * 100.0) -3000 2400
+    $qRaw = [double]$band.Q
+    $qVal = if ([double]::IsNaN($qRaw) -or [double]::IsInfinity($qRaw)) { $defQ } else { [Math]::Min([Math]::Max($qRaw, 0.10), 20.0) }
+    $gRaw = [double]$band.Gain
+    $gX100 = if ([double]::IsNaN($gRaw) -or [double]::IsInfinity($gRaw)) { 0 } else { Clamp-Int32 ($gRaw * 100.0) -3000 2400 }
     [Array]::Copy([BitConverter]::GetBytes([int16]$gX100), 0, $b, 2, 2)
     [Array]::Copy([BitConverter]::GetBytes([single]$fcVal), 0, $b, 4, 4)
     [Array]::Copy([BitConverter]::GetBytes([single]$qVal), 0, $b, 8, 4)
@@ -662,17 +639,17 @@ function Decode-NullTermUtf8([byte[]]$raw, [int]$offset, [int]$maxLen) {
 function Find-ExistingRp2350BootselDevices {
     $found = New-Object System.Collections.Generic.List[string]
     try {
-        $pnp = @(Get-CimInstance -ClassName Win32_PnPEntity -Filter "PNPDeviceID LIKE '%VID_2E8A&PID_000F%'" -ErrorAction SilentlyContinue)
+        $pnp = @(Get-CimInstance -ClassName Win32_PnPEntity -Filter "PNPDeviceID LIKE '%VID_2E8A&PID_000F%'" -ErrorAction Stop)
         foreach ($d in $pnp) {
             if ($d -and $d.PNPDeviceID) { $found.Add("USB:$($d.PNPDeviceID)") }
         }
-    } catch {}
-    try {
-        $vols = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter "VolumeName = 'RP2350'" -ErrorAction SilentlyContinue)
+        $vols = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter "VolumeName = 'RP2350'" -ErrorAction Stop)
         foreach ($v in $vols) {
             if ($v -and $v.DeviceID) { $found.Add("VOL:$($v.DeviceID) (RP2350)") }
         }
-    } catch {}
+    } catch {
+        throw "Failed to query existing RP2350 BOOTSEL devices via CIM/WMI before -Bootsel: $($_.Exception.Message)"
+    }
     return $found.ToArray()
 }
 
@@ -683,97 +660,7 @@ function Assert-NoExistingRp2350Bootsel([string[]]$ExistingDevices) {
     }
 }
 
-if ($CheckOnly) {
-    $samplePeace = Join-Path $root 'presets/sample-peace.txt'
-    $parsed = if (Test-Path -LiteralPath $samplePeace) { Parse-PeaceBandDefs -Path $samplePeace } else { $null }
-
-    # #18 / #19 / P2-04 / P2-05 self-checks: disabled band clamping, shared EQ import fixture parity, and BOOTSEL guard
-    $clampedRaw = Encode-Band12B ([PSCustomObject]@{ Kind = 'PK'; Enabled = $false; Fc = 0.0; Gain = 99.0; Q = 0.0 })
-    $clampedFc = [BitConverter]::ToSingle($clampedRaw, 4)
-    $clampedQ  = [BitConverter]::ToSingle($clampedRaw, 8)
-    $clampedOk = ($clampedFc -ge 10.0 -and $clampedFc -le 23500.0 -and $clampedQ -ge 0.10 -and $clampedQ -le 20.0)
-
-    $tmpDir = Join-Path ([IO.Path]::GetTempPath()) ("biwamasu-cli-check-" + [Guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
-    $parserParityOk = $true
-    $sharedFixtureCount = 0
-    try {
-        $fGood = Join-Path $tmpDir 'good.txt'
-        [IO.File]::WriteAllText($fGood, "Device: all`nPreamp: -3.0 dB // comment`nFilter 1: ON PK Fc 1000 Hz Gain 2.0 dB Q 1.41 // note`n", [Text.UTF8Encoding]::new($false))
-        $pgGood = Parse-PeaceBandDefs -Path $fGood
-        if ($pgGood.PreampDb -ne -3.0 -or $pgGood.Bands[0].Fc -ne 1000.0) { $parserParityOk = $false }
-
-        foreach ($badCase in @(
-            @{ Name = 'bad-dev.txt'; Body = "Device: Headphones`nFilter 1: ON PK Fc 1000 Hz Gain 2.0 dB Q 1.41`n" },
-            @{ Name = 'bad-pre.txt'; Body = "Preamp -6.0 dB`nFilter 1: ON PK Fc 1000 Hz Gain 2.0 dB Q 1.41`n" },
-            @{ Name = 'bad-geq.peace'; Body = "[General]`nGraphicEQ=1`n[Frequencies]`nFrequency1=1000`n[Gains]`nGain1=3`n" },
-            @{ Name = 'bad-spk.peace'; Body = "[Speakers]`nSpeakerId0=L`n[Frequencies]`nFrequency1=1000`n[Gains]`nGain1=3`n" }
-        )) {
-            $fp = Join-Path $tmpDir $badCase.Name
-            [IO.File]::WriteAllText($fp, $badCase.Body, [Text.UTF8Encoding]::new($false))
-            $threw = $false
-            try { $null = Parse-PeaceBandDefs -Path $fp } catch { $threw = $true }
-            if (-not $threw) { $parserParityOk = $false }
-        }
-
-        $sharedPath = Join-Path $root 'tests/eq_import_cases.json'
-        if (Test-Path -LiteralPath $sharedPath) {
-            $shared = Get-Content -Raw -Encoding UTF8 -LiteralPath $sharedPath | ConvertFrom-Json
-            foreach ($vc in $shared.valid) {
-                $ext = if ($vc.isIni) { '.peace' } else { '.txt' }
-                $fp = Join-Path $tmpDir ("valid_" + $vc.name + $ext)
-                [IO.File]::WriteAllText($fp, [string]$vc.body, [Text.UTF8Encoding]::new($false))
-                $res = Parse-PeaceBandDefs -Path $fp
-                if ([Math]::Abs($res.PreampDb - [double]$vc.preampDb) -gt 0.01) { $parserParityOk = $false }
-                for ($bi = 0; $bi -lt $vc.expectBands.Count; $bi++) {
-                    $eb = $vc.expectBands[$bi]
-                    $gb = $res.Bands[$bi]
-                    if ($gb.Kind -ne $eb.kind -or $gb.Enabled -ne [bool]$eb.enabled) { $parserParityOk = $false }
-                    if ([Math]::Abs($gb.Fc - [double]$eb.fc) -gt [double]$eb.fcTol) { $parserParityOk = $false }
-                    if ([Math]::Abs($gb.Gain - [double]$eb.gain) -gt 0.01) { $parserParityOk = $false }
-                    if ([Math]::Abs($gb.Q - [double]$eb.q) -gt [double]$eb.qTol) { $parserParityOk = $false }
-                }
-                $sharedFixtureCount++
-            }
-            foreach ($ic in $shared.invalid) {
-                $ext = if ($ic.isIni) { '.peace' } else { '.txt' }
-                $fp = Join-Path $tmpDir ("invalid_" + $ic.name + $ext)
-                [IO.File]::WriteAllText($fp, [string]$ic.body, [Text.UTF8Encoding]::new($false))
-                $threw = $false
-                try { $null = Parse-PeaceBandDefs -Path $fp } catch { $threw = $true }
-                if (-not $threw) { $parserParityOk = $false }
-                $sharedFixtureCount++
-            }
-        }
-    } finally {
-        Remove-Item -Recurse -Force -LiteralPath $tmpDir -ErrorAction SilentlyContinue
-    }
-
-    $bootselGuardOk = $true
-    try { Assert-NoExistingRp2350Bootsel @() } catch { $bootselGuardOk = $false }
-    $bootselBlocked = $false
-    try { Assert-NoExistingRp2350Bootsel @('USB:USB\VID_2E8A&PID_000F\0001') } catch { $bootselBlocked = $true }
-    if (-not $bootselBlocked) { $bootselGuardOk = $false }
-
-    $trimClampOk = ((Clamp-TrimDbX100 -60.0) -eq -2500) -and ((Clamp-TrimDbX100 -25.0) -eq -2500) -and ((Clamp-TrimDbX100 25.0) -eq 2500) -and ((Clamp-TrimDbX100 30.0) -eq 2500)
-
-    $passed = ($null -ne ('BiwamasuHid' -as [type])) -and ($null -ne $parsed) -and $clampedOk -and $parserParityOk -and $trimClampOk -and $bootselGuardOk
-    [ordered]@{
-        CheckOnlyPassed = $passed
-        HidClassCompiled = ($null -ne ('BiwamasuHid' -as [type]))
-        SamplePeaceLoaded = ($null -ne $parsed)
-        DisabledBandClampOk = $clampedOk
-        ParserParityOk = $parserParityOk
-        SharedEqFixtures = $sharedFixtureCount
-        BootselGuardOk = $bootselGuardOk
-        TrimClampOk = $trimClampOk
-        SamplePreampDb = if ($parsed) { $parsed.PreampDb } else { $null }
-        SampleBandCount = if ($parsed) { $parsed.Bands.Count } else { 0 }
-        TargetUsbVid = "0x$vidHex"
-        TargetUsbPid = "0x$pidHex"
-    } | ConvertTo-Json -Depth 3
-    exit $(if ($passed) { 0 } else { 1 })
-}
+if ($MyInvocation.InvocationName -eq '.') { return }
 
 if ($vidHex -eq '0000' -or $pidHex -eq '0000') {
     throw 'USB VID/PID in include/usb_ids.h is still 0x0000. Configure your official IDs in include/usb_ids.h, or pass -DevTestIds (or -UsbVid / -UsbPid) when testing development firmware.'
@@ -1065,8 +952,7 @@ if ($TestTone -eq 'On' -and $TestToneSeconds -gt 0) {
 }
 $p1  = Read-PageWithRetry 1
 $p11 = Read-PageWithRetry 11
-$p12 = $null
-try { $p12 = Read-PageWithRetry 12 2 20 } catch {}
+$p12 = Read-PageWithRetry 12
 
 $stFlags  = $p0[7]
 $slotByte = $p0[8]
@@ -1143,13 +1029,13 @@ $outObj = [ordered]@{
         ChatUnderflows      = [BitConverter]::ToUInt32($p11, 45)
         I2sIsrMaxUs         = [BitConverter]::ToUInt32($p1, 53)
         MainLoopMaxUs       = [BitConverter]::ToUInt32($p1, 57)
-        MicDiscardedFrames  = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 9) } else { $null }
-        MicMissingFrames    = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 13) } else { $null }
-        MicOverflows        = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 17) } else { $null }
-        FlashStallMaxUs     = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 21) } else { $null }
-        FlashCaptureDrops   = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 25) } else { $null }
-        UartDmaOverruns     = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 29) } else { $null }
-        I2sDeadlineMisses   = if ($null -ne $p12) { [BitConverter]::ToUInt32($p12, 33) } else { $null }
+        MicDiscardedFrames  = [BitConverter]::ToUInt32($p12, 9)
+        MicMissingFrames    = [BitConverter]::ToUInt32($p12, 13)
+        MicOverflows        = [BitConverter]::ToUInt32($p12, 17)
+        FlashStallMaxUs     = [BitConverter]::ToUInt32($p12, 21)
+        FlashCaptureDrops   = [BitConverter]::ToUInt32($p12, 25)
+        UartDmaOverruns     = [BitConverter]::ToUInt32($p12, 29)
+        I2sDeadlineMisses   = [BitConverter]::ToUInt32($p12, 33)
         TestToneOn          = (($slotByte -band 0x40) -ne 0)
     }
 }

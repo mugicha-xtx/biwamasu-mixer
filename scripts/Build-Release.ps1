@@ -160,8 +160,6 @@ try {
     if ($headerHasIds) { $cleanArgs += '--allow-configured-usb-ids' }
     & $python "$posixRoot/tests/verify_release_clean.py" @cleanArgs
     if ($LASTEXITCODE) { throw 'verify_release_clean.py failed' }
-    $null = & (Join-Path $root 'scripts/Control-BiwamasuMixer.ps1') -DevTestIds -CheckOnly
-    if ($LASTEXITCODE) { throw 'Control-BiwamasuMixer.ps1 -CheckOnly failed' }
 
     $cmakeDefs = @(
         "-DPICO_SDK_PATH=$picoSdkDir",

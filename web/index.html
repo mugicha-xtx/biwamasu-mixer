@@ -691,12 +691,12 @@ details.wf-details[open] > summary {
   <div class="workspace-grid">
     <!-- Left Vertical Settings Tab List -->
     <nav class="side-tabs" id="sideTabNav">
-      <button type="button" class="side-tab-btn active" id="tabBtnMixer" data-tab="mixer" data-i18n="tab_mixer">音量・ミキサー</button>
-      <button type="button" class="side-tab-btn" id="tabBtnEq" data-tab="eq" data-i18n="tab_eq">イコライザー</button>
-      <button type="button" class="side-tab-btn" id="tabBtnProfiles" data-tab="profiles" data-i18n="tab_profiles">プロファイル管理</button>
-      <button type="button" class="side-tab-btn" id="tabBtnDiag" data-tab="diag" data-i18n="tab_diag">動作チェック</button>
-      <button type="button" class="side-tab-btn" id="tabBtnFlash" data-tab="flash" data-i18n="tab_flash">ファームウェア更新</button>
-      <button type="button" class="side-tab-btn" id="tabBtnHelp" data-tab="help" data-i18n="tab_help">使い方・ヘルプ</button>
+      <button type="button" class="side-tab-btn active" id="tabBtnMixer" data-i18n="tab_mixer">音量・ミキサー</button>
+      <button type="button" class="side-tab-btn" id="tabBtnEq" data-i18n="tab_eq">イコライザー</button>
+      <button type="button" class="side-tab-btn" id="tabBtnProfiles" data-i18n="tab_profiles">プロファイル管理</button>
+      <button type="button" class="side-tab-btn" id="tabBtnDiag" data-i18n="tab_diag">動作チェック</button>
+      <button type="button" class="side-tab-btn" id="tabBtnFlash" data-i18n="tab_flash">ファームウェア更新</button>
+      <button type="button" class="side-tab-btn" id="tabBtnHelp" data-i18n="tab_help">使い方・ヘルプ</button>
     </nav>
 
     <!-- Right Tab Content Area -->
@@ -1294,7 +1294,7 @@ details.wf-details[open] > summary {
     winMuteFlags: 0,
     rxBcd: 0,
     txBcd: 0,
-    links: { rxOk: false, txOk: false, txMicEn: false, swMic: false, micStreaming: false, obs: false, spk: false, chat: false },
+    links: { rxOk: false, txOk: false, swMic: false, micStreaming: false, obs: false },
     clips: 0,
     saves: 0,
     lastSelftestLine: 0,
@@ -1522,9 +1522,6 @@ details.wf-details[open] > summary {
       this.ticks = opts.ticks;
       this.hasDangerZone = !!opts.hasDangerZone;
       this.pageStepDb = opts.pageStepDb || 3.0;
-      // 表示範囲(minDb..maxDb)と揃えた入力範囲（必要時は別指定も可能）
-      this.valueMinDb = opts.valueMinDb !== undefined ? opts.valueMinDb : opts.minDb;
-      this.valueMaxDb = opts.valueMaxDb !== undefined ? opts.valueMaxDb : opts.maxDb;
       this.dangerThreshold = 0.0;
       this.value = opts.defaultDb;
       this.enabled = false;
@@ -1605,7 +1602,7 @@ details.wf-details[open] > summary {
     }
 
     setValueFromUser(db) {
-      const v = clamp(db, this.valueMinDb, this.valueMaxDb);
+      const v = clamp(db, this.minDb, this.maxDb);
       this.value = v;
       this.draw();
       if (this.onChange) this.onChange(v);
@@ -2237,16 +2234,12 @@ details.wf-details[open] > summary {
     const st = dv.getUint8(6);
     const sb = dv.getUint8(7);
     const ext = dv.getUint8(62);
-    const txSt = dv.getUint16(42, true);
 
     state.links.obs          = (st & 1) !== 0;
-    state.links.spk          = (st & 2) !== 0;
-    state.links.chat         = (st & 4) !== 0;
     state.links.rxOk         = (st & 8) !== 0;
     state.links.txOk         = (st & 16) !== 0;
     state.links.swMic        = (st & 32) !== 0;
     state.links.micStreaming = ((ext >> 6) & 1) !== 0;
-    state.links.txMicEn      = state.links.rxOk && ((txSt & 0x0400) !== 0);
     const devSlot = sb & 7;
     const externalSlotChange = !guard && !syncInputs && devSlot !== state.activeSlot;
     if (!guard) {
@@ -2641,15 +2634,15 @@ details.wf-details[open] > summary {
   }
 
   function isRxMixerHid(d) {
-    if (d && Array.isArray(d.collections) && d.collections.some(c => c.usagePage === HID_USAGE_PAGE && c.usage === RX_HID_USAGE)) {
-      return true;
+    if (d && Array.isArray(d.collections) && d.collections.length > 0) {
+      return d.collections.some(c => c.usagePage === HID_USAGE_PAGE && c.usage === RX_HID_USAGE);
     }
     return (d && d.productName || '') === 'Biwamasu Mixer';
   }
 
   function isTxBridgeHid(d) {
-    if (d && Array.isArray(d.collections) && d.collections.some(c => c.usagePage === HID_USAGE_PAGE && c.usage === TX_HID_USAGE)) {
-      return true;
+    if (d && Array.isArray(d.collections) && d.collections.length > 0) {
+      return d.collections.some(c => c.usagePage === HID_USAGE_PAGE && c.usage === TX_HID_USAGE);
     }
     return (d && d.productName || '') === 'Biwamasu Mixer TX';
   }
@@ -2761,7 +2754,12 @@ details.wf-details[open] > summary {
       alert((state.lang === 'ja' ? 'ミキサーへの接続に失敗しました: ' : 'Failed to connect to mixer: ') + (err && err.message ? err.message : String(err)));
     });
   });
-  $('btnReload').addEventListener('click', () => { syncFullDeviceState().catch(() => {}); });
+  $('btnReload').addEventListener('click', () => {
+    if (!state.dev) return;
+    syncFullDeviceState().catch((err) => {
+      alert((state.lang === 'ja' ? '本体の設定再読込に失敗しました: ' : 'Failed to reload mixer settings: ') + (err && err.message ? err.message : String(err)));
+    });
+  });
   $('miDisconnect').addEventListener('click', disconnectMixer);
 
   if (!isFramed && ('hid' in navigator)) {
@@ -2998,7 +2996,7 @@ details.wf-details[open] > summary {
       const v = clamp(Math.round(parsed * 10) / 10, minV, maxV);
       state[key] = v;
       el.value = v.toFixed(1);
-      sliderObj.value = clamp(v, sliderObj.valueMinDb, sliderObj.valueMaxDb);
+      sliderObj.value = v;
       redrawAllSliders();
       scheduleParamsSend();
     });
@@ -3154,10 +3152,17 @@ details.wf-details[open] > summary {
   // Test Tone, Clip Reset, Save, Revert, Reset
   async function toggleTestTone() {
     if (!state.dev) return;
-    state.testTone = !state.testTone;
+    const prev = state.testTone;
+    const desired = !prev;
+    state.testTone = desired;
     updateStatusUi();
-    const cmd = [0x20, state.testTone ? 1 : 0];
-    try { await trackedSend(() => sendHidCmd(cmd)); } catch (_) {}
+    try {
+      await trackedSend(() => sendHidCmd([0x20, desired ? 1 : 0]));
+    } catch (err) {
+      state.testTone = prev;
+      updateStatusUi();
+      alert((state.lang === 'ja' ? 'テスト音の切替に失敗しました: ' : 'Failed to toggle test tone: ') + (err && err.message ? err.message : String(err)));
+    }
   }
   $('btnTestTone').addEventListener('click', toggleTestTone);
 
@@ -3281,8 +3286,7 @@ details.wf-details[open] > summary {
     const target = clamp(state.saveTargetSlot, 0, 5);
     const rawEntered = ($('inpSaveName').value || '').trim();
     const storeName = (!rawEntered || isDefaultSlotLabel(rawEntered, target)) ? `Profile ${target + 1}` : rawEntered;
-    const { bytes: enc } = truncateUtf8Bytes(storeName, 31);
-    const expectedName = new TextDecoder('utf-8').decode(enc);
+    const { text: expectedName, bytes: enc } = truncateUtf8Bytes(storeName, 31);
     try {
       // One lock hold: flush ALL unsent edits (E-02), take a fresh save counter, then send 'save slot + name' atomically.
       const { beforeSaves, opTag } = await withHidLock(async () => {
@@ -3467,8 +3471,7 @@ details.wf-details[open] > summary {
     if (!confirmIfRecordingForFlash()) return;
     state.saveBusy = true;
     setControlsEnabled(true);
-    const { bytes: enc } = truncateUtf8Bytes(clean, 31);
-    const expectedName = new TextDecoder('utf-8').decode(enc);
+    const { text: expectedName, bytes: enc } = truncateUtf8Bytes(clean, 31);
     // Explicit slot index (also for the active slot): the firmware persists the name immediately.
     const cmd = new Uint8Array(2 + enc.length);
     cmd[0] = 0x31;
@@ -4232,10 +4235,6 @@ details.wf-details[open] > summary {
     };
   }
 
-  function parseUf2ToSectors(arrayBuf) {
-    return parseUf2Image(arrayBuf).sectors;
-  }
-
   const USB_TIMEOUT_MS = 5000;
   let picobootToken = 1;
   function makePicobootCmd(cmdId, cmdSize, transferLen, argsBuilder) {
@@ -4292,7 +4291,7 @@ details.wf-details[open] > summary {
   async function listPairedRp2350Boot() {
     if (!('usb' in navigator)) return [];
     const devs = await navigator.usb.getDevices();
-    return devs.filter(d => d.vendorId === 0x2e8a && (d.productId === 0x000f || d.productId === 0x0003));
+    return devs.filter(d => d.vendorId === 0x2e8a && d.productId === 0x000f);
   }
 
   let bootselRoleHint = null;
@@ -4373,6 +4372,11 @@ details.wf-details[open] > summary {
         ? 'Flash 消去開始後に中断されたため、未書き込みのまま通常モードへ戻すことはできません。「手順の続き」から再書き込みを完了してください。'
         : 'Flash erase already started; cannot cancel back to the previous firmware. Click "Continue" to finish reflashing.');
     }
+    if (usb.productId !== 0x000f) {
+      throw new Error(ja
+        ? 'RP2350 Boot 以外のデバイスが選ばれました。Pico 2 H (RP2350) を選んでください。'
+        : 'Selected USB device is not an RP2350 Boot device.');
+    }
     await withTimeout(usb.open(), USB_TIMEOUT_MS, 'usb.open');
     try {
       if (!usb.configuration) await withTimeout(usb.selectConfiguration(1), USB_TIMEOUT_MS, 'usb.selectConfiguration');
@@ -4380,20 +4384,12 @@ details.wf-details[open] > summary {
       await withTimeout(usb.claimInterface(pbItf), USB_TIMEOUT_MS, 'usb.claimInterface');
       await withTimeout(usb.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: 0x41, value: 0, index: pbItf }), USB_TIMEOUT_MS, 'usb.controlTransferOut');
       await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x01, 1, 0, dv => dv.setUint8(16, 2)));
-      if (usb.productId === 0x0003) {
-        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x02, 12, 0, dv => {
-          dv.setUint32(16, 0, true);
-          dv.setUint32(20, 0, true);
-          dv.setUint32(24, 150, true);
-        }));
-      } else {
-        await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x0a, 16, 0, dv => {
-          dv.setUint32(16, 0x10, true);
-          dv.setUint32(20, 150, true);
-          dv.setUint32(24, 0, true);
-          dv.setUint32(28, 0, true);
-        }));
-      }
+      await runPicobootCmd(usb, epOut, epIn, makePicobootCmd(0x0a, 16, 0, dv => {
+        dv.setUint32(16, 0x10, true);
+        dv.setUint32(20, 150, true);
+        dv.setUint32(24, 0, true);
+        dv.setUint32(28, 0, true);
+      }));
     } finally {
       try { await withTimeout(usb.close(), 2000, 'usb.close'); } catch (_) {}
     }
@@ -4483,7 +4479,7 @@ details.wf-details[open] > summary {
           ? '通常モードへ戻す「RP2350 Boot」を一覧から選んで「接続」を押してください...'
           : 'Select "RP2350 Boot" in the browser popup to reboot back to normal mode...', false);
         usb = await navigator.usb.requestDevice({
-          filters: [{ vendorId: 0x2e8a, productId: 0x000f }, { vendorId: 0x2e8a, productId: 0x0003 }]
+          filters: [{ vendorId: 0x2e8a, productId: 0x000f }]
         });
       }
       await rebootPicobootDeviceNormal(usb, bootselRoleHint || (pendingUsbFlash && pendingUsbFlash.roleLabel));
@@ -4538,10 +4534,10 @@ details.wf-details[open] > summary {
 
   async function executePicobootSectors(usb, sectors, roleLabel) {
     const ja = state.lang === 'ja';
-    if (usb.productId === 0x0003) {
+    if (usb.productId !== 0x000f) {
       throw new Error(ja
-        ? '初代 Raspberry Pi Pico (RP2040) が繋がっています。このミキサーには「Pico 2 H (RP2350)」を使ってください。'
-        : 'Original Raspberry Pi Pico (RP2040) detected. Biwamasu Mixer requires Pico 2 H (RP2350).');
+        ? 'RP2350 Boot 以外のデバイスが繋がっています。このミキサーには「Pico 2 H (RP2350)」を使ってください。'
+        : 'Non-RP2350 Boot USB device detected. Biwamasu Mixer requires Pico 2 H (RP2350).');
     }
     // #12 / P1-04: Track whether Flash erase has begun; preserve retry controls until verification + reboot succeeds.
     pendingUsbFlash = { sectors, roleLabel, eraseStarted: flashEraseStarted };
@@ -4704,24 +4700,24 @@ details.wf-details[open] > summary {
     }
   }
 
-  async function flashViaWebUsb(uf2ArrayBuffer, roleLabel) {
+  async function flashViaWebUsb(uf2Input, roleLabel) {
     const ja = state.lang === 'ja';
     if (isFramed || !('usb' in navigator)) {
       throw new Error(ja
         ? 'このブラウザは自動書き込み (WebUSB) に対応していません。下の「手動で書き換える場合」から書き換えてください。'
         : 'WebUSB is not supported in this browser. Use "Manual Update" below instead.');
     }
-    const { sectors, detectedRole } = parseUf2Image(uf2ArrayBuffer);
+    const { sectors, detectedRole } = (uf2Input && Array.isArray(uf2Input.sectors))
+      ? uf2Input
+      : parseUf2Image(uf2Input);
     // C-02: Require a recognized Biwamasu Mixer firmware role (RX or TX) matching the selected target.
     if (!detectedRole) {
       throw new Error(ja
         ? 'この .uf2 ファイルは Biwamasu Mixer 用のファームウェアと判別できないため書き込みを拒否しました。'
         : 'Refusing to flash an unrecognized .uf2 image (missing Biwamasu Mixer RX/TX role signature).');
     }
-    let effRole = roleLabel;
-    if (effRole === 'AUTO') {
-      effRole = detectedRole;
-    } else if (effRole !== detectedRole) {
+    const effRole = roleLabel === 'AUTO' ? detectedRole : roleLabel;
+    if (effRole !== detectedRole) {
       throw new Error(ja
         ? `選んだ .uf2 ファイルは「${detectedRole === 'TX' ? 'Switch2側（Pico①）' : 'PC側（Pico②）'}用」です。書き込み先の基板と一致していません。`
         : `This .uf2 image is for ${detectedRole === 'TX' ? 'Switch 2 side (Pico 1)' : 'PC side (Pico 2)'}, which does not match the selected target.`);
@@ -4842,7 +4838,7 @@ details.wf-details[open] > summary {
       try {
         logFw(ja ? '出てきた一覧から書き込み先の「RP2350 Boot」を選んで「接続」を押してください...' : 'Select "RP2350 Boot" in the browser popup and click Connect...', false);
         usb = await navigator.usb.requestDevice({
-          filters: [{ vendorId: 0x2e8a, productId: 0x000f }, { vendorId: 0x2e8a, productId: 0x0003 }]
+          filters: [{ vendorId: 0x2e8a, productId: 0x000f }]
         });
       } catch (err) {
         if (err && (err.name === 'SecurityError' || err.name === 'InvalidAccessError')) {
@@ -4882,7 +4878,7 @@ details.wf-details[open] > summary {
     const ja = state.lang === 'ja';
     try {
       const usb = await navigator.usb.requestDevice({
-        filters: [{ vendorId: 0x2e8a, productId: 0x000f }, { vendorId: 0x2e8a, productId: 0x0003 }]
+        filters: [{ vendorId: 0x2e8a, productId: 0x000f }]
       });
       await executePicobootSectors(usb, pendingUsbFlash.sectors, pendingUsbFlash.roleLabel);
     } catch (err) {
@@ -4968,7 +4964,7 @@ details.wf-details[open] > summary {
     try {
       const buf = await fetchSameOriginUf2('biwamasu-mixer-rx.uf2');
       if (mySeq !== flashPrepSeq || state.flashBusy || $('modalFlashConfirm').classList.contains('open')) return;
-      parseUf2Image(buf);
+      const parsed = parseUf2Image(buf);
       const latestStr = formatBcd(LATEST_FW_BCD);
       const connected = !!(state.dev && state.dev.opened);
       const alreadyLatest = connected && state.rxBcd >= LATEST_FW_BCD;
@@ -4985,7 +4981,7 @@ details.wf-details[open] > summary {
           ? '・書き込み中は数秒間だけ音が止まり、基板が書き込みモードに切り替わります。（Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です）\n・初回のみブラウザ上部にデバイスの接続許可が出ます。一覧から「RP2350 Boot」を選んで「接続」を押してください。\n・ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。消去開始前にやめた場合はボタンで通常モードへ戻せます（消去開始後に中断した場合は再書き込みで復旧してください）。'
           : '- Audio pauses briefly while the board enters flash mode. (Ignore any "RP2350" folder window that opens automatically.)\n- On the first update, select "RP2350 Boot" in your browser\'s device popup and click Connect.\n- Saved Profiles 1-6 remain intact. Before Flash erase begins you can cancel back to normal mode (if interrupted after erase starts, reflash to recover).',
         actionLabel: alreadyLatest ? (ja ? '再書き込みを開始' : 'Reinstall Now') : (ja ? '書き込みを開始する' : 'Start Write'),
-        onConfirm: () => flashViaWebUsb(buf, 'RX')
+        onConfirm: () => flashViaWebUsb(parsed, 'RX')
       });
     } catch (err) { logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true); }
   });
@@ -4997,7 +4993,7 @@ details.wf-details[open] > summary {
     try {
       const buf = await fetchSameOriginUf2('biwamasu-mixer-tx.uf2');
       if (mySeq !== flashPrepSeq || state.flashBusy || $('modalFlashConfirm').classList.contains('open')) return;
-      parseUf2Image(buf);
+      const parsed = parseUf2Image(buf);
       const latestStr = formatBcd(LATEST_FW_BCD);
       const connected = !!(state.dev && state.dev.opened);
       const alreadyLatest = connected && state.txBcd >= LATEST_FW_BCD;
@@ -5014,7 +5010,7 @@ details.wf-details[open] > summary {
           ? '・先に Switch2側（Pico①）のUSBケーブルをSwitch2ドックから抜いて、一時的にPCへ繋いでください。\n・初回のみブラウザ上部に「Biwamasu Mixer TX」と「RP2350 Boot」の接続許可が順に出るので、それぞれ選んで「接続」を押してください。（Windowsの「RP2350」フォルダが自動で開いてもそのままで大丈夫です）\n・書き込み完了後、Pico① のUSBケーブルをSwitch2ドックへ戻してください。'
           : '- First move Pico 1\'s USB cable from the Switch 2 dock to your PC.\n- On the first update, select "Biwamasu Mixer TX" and then "RP2350 Boot" when prompted by the browser. (Ignore any "RP2350" folder window that opens.)\n- After completion, plug Pico 1 back into the Switch 2 dock.',
         actionLabel: alreadyLatest ? (ja ? '再書き込みを開始' : 'Reinstall Now') : (ja ? '書き込みを開始する' : 'Start Write'),
-        onConfirm: () => flashViaWebUsb(buf, 'TX')
+        onConfirm: () => flashViaWebUsb(parsed, 'TX')
       });
     } catch (err) { logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true); }
   });
@@ -5044,7 +5040,8 @@ details.wf-details[open] > summary {
     try {
       const buf = await f.arrayBuffer();
       if (mySeq !== flashPrepSeq || state.flashBusy || $('modalFlashConfirm').classList.contains('open')) return;
-      const { detectedRole } = parseUf2Image(buf);
+      const parsed = parseUf2Image(buf);
+      const { detectedRole } = parsed;
       if (!detectedRole) {
         throw new Error(ja
           ? 'この .uf2 ファイルは Biwamasu Mixer 用のファームウェアと判別できないため書き込みを拒否しました。'
@@ -5062,7 +5059,7 @@ details.wf-details[open] > summary {
           ? '・書き込み中は数秒間だけ音が止まり、基板が書き込みモードに切り替わります。（Switch2側用の場合は先にPico①をPCへ繋いでください）\n・ブラウザ上部に接続許可が出たら「RP2350 Boot」を選んで「接続」を押してください。\n・消去開始前にやめた場合は「書き込まずに通常モードへ戻す」で復帰できます（消去開始後に中断した場合は再書き込みで復旧してください）。'
           : '- Audio pauses briefly while the target board switches to flash mode. (Connect Pico 1 to PC first if writing TX firmware.)\n- Select "RP2350 Boot" in the browser popup if prompted.\n- Before Flash erase begins you can cancel back to normal mode (if interrupted after erase starts, reflash to recover).',
         actionLabel: ja ? '書き込みを開始する' : 'Start Write',
-        onConfirm: () => flashViaWebUsb(buf, 'AUTO')
+        onConfirm: () => flashViaWebUsb(parsed, detectedRole)
       });
     } catch (err) { logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true); }
   });

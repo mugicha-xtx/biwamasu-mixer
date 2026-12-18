@@ -45,11 +45,14 @@ with tempfile.TemporaryDirectory(prefix='biwamasu-tx-core-') as tmp_dir:
     harness_c.write_text('''
 #include <stddef.h>
 #include "bridge_core.h"
+#include "dsp_core.h"
 
 void *memcpy(void *d,const void *s,size_t n){unsigned char *a=d;const unsigned char *b=s;while(n--)*a++=*b++;return d;}
 void *memset(void *d,int c,size_t n){unsigned char *a=d;while(n--)*a++=(unsigned char)c;return d;}
 void *memmove(void *d,const void *s,size_t n){unsigned char *a=d;const unsigned char *b=s;if(a<b){for(size_t i=0;i<n;i++)a[i]=b[i];}else{while(n){--n;a[n]=b[n];}}return d;}
 int memcmp(const void *a,const void *b,size_t n){const unsigned char *x=a,*y=b;while(n--){if(*x!=*y)return *x-*y;++x;++y;}return 0;}
+void dsp_lock_irq(uint32_t *s){*s=0;}
+void dsp_unlock_irq(uint32_t s){(void)s;}
 
 static bridge_mic_parser_t g_parser;
 static bridge_mic_ring_t g_ring;
@@ -57,8 +60,10 @@ static bridge_mic_ring_t g_ring;
 static void on_pkt(const bridge_mic_pkt_t *p, void *ctx) {
     unsigned *cnt = (unsigned *)ctx;
     (*cnt)++;
-    if (p->type == 1u) {
-        bridge_mic_ring_push_unlocked(&g_ring, p->pcm, p->size);
+    if (p->type == 1u && p->size > 0u) {
+        bridge_mic_ring_push_seq_unlocked(&g_ring, p->seq, p->pcm, p->size);
+    } else if (p->type == 2u) {
+        bridge_mic_ring_note_ctrl_seq_unlocked(&g_ring, p->seq, (p->flags & 2u) != 0u);
     }
     if (p->flags & 2u) {
         g_ring.ended = true;
@@ -68,17 +73,21 @@ static void on_pkt(const bridge_mic_pkt_t *p, void *ctx) {
 #define CHECK(cond) do { if (!(cond)) return (uint32_t)__LINE__; } while (0)
 
 uint32_t tx_core_selftest(void) {
+    volatile uint32_t *cpacr = (volatile uint32_t *)0xE000ED88u;
+    *cpacr |= (0xFu << 20);
+    __asm volatile ("dsb\\nisb" ::: "memory");
+
     // 1. IEEE CRC32 check
     const uint8_t vec[] = "123456789";
     CHECK(bridge_crc(vec, 9u) == 0xcbf43926u);
 
-    // 2. Heartbeat packet (20 bytes total, zero PCM)
+    // 2. Cross-MCU S2MIC001 heartbeat (RX dsp_s2mic_encode -> TX bridge_mic_feed)
     bridge_mic_parser_reset(&g_parser);
     bridge_mic_ring_init(&g_ring);
     g_ring.active = true;
 
     uint8_t wire[128];
-    unsigned hb_len = bridge_mic_encode(wire, 2u, BRIDGE_MIC_FLAG_CFG_VALID | BRIDGE_MIC_FLAG_USB_ENABLE, 1u, NULL, 0u);
+    unsigned hb_len = dsp_s2mic_encode(wire, 2u, BRIDGE_MIC_FLAG_CFG_VALID | BRIDGE_MIC_FLAG_USB_ENABLE, 1u, NULL, 0u);
     CHECK(hb_len == 20u);
     unsigned cb_count = 0;
     bridge_mic_feed(&g_parser, wire, hb_len, on_pkt, &cb_count);
@@ -92,7 +101,7 @@ uint32_t tx_core_selftest(void) {
         pcm[i * 2u] = (uint8_t)s;
         pcm[i * 2u + 1u] = (uint8_t)((uint16_t)s >> 8);
     }
-    unsigned a_len = bridge_mic_encode(wire, 1u, 1u, 2u, pcm, 96u);
+    unsigned a_len = dsp_s2mic_encode(wire, 1u, 1u, 2u, pcm, 96u);
     CHECK(a_len == 116u);
     wire[25] ^= 0x55u;
     bridge_mic_feed(&g_parser, wire, a_len, on_pkt, &cb_count);
@@ -108,7 +117,7 @@ uint32_t tx_core_selftest(void) {
 
     // 5. Feed 3 valid 48-sample mono packets (144 samples > 96 prime) -> adaptive 49-sample output
     for (unsigned k = 0; k < 3u; k++) {
-        a_len = bridge_mic_encode(wire, 1u, 1u, (uint16_t)(10u + k), pcm, 96u);
+        a_len = dsp_s2mic_encode(wire, 1u, 1u, (uint16_t)(10u + k), pcm, 96u);
         bridge_mic_feed(&g_parser, wire, a_len, on_pkt, &cb_count);
     }
     CHECK(g_parser.audio_pkts == 3u);
@@ -134,7 +143,7 @@ uint32_t tx_core_selftest(void) {
     bridge_mic_ring_init(&g_ring);
     g_ring.active = true;
     for (unsigned k = 0; k < 3u; k++) {
-        a_len = bridge_mic_encode(wire, 1u, 1u, (uint16_t)(30u + k), pcm, 96u);
+        a_len = dsp_s2mic_encode(wire, 1u, 1u, (uint16_t)(30u + k), pcm, 96u);
         bridge_mic_feed(&g_parser, wire, a_len, on_pkt, &cb_count);
     }
     CHECK(bridge_mic_ring_level(&g_ring) == 144u);
@@ -200,11 +209,13 @@ uint32_t tx_core_selftest(void) {
 
     subprocess.run([
         find_gcc(),
-        '-mcpu=cortex-m33', '-mfloat-abi=soft', '-mthumb', '-Os', '-ffreestanding', '-fno-builtin', '-nostdlib',
+        '-mcpu=cortex-m33', '-mthumb', '-mfpu=fpv5-sp-d16', '-mfloat-abi=hard',
+        '-Os', '-ffreestanding', '-fno-builtin', '-nostdlib',
         '-Wall', '-Wextra', '-Werror',
-        '-Ifirmware/tx-bridge',
+        '-Ifirmware/tx-bridge', '-Ifirmware/rx-mixer',
         '-Wl,-Ttext=0x10000000,-Tbss=0x20000000,-Tdata=0x20040000,-e,tx_core_selftest',
         'firmware/tx-bridge/bridge_core.c',
+        'firmware/rx-mixer/dsp_core.c',
         str(harness_c),
         '-lgcc', '-o', str(elf_path)
     ], cwd=root, check=True)
@@ -214,14 +225,16 @@ uint32_t tx_core_selftest(void) {
         sys.path.insert(0, str(uc_path))
     import unicorn
     from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS
-    from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0
+    from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_CPU_ARM_CORTEX_M33
 
     elf = elf_path.read_bytes()
     entry, phoff = struct.unpack_from('<II', elf, 24)
     phsize, phcount = struct.unpack_from('<HH', elf, 42)
     cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
+    cpu.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M33)
     cpu.mem_map(0x10000000, 0x40000)
     cpu.mem_map(0x20000000, 0x80000)
+    cpu.mem_map(0xE000E000, 0x2000)
     for i in range(phcount):
         kind, offset, addr, _, size, _, _, _ = struct.unpack_from('<8I', elf, phoff + i * phsize)
         if kind == 1 and size:

@@ -346,14 +346,6 @@ bool flash_cfg_save_store_ex(pack_profile_store_t *store, bool *out_did_write) {
     return true;
 }
 
-bool flash_cfg_save_store(pack_profile_store_t *store) {
-    return flash_cfg_save_store_ex(store, NULL);
-}
-
-bool flash_cfg_save_slot(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer) {
-    return flash_cfg_save_slot_named(store, slot, mixer, NULL);
-}
-
 bool flash_cfg_save_slot_named_ex(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer,
                                   const char *name_override, bool *out_did_write) {
     if (out_did_write) *out_did_write = false;
@@ -378,8 +370,4 @@ bool flash_cfg_save_slot_named_ex(pack_profile_store_t *store, uint8_t slot, con
     }
     *store = cand;
     return true;
-}
-
-bool flash_cfg_save_slot_named(pack_profile_store_t *store, uint8_t slot, const dsp_mixer_t *mixer, const char *name_override) {
-    return flash_cfg_save_slot_named_ex(store, slot, mixer, name_override, NULL);
 }

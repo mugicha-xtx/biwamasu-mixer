@@ -616,7 +616,6 @@ bool tud_audio_set_req_entity_cb(uint8_t port, const tusb_control_request_t *r, 
     return false;
 }
 
-#if PROBE_HID
 uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, uint8_t *out, uint16_t len) {
     (void)itf;
     if (id || (type != HID_REPORT_TYPE_FEATURE && type != HID_REPORT_TYPE_INPUT)) return 0;
@@ -665,7 +664,6 @@ void tud_hid_set_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, cons
         boot_requested = boot_t ? boot_t : 1u;
     }
 }
-#endif
 
 int main(void) {
 #ifdef PICO_SMPS_MODE_PIN

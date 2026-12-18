@@ -79,22 +79,6 @@ unsigned bridge_encode(uint8_t out[256], const bridge_pcm_t *p, uint8_t type, ui
     return (BRIDGE_HEADER + 4) + sz;
 }
 
-unsigned bridge_mic_encode(uint8_t out[128], uint8_t type, uint16_t flags, uint16_t seq, const uint8_t *pcm, uint16_t size) {
-    if (size > BRIDGE_MIC_MAX_PCM) size = BRIDGE_MIC_MAX_PCM;
-    memcpy(out, "S2MIC001", 8);
-    out[8] = 1u;
-    out[9] = type;
-    put_u16le(out + 10, flags);
-    put_u16le(out + 12, seq);
-    put_u16le(out + 14, size);
-    if (size && pcm) {
-        memcpy(out + BRIDGE_MIC_HEADER, pcm, size);
-    }
-    uint32_t crc = bridge_crc(out, BRIDGE_MIC_HEADER + size);
-    bridge_put32(out + BRIDGE_MIC_HEADER + size, crc);
-    return BRIDGE_MIC_HEADER + size + 4u;
-}
-
 static void mic_discard(bridge_mic_parser_t *s, unsigned n) {
     s->used -= n;
     memmove(s->bytes, s->bytes + n, s->used);
@@ -224,7 +208,7 @@ static void mic_push_conceal_samples_unlocked(bridge_mic_ring_t *r, unsigned cou
     if (lvl > r->high) r->high = lvl;
 }
 
-void bridge_mic_ring_push_unlocked(bridge_mic_ring_t *r, const uint8_t *pcm, unsigned size) {
+static void bridge_mic_ring_push_unlocked(bridge_mic_ring_t *r, const uint8_t *pcm, unsigned size) {
     unsigned samples = size / 2u;
     if (!samples || !r->active) return;
     r->ended = false;
