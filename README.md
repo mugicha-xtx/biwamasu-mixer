@@ -395,7 +395,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Control-BiwamasuMixer.ps1
 ### Two Separate USB Functions (Why Two USB PIDs Are Requested)
 1. **`firmware/tx-bridge` (`biwamasu-mixer-tx.uf2`, `BRIDGE_USB_PID`) — Console USB Host Port**
    - Enumerates as **`Biwamasu Mixer TX`**: UAC 1.0 USB Headset (48 kHz stereo speaker OUT + optional 48 kHz mono mic IN) + Vendor HID (`S2B5`) with software BOOTSEL support.
-   - Forwards console stereo PCM over UART and returns resampled PC microphone audio to console GameChat when enabled.
+   - Forwards console stereo PCM over UART and returns downmixed, pace-adapted PC microphone audio to console GameChat when enabled.
 2. **`firmware/rx-mixer` (`biwamasu-mixer-rx.uf2`, `MIXER_USB_PID`) — PC USB Host Port**
    - Enumerates as **`Biwamasu Mixer`**: Dual-UAC 2.0 composite audio device (`Headphone` OUT + `Line` IN + `Biwamasu Mic to Switch2` Line OUT) + Vendor HID (`UAP2`).
    - **Core 1 SRAM DSP**: Runs I2S DMA, 4-point Catmull-Rom resamplers, and a 64-bit RBJ-derived float32 11-band parametric EQ (`Switch 2 + PC Mix` or `Switch 2 Only`) in SRAM on Core 1 (`~4.6–4.9 ms` estimated console-to-headphone latency). Keeps I2S clocks continuous across normal edits, RAM profile switches, and Flash saves, and mutes `GP22` across BOOTSEL reboots.

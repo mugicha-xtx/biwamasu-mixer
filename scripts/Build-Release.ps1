@@ -50,9 +50,9 @@ if (!$resolvedDeps) {
 # Read configured IDs from include/usb_ids.h for artifact checks
 $usbIdsPath = Join-Path $root 'include/usb_ids.h'
 $usbIdsText = Get-Content -Raw -LiteralPath $usbIdsPath
-$headerVid = if ($usbIdsText -match '#define\s+USB_VID\s+(0x[0-9a-fA-F]+u?)') { Parse-HexId $matches[1] } else { 0 }
-$headerBridgePid = if ($usbIdsText -match '#define\s+BRIDGE_USB_PID\s+(0x[0-9a-fA-F]+u?)') { Parse-HexId $matches[1] } else { 0 }
-$headerMixerPid = if ($usbIdsText -match '#define\s+MIXER_USB_PID\s+(0x[0-9a-fA-F]+u?)') { Parse-HexId $matches[1] } else { 0 }
+$headerVid = if ($usbIdsText -match '(?m)^#define\s+USB_VID\s+(0x[0-9a-fA-F]+u?)') { Parse-HexId $matches[1] } else { 0 }
+$headerBridgePid = if ($usbIdsText -match '(?m)^#define\s+BRIDGE_USB_PID\s+(0x[0-9a-fA-F]+u?)') { Parse-HexId $matches[1] } else { 0 }
+$headerMixerPid = if ($usbIdsText -match '(?m)^#define\s+MIXER_USB_PID\s+(0x[0-9a-fA-F]+u?)') { Parse-HexId $matches[1] } else { 0 }
 
 $effVid = $headerVid
 $effBridgePid = $headerBridgePid
@@ -233,12 +233,12 @@ try {
         Remove-Item -Recurse -Force -LiteralPath $bundleRoot
     }
     $bundleDir = Join-Path $bundleRoot 'biwamasu-mixer'
-    foreach ($sub in @('web', 'scripts', 'include', 'presets', 'images', 'hardware', 'licenses', 'docs')) {
+    foreach ($sub in @('web', 'web/licenses', 'scripts', 'include', 'presets', 'images', 'hardware', 'licenses', 'docs')) {
         New-Item -ItemType Directory -Force -Path (Join-Path $bundleDir $sub) | Out-Null
     }
     Copy-Item -LiteralPath $txUf2, $rxUf2, (Join-Path $root 'README.md'), (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination $bundleDir -Force
     Copy-Item -LiteralPath $webHtml -Destination (Join-Path $bundleDir 'web/index.html') -Force
-    Copy-Item -LiteralPath $txUf2, $rxUf2 -Destination (Join-Path $bundleDir 'web') -Force
+    Copy-Item -LiteralPath $txUf2, $rxUf2, (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination (Join-Path $bundleDir 'web') -Force
     Copy-Item -LiteralPath (Join-Path $root 'scripts/Control-BiwamasuMixer.ps1') -Destination (Join-Path $bundleDir 'scripts') -Force
     Copy-Item -LiteralPath (Join-Path $root 'presets/sample-peace.txt') -Destination (Join-Path $bundleDir 'presets') -Force
     Copy-Item -LiteralPath (Join-Path $root 'docs/USB_PID_APPLICATION.md') -Destination (Join-Path $bundleDir 'docs') -Force
@@ -246,12 +246,13 @@ try {
         Where-Object { $_.Extension -in @('.jpg', '.png') } |
         Copy-Item -Destination (Join-Path $bundleDir 'images') -Force
     Copy-Item -LiteralPath (Join-Path $root 'hardware/schematic.svg'), (Join-Path $root 'hardware/README.md') -Destination (Join-Path $bundleDir 'hardware') -Force
-    Get-ChildItem -LiteralPath (Join-Path $root 'licenses') -File |
-        Copy-Item -Destination (Join-Path $bundleDir 'licenses') -Force
+    $licFiles = Get-ChildItem -LiteralPath (Join-Path $root 'licenses') -File
+    $licFiles | Copy-Item -Destination (Join-Path $bundleDir 'licenses') -Force
+    $licFiles | Copy-Item -Destination (Join-Path $bundleDir 'web/licenses') -Force
 
     # Stamp only the first (default) #define of each ID so the ALLOW_DEV_USB_IDS block keeps its dev values.
     function Set-FirstUsbDefine([string]$text, [string]$name, [int]$value) {
-        $rx = [regex]::new("(#define\s+$name\s+)0x[0-9a-fA-F]+u?")
+        $rx = [regex]::new("(?m)^(#define\s+$name\s+)0x[0-9a-fA-F]+u?")
         return $rx.Replace($text, ('${1}' + ('0x{0:x4}u' -f $value)), 1)
     }
     $stampedUsbIds = Set-FirstUsbDefine $usbIdsText 'USB_VID' $effVid

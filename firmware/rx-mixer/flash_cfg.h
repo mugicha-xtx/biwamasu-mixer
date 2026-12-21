@@ -40,6 +40,8 @@ void flash_cfg_default_profile(pack_profile_t *out_prof, unsigned slot_idx);
 bool flash_cfg_load_store(pack_profile_store_t *store, dsp_mixer_t *mixer);
 void flash_cfg_apply_slot_to_mixer(pack_profile_store_t *store, uint8_t slot, dsp_mixer_t *mixer, bool instant_gains);
 void flash_cfg_capture_from_mixer(const pack_profile_store_t *store, const dsp_mixer_t *mixer, pack_profile_t *out_prof);
+bool flash_cfg_is_slot_dirty(const pack_profile_store_t *store, const dsp_mixer_t *mixer);
+bool flash_cfg_is_boot_cfg_dirty(const pack_profile_store_t *store);
 bool flash_cfg_is_dirty(const pack_profile_store_t *store, const dsp_mixer_t *mixer);
 // name_override: NULL/empty keeps the destination slot's own name (or live_name when saving the active slot).
 // Rejects slot >= DSP_PROFILE_SLOTS (returns false without modifying store or Flash).

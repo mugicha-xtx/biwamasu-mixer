@@ -1101,6 +1101,54 @@ int full_m33_suite(void) {
         static pack_profile_store_t st_rel;
         if (!flash_cfg_load_store(&st_rel, &mx)) return 9167;
         if (st_rel.active_slot != 2u || !st_rel.mic_send_enabled || flash_cfg_is_dirty(&st_rel, &mx)) return 9168;
+        if (flash_cfg_is_slot_dirty(&st_rel, &mx) || flash_cfg_is_boot_cfg_dirty(&st_rel)) return 9169;
+
+        // 21. High-1 regression: slot_dirty vs boot_cfg_dirty separation and 0x51 Revert behavior
+        rx_hid_queue_init(&q);
+        ctx.store = &st_rel;
+        force_hb = false;
+
+        // Switch 2 -> 0 and disable mic_send in RAM only (no slot param edit)
+        c_sw[0] = 0x30u; c_sw[1] = 0u;
+        c_mic[0] = 0x21u; c_mic[1] = 0u;
+        dsp_chat_set_uart_stream_active(&mx, true);
+        rx_hid_queue_push(&q, c_sw, 24u);
+        rx_hid_queue_push(&q, c_mic, 25u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (flash_cfg_is_slot_dirty(&st_rel, &mx)) return 9170;
+        if (!flash_cfg_is_boot_cfg_dirty(&st_rel) || !flash_cfg_is_dirty(&st_rel, &mx)) return 9171;
+
+        // Revert (0x51 0xa5) when !slot_dirty must restore saved_active_slot (2) and saved_mic_send_enabled (true)
+        force_hb = false;
+        uint8_t c_rev[56]; memset(c_rev, 0, sizeof(c_rev));
+        c_rev[0] = 0x51u; c_rev[1] = 0xa5u;
+        rx_hid_queue_push(&q, c_rev, 26u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (st_rel.active_slot != 2u || !st_rel.mic_send_enabled || !force_hb) return 9172;
+        if (flash_cfg_is_dirty(&st_rel, &mx) || flash_cfg_is_slot_dirty(&st_rel, &mx) || flash_cfg_is_boot_cfg_dirty(&st_rel)) return 9173;
+
+        // Switch 2 -> 1 AND edit slot 1 Master volume + toggle mic_send OFF:
+        // first Revert restores slot 1 saved params + saved mic_send (stays on slot 1), second Revert restores saved_active_slot (2).
+        c_sw[0] = 0x30u; c_sw[1] = 1u;
+        c_mic[0] = 0x21u; c_mic[1] = 0u;
+        uint8_t c_par[56]; memset(c_par, 0, sizeof(c_par));
+        c_par[0] = 0x40u;
+        c_par[2] = (uint8_t)(-3000 & 0xff);
+        c_par[3] = (uint8_t)((-3000 >> 8) & 0xff);
+        rx_hid_queue_push(&q, c_sw, 27u);
+        rx_hid_queue_push(&q, c_mic, 28u);
+        rx_hid_queue_push(&q, c_par, 29u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (!flash_cfg_is_slot_dirty(&st_rel, &mx) || !flash_cfg_is_boot_cfg_dirty(&st_rel)) return 9174;
+
+        rx_hid_queue_push(&q, c_rev, 30u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (st_rel.active_slot != 1u || mx.params.master_db_x100 != -4500 || !st_rel.mic_send_enabled) return 9175;
+        if (flash_cfg_is_slot_dirty(&st_rel, &mx) || !flash_cfg_is_boot_cfg_dirty(&st_rel)) return 9176;
+
+        rx_hid_queue_push(&q, c_rev, 31u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (st_rel.active_slot != 2u || flash_cfg_is_dirty(&st_rel, &mx)) return 9177;
     }
 
     return 0;

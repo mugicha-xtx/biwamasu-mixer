@@ -66,6 +66,24 @@
       "expectBands": [
         { "kind": "PK", "enabled": true, "fc": 1000.0, "gain": 2.0, "q": 1.41, "fcTol": 0.1, "qTol": 0.002 }
       ]
+    },
+    {
+      "name": "peace_ini_symmetric_preamp1_preamp2",
+      "isIni": true,
+      "body": "[General]\nPreAmp1=-4.5\nPreAmp2=-4.5\n[Frequencies]\nFrequency1=1000\n[Gains]\nGain1=3.0\n[Qualities]\nQuality1=1.41\n[Filters]\nFilter1=0\n",
+      "preampDb": -4.5,
+      "expectBands": [
+        { "kind": "PK", "enabled": true, "fc": 1000.0, "gain": 3.0, "q": 1.41, "fcTol": 0.1, "qTol": 0.002 }
+      ]
+    },
+    {
+      "name": "peace_ini_cumulative_preamp_and_preamp1_2",
+      "isIni": true,
+      "body": "[General]\nPreAmp=-5.0\nPreAmp1=-3.0\nPreAmp2=-3.0\n[Frequencies]\nFrequency1=1000\n[Gains]\nGain1=3.0\n[Qualities]\nQuality1=1.41\n[Filters]\nFilter1=0\n",
+      "preampDb": -8.0,
+      "expectBands": [
+        { "kind": "PK", "enabled": true, "fc": 1000.0, "gain": 3.0, "q": 1.41, "fcTol": 0.1, "qTol": 0.002 }
+      ]
     }
   ],
   "invalid": [
@@ -113,6 +131,21 @@
       "name": "apo_preamp_out_of_range_must_reject",
       "isIni": false,
       "body": "Preamp: -40.0 dB\nFilter 1: ON PK Fc 1000 Hz Gain 3.0 dB Q 1.41\n"
+    },
+    {
+      "name": "peace_ini_single_channel_preamp1_must_reject",
+      "isIni": true,
+      "body": "[General]\nPreAmp1=-6.0\n[Frequencies]\nFrequency1=1000\n[Gains]\nGain1=2.0\n[Qualities]\nQuality1=1.41\n[Filters]\nFilter1=0\n"
+    },
+    {
+      "name": "peace_ini_multichannel_preamp3_4_must_reject",
+      "isIni": true,
+      "body": "[General]\nPreAmp3=-4.0\nPreAmp4=-4.0\n[Frequencies]\nFrequency1=1000\n[Gains]\nGain1=2.0\n[Qualities]\nQuality1=1.41\n[Filters]\nFilter1=0\n"
+    },
+    {
+      "name": "peace_ini_numbered_frequencies1_section_must_reject",
+      "isIni": true,
+      "body": "[General]\nPreAmp=-2.0\n[Frequencies]\nFrequency1=1000\n[Gains]\nGain1=2.0\n[Frequencies1]\nFrequency1=500\n[Gains1]\nGain1=3.0\n"
     }
   ]
 }

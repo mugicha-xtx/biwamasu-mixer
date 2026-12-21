@@ -263,15 +263,22 @@ void flash_cfg_capture_from_mixer(const pack_profile_store_t *store, const dsp_m
     *out_prof = p;
 }
 
-bool flash_cfg_is_dirty(const pack_profile_store_t *store, const dsp_mixer_t *mixer) {
+bool flash_cfg_is_slot_dirty(const pack_profile_store_t *store, const dsp_mixer_t *mixer) {
     if (store->active_slot >= DSP_PROFILE_SLOTS) return false;
-    if (store->active_slot != store->saved_active_slot ||
-        store->mic_send_enabled != store->saved_mic_send_enabled) {
-        return true;
-    }
     pack_profile_t cur;
     flash_cfg_capture_from_mixer(store, mixer, &cur);
     return memcmp(&cur, &store->slots[store->active_slot], sizeof(pack_profile_t)) != 0;
+}
+
+bool flash_cfg_is_boot_cfg_dirty(const pack_profile_store_t *store) {
+    if (store->active_slot >= DSP_PROFILE_SLOTS) return false;
+    return (store->active_slot != store->saved_active_slot) ||
+           (store->mic_send_enabled != store->saved_mic_send_enabled);
+}
+
+bool flash_cfg_is_dirty(const pack_profile_store_t *store, const dsp_mixer_t *mixer) {
+    if (store->active_slot >= DSP_PROFILE_SLOTS) return false;
+    return flash_cfg_is_boot_cfg_dirty(store) || flash_cfg_is_slot_dirty(store, mixer);
 }
 
 // Program Pages 1..6 (profiles) first, then Page 0 (journal header) LAST so power loss mid-write

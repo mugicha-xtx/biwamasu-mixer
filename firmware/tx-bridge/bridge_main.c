@@ -53,6 +53,7 @@ static uint32_t last_hid_crc = 0;
 
 volatile bool g_tx_usb_mic_enabled = false;
 static volatile bool desired_usb_mic = false;
+static volatile uint8_t usb_bus_reset_req = 0;
 static bool usb_reenum_active = false;
 static bool usb_mode_ever_switched = false;
 static uint32_t usb_reenum_start_us = 0;
@@ -500,7 +501,17 @@ static void reset_host_usb(uint8_t next_state) {
     transition(next_state, 0);
 }
 
+static void drain_pending_usb_bus_reset(void) {
+    if (usb_bus_reset_req == 0u) return;
+    uint32_t irq = save_and_disable_interrupts();
+    uint8_t req = usb_bus_reset_req;
+    usb_bus_reset_req = 0u;
+    restore_interrupts(irq);
+    if (req != 0u) reset_host_usb(0);
+}
+
 void tud_mount_cb(void) {
+    drain_pending_usb_bus_reset();
     uint32_t irq = save_and_disable_interrupts();
     s.suspended = false;
     bool need_transition = !s.alt;
@@ -511,7 +522,12 @@ void tud_mount_cb(void) {
 void tud_event_hook_cb(uint8_t port, uint32_t event, bool in_isr) {
     (void)port; (void)in_isr;
     if (event == DCD_EVENT_BUS_RESET_START || event == DCD_EVENT_BUS_RESET_END) {
-        reset_host_usb(0);
+        // Defer reset_host_usb() to thread mode so RP2350 DCP double registers are never touched in USBCTRL_IRQ.
+        s.alt = false;
+        s.alt_mic = false;
+        s.suspended = false;
+        mic_ring.active = false;
+        usb_bus_reset_req = 1u;
     }
 }
 
@@ -692,6 +708,7 @@ int main(void) {
         previous = now;
         if (elapsed > s.loop_max) s.loop_max = elapsed;
 
+        drain_pending_usb_bus_reset();
         rx_poll();
         pump();
         tud_task();

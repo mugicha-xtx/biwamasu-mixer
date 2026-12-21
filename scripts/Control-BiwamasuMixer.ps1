@@ -66,9 +66,9 @@ $rxPidHex = '0000'
 $txPidHex = '0000'
 if (Test-Path -LiteralPath $usbIdsPath) {
     $idsText = Get-Content -Raw -LiteralPath $usbIdsPath
-    if ($idsText -match '#define\s+USB_VID\s+(0x[0-9a-fA-F]+u?)') { $vidHex = Format-IdHex $matches[1] }
-    if ($idsText -match '#define\s+MIXER_USB_PID\s+(0x[0-9a-fA-F]+u?)') { $rxPidHex = Format-IdHex $matches[1] }
-    if ($idsText -match '#define\s+BRIDGE_USB_PID\s+(0x[0-9a-fA-F]+u?)') { $txPidHex = Format-IdHex $matches[1] }
+    if ($idsText -match '(?m)^#define\s+USB_VID\s+(0x[0-9a-fA-F]+u?)') { $vidHex = Format-IdHex $matches[1] }
+    if ($idsText -match '(?m)^#define\s+MIXER_USB_PID\s+(0x[0-9a-fA-F]+u?)') { $rxPidHex = Format-IdHex $matches[1] }
+    if ($idsText -match '(?m)^#define\s+BRIDGE_USB_PID\s+(0x[0-9a-fA-F]+u?)') { $txPidHex = Format-IdHex $matches[1] }
 }
 if ($DevTestIds) {
     $vidHex = 'cafe'
@@ -357,9 +357,19 @@ function Parse-PeaceBandDefs {
                 }
                 continue
             }
+            if ($sec -match '^(?:Frequencies|Gains|Qualities|Filters|Disabled)\d+$' -and $t -match '=') {
+                throw "Line $($ln + 1): Per-speaker filter section ([$sec]) in .peace file is not supported."
+            }
             if ($sec -ieq 'General' -and $t -match '^PreAmp(\d*)\s*=\s*(.+)$') {
-                if ($matches[1]) {
-                    $chPreAmps[[int]$matches[1]] = Parse-StrictDouble $matches[2] "Line $($ln + 1) PreAmp$($matches[1])"
+                if ($matches[1].Length -gt 0) {
+                    $pIdx = [int]$matches[1]
+                    $pv = Parse-StrictDouble $matches[2] "Line $($ln + 1) PreAmp$pIdx"
+                    if (($pIdx -lt 1 -or $pIdx -gt 2) -and [Math]::Abs($pv) -gt 0.0005) {
+                        throw "Line $($ln + 1): Multi-channel PreAmp setting (PreAmp$pIdx=$($matches[2])) in .peace file is not supported."
+                    }
+                    if ($pIdx -eq 1 -or $pIdx -eq 2) {
+                        $chPreAmps[$pIdx] = $pv
+                    }
                 } else {
                     $preampDb = Parse-StrictDouble $matches[2] "Line $($ln + 1) PreAmp"
                 }
@@ -375,15 +385,12 @@ function Parse-PeaceBandDefs {
                 if ([int]$matches[2] -ne 0) { $dis[[int]$matches[1]] = $true }
             }
         }
-        if ($chPreAmps.Count -gt 1) {
-            $firstPre = $null
-            foreach ($pv in $chPreAmps.Values) {
-                if ($null -eq $firstPre) { $firstPre = $pv }
-                elseif ([Math]::Abs($pv - $firstPre) -gt 0.001) {
-                    throw "Asymmetric per-channel PreAmp values in .peace file are not supported."
-                }
-            }
+        $preL = if ($chPreAmps.ContainsKey(1)) { [double]$chPreAmps[1] } else { 0.0 }
+        $preR = if ($chPreAmps.ContainsKey(2)) { [double]$chPreAmps[2] } else { 0.0 }
+        if ([Math]::Abs($preL - $preR) -gt 0.001) {
+            throw "Asymmetric per-channel PreAmp values in .peace file are not supported."
         }
+        $preampDb += $preL
         foreach ($sIdx in ($freqs.Keys | Sort-Object)) {
             $desc = "Peace slider $sIdx"
             $rawFc = $freqs[$sIdx]
@@ -763,12 +770,19 @@ function Assert-CaptureSafeForFlash([byte[]]$Page0, [string]$OpLabel) {
     }
 }
 
+$doSave = $Save -or ($null -ne $SaveToSlot)
+
+# Refuse Flash-persisting commands up-front while OBS/Line IN capture is active so live RAM parameters
+# or Switch 2 USB mic re-enumeration are never partially mutated before failing at the final -Save step.
 if ($FactoryResetAll) {
     $preFr = Read-PageWithRetry 0
     Assert-CaptureSafeForFlash $preFr 'FactoryResetAll'
     $beforeFr = [BitConverter]::ToUInt32($preFr, 49)
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x52, 0xa5, 0x01), $false, $null)
     $null = Wait-FlashOpComplete $beforeFr ([BiwamasuHid]::LastSentTag) 'FactoryResetAll'
+} elseif ($doSave) {
+    $preSaveGuard = Read-PageWithRetry 0
+    Assert-CaptureSafeForFlash $preSaveGuard 'Save'
 }
 
 # #19 / P1-02: Only send 0x30 when switching to a DIFFERENT slot; 0x30 applies immediately in RAM with zero Flash write.
@@ -811,6 +825,7 @@ if ($MicSend -ne '') {
     $null = Wait-Page0Condition { param($p) ((($p[63] -shr 1) -band 1) -eq $ms) } "MicSend($MicSend)"
 }
 
+$eqData = $null
 if ($PeaceFile -ne '') {
     $eqData = Parse-PeaceBandDefs -Path $PeaceFile
     $preX100 = Clamp-Int32 ($eqData.PreampDb * 100.0) -3600 1200
@@ -840,7 +855,6 @@ if ($PeaceFile -ne '') {
     [BiwamasuHid]::ExchangeBatch($vidHex, $pidHex, $batch.ToArray())
 }
 
-$doSave = $Save -or ($null -ne $SaveToSlot)
 $utf8Name = $null
 if ($ProfileName -ne '') {
     $encObj = [Text.Encoding]::UTF8
@@ -893,7 +907,13 @@ if ($needParamWrite) {
     $gameX100   = if ($null -ne $GameDb)    { Clamp-TrimDbX100 $GameDb } else { [int]$curGame }
     $pcX100     = if ($null -ne $PcTrimDb)  { Clamp-TrimDbX100 $PcTrimDb } else { [int]$curPc }
     $micX100    = if ($null -ne $MicSendDb) { Clamp-TrimDbX100 $MicSendDb } else { [int]$curMic }
-    $preX100    = if ($null -ne $PreampDb)  { Clamp-Int32 ($PreampDb * 100.0)  -3600 1200 } else { [int]$curPre }
+    $preX100    = if ($null -ne $PreampDb) {
+        Clamp-Int32 ($PreampDb * 100.0) -3600 1200
+    } elseif ($null -ne $eqData) {
+        Clamp-Int32 ($eqData.PreampDb * 100.0) -3600 1200
+    } else {
+        [int]$curPre
+    }
 
     $flg = [byte]($(if ($nextEqOn) { 1 } else { 0 }) -bor
                   $(if ($nextTarget -eq 1) { 2 } else { 0 }) -bor 0x80)
@@ -972,8 +992,9 @@ $outObj = [ordered]@{
     ActiveSlot        = ($slotByte -band 0x07) + 1
     ActiveProfileName = Decode-NullTermUtf8 $p1 9 32
     MicSendEnabled    = ((($extFlags -shr 1) -band 1) -ne 0)
-    UnsavedChanges    = (($stFlags -band 128) -ne 0)
-    FlashLoaded       = (($stFlags -band 64) -ne 0)
+    UnsavedChanges     = (($stFlags -band 128) -ne 0)
+    UnsavedSlotChanges = (($slotByte -band 8) -ne 0)
+    FlashLoaded        = (($stFlags -band 64) -ne 0)
     Links = [ordered]@{
         Switch2ToMixerRxOk   = $uartLocked
         MixerToSwitch2TxOk   = (($stFlags -band 16) -ne 0)
@@ -1043,7 +1064,7 @@ $outObj = [ordered]@{
 if ($ListProfiles) {
     $profs = @()
     for ($s = 0; $s -lt 6; $s++) {
-        $ps = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 2 + $s)
+        $ps = Read-PageWithRetry (2 + $s)
         $pf = $ps[10]
         $profs += [ordered]@{
             Slot      = $s + 1
@@ -1061,9 +1082,9 @@ if ($ListProfiles) {
 }
 
 if ($ShowEq) {
-    $p8  = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 8)
-    $p9  = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 9)
-    $p10 = [BiwamasuHid]::ReadPage($vidHex, $pidHex, 10)
+    $p8  = Read-PageWithRetry 8
+    $p9  = Read-PageWithRetry 9
+    $p10 = Read-PageWithRetry 10
     $bandsOut = @()
     for ($k = 0; $k -lt 4; $k++) { $bandsOut += Decode-Band12B $p8  (9 + $k * 12) ($k + 1) }
     for ($k = 0; $k -lt 4; $k++) { $bandsOut += Decode-Band12B $p9  (9 + $k * 12) ($k + 5) }

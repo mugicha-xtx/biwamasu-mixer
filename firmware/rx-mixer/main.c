@@ -895,7 +895,9 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, 
 
     bool tx_rx_ok = parser.locked && ((source_state & 0x0100u) != 0u);
     bool tx_mic_on = parser.locked && ((source_state & 0x0200u) != 0u);
-    bool dirty = flash_cfg_is_dirty(&profile_store, &mixer);
+    bool slot_dirty = flash_cfg_is_slot_dirty(&profile_store, &mixer);
+    bool boot_dirty = flash_cfg_is_boot_cfg_dirty(&profile_store);
+    bool dirty = slot_dirty || boot_dirty;
 
     b[6] = (uint8_t)((mic_active ? 1u : 0u) |
                      (spk_active ? 2u : 0u) |
@@ -906,6 +908,8 @@ uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t id, hid_report_type_t type, 
                      (profile_store.flash_loaded ? 64u : 0u) |
                      (dirty ? 128u : 0u));
     b[7] = (uint8_t)((profile_store.active_slot & 0x07u) |
+                     (slot_dirty ? 8u : 0u) |
+                     (boot_dirty ? 16u : 0u) |
                      (mixer.test_tone_enabled ? 64u : 0u) |
                      (mixer.params.eq_enabled ? 128u : 0u));
     put_u16le(b + 60, pack_device_descriptor.bcdDevice);

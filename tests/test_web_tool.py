@@ -163,20 +163,32 @@ const decodeName = (arr, from) => {
 
 function makeFakeMixer() {
   const fw = {
-    slot: 0, saves: 100, lastOpId: 0, master: -4500, liveName: 'xm6',
-    micSend: false, obsActive: false, rxBcd: 0x0100,
+    slot: 0, savedSlot: 0, saves: 100, lastOpId: 0, master: -4500, liveName: 'xm6',
+    micSend: false, savedMicSend: false, obsActive: false, rxBcd: 0x0100,
     names: ['xm6', 'paraII', 'Profile 3', 'Profile 4', 'Profile 5', 'Profile 6'],
+    slotMasters: [-4500, -4500, -4500, -4500, -4500, -4500],
+    band2GainX100: 0,
+    slotBand2Gains: [0, 0, 0, 0, 0, 0],
     page: 0, cmds: [], failSwitch: false, ignoreSwitch: false, ignoreSave: false, failSendOnce: false, delay: 3
   };
   const enc = (s) => Array.from(new TextEncoder().encode(s));
+  const isSlotDirty = () => (
+    fw.master !== fw.slotMasters[fw.slot] ||
+    fw.liveName !== fw.names[fw.slot] ||
+    fw.band2GainX100 !== fw.slotBand2Gains[fw.slot]
+  );
+  const isBootDirty = () => (fw.slot !== fw.savedSlot || fw.micSend !== fw.savedMicSend);
   function page(p) {
     const buf = new Uint8Array(63);
     const dv = new DataView(buf.buffer);
     buf.set([0x55, 0x41, 0x50, 0x32], 0);
     buf[4] = 2; buf[5] = p;
     if (p === 0) {
-      buf[6] = 0x08 | 0x10 | (fw.obsActive ? 0x01 : 0);
-      buf[7] = fw.slot;
+      const sDirty = isSlotDirty();
+      const bDirty = isBootDirty();
+      const anyDirty = sDirty || bDirty;
+      buf[6] = 0x08 | 0x10 | 0x40 | (fw.obsActive ? 0x01 : 0) | (anyDirty ? 0x80 : 0);
+      buf[7] = (fw.slot & 0x07) | (sDirty ? 0x08 : 0) | (bDirty ? 0x10 : 0);
       dv.setInt16(8, fw.master, true);
       dv.setUint16(10, fw.lastOpId, true);
       dv.setUint32(48, fw.saves, true);
@@ -185,14 +197,15 @@ function makeFakeMixer() {
     } else if (p === 1) {
       buf.set(enc(fw.liveName), 8);
     } else if (p >= 2 && p <= 7) {
-      dv.setInt16(10, -4500, true);
+      dv.setInt16(10, fw.slotMasters[p - 2], true);
       buf.set(enc(fw.names[p - 2]), 24);
     } else if (p >= 8 && p <= 10) {
       const n = p === 10 ? 3 : 4;
       for (let k = 0; k < n; k++) {
+        const bandIdx = (p - 8) * 4 + k;
         const o = 8 + k * 12;
         buf[o] = 0; buf[o + 1] = 1;
-        dv.setInt16(o + 2, 0, true);
+        dv.setInt16(o + 2, bandIdx === 2 ? fw.band2GainX100 : 0, true);
         dv.setFloat32(o + 4, 1000, true);
         dv.setFloat32(o + 8, 1.41, true);
       }
@@ -219,23 +232,65 @@ function makeFakeMixer() {
       else if (b[0] === 0x21) { fw.micSend = b[1] === 1; }
       else if (b[0] === 0x30) {
         if (fw.failSwitch) throw new Error('boom');
-        if (!fw.ignoreSwitch && b[1] !== fw.slot) { fw.slot = b[1]; fw.liveName = fw.names[fw.slot]; }
+        if (!fw.ignoreSwitch && b[1] < 6) {
+          fw.slot = b[1];
+          fw.liveName = fw.names[fw.slot];
+          fw.master = fw.slotMasters[fw.slot];
+          fw.band2GainX100 = fw.slotBand2Gains[fw.slot];
+        }
       } else if (b[0] === 0x31) {
         const name = decodeName(b, 2);
         if (b[1] === 0xff) fw.liveName = name;
-        else if (!fw.ignoreSave) { fw.names[b[1]] = name; if (b[1] === fw.slot) fw.liveName = name; fw.saves++; fw.lastOpId = tag; }
+        else if (!fw.ignoreSave) {
+          fw.names[b[1]] = name;
+          if (b[1] === fw.slot) fw.liveName = name;
+          fw.savedSlot = fw.slot;
+          fw.savedMicSend = fw.micSend;
+          fw.saves++;
+          fw.lastOpId = tag;
+        }
       } else if (b[0] === 0x40) {
         fw.master = ((b[2] | (b[3] << 8)) << 16) >> 16;
+      } else if (b[0] === 0x41) {
+        if (b[1] === 2) fw.band2GainX100 = ((b[4] | (b[5] << 8)) << 16) >> 16;
       } else if (b[0] === 0x50) {
         assert(b[2] < 6, 'B-07: invalid slot must never be sent');
         if (!fw.ignoreSave) {
           const slot = b[2];
           if (b[3] === 1 && b[4]) fw.names[slot] = decodeName(b, 4);
           else if (slot === fw.slot) fw.names[slot] = fw.liveName;
-          fw.slot = slot; fw.liveName = fw.names[slot]; fw.saves++; fw.lastOpId = tag;
+          fw.slotMasters[slot] = fw.master;
+          fw.slotBand2Gains[slot] = fw.band2GainX100;
+          fw.slot = slot;
+          fw.savedSlot = slot;
+          fw.savedMicSend = fw.micSend;
+          fw.liveName = fw.names[slot];
+          fw.saves++;
+          fw.lastOpId = tag;
         }
-      } else if (b[0] === 0x52 && b[1] === 0xa5 && b[2] === 1) {
-        if (!fw.ignoreSave) { fw.slot = 0; fw.saves++; fw.lastOpId = tag; }
+      } else if (b[0] === 0x51 && b[1] === 0xa5) {
+        const sDirty = isSlotDirty();
+        const target = sDirty ? fw.slot : fw.savedSlot;
+        fw.micSend = fw.savedMicSend;
+        fw.slot = target;
+        fw.liveName = fw.names[target];
+        fw.master = fw.slotMasters[target];
+        fw.band2GainX100 = fw.slotBand2Gains[target];
+      } else if (b[0] === 0x52 && b[1] === 0xa5) {
+        if (b[2] === 1) {
+          if (!fw.ignoreSave) {
+            fw.slot = 0; fw.savedSlot = 0; fw.micSend = false; fw.savedMicSend = false;
+            fw.slotMasters.fill(-4500); fw.slotBand2Gains.fill(0);
+            fw.master = -4500; fw.band2GainX100 = 0;
+            fw.names = ['Profile 1', 'Profile 2', 'Profile 3', 'Profile 4', 'Profile 5', 'Profile 6'];
+            fw.liveName = 'Profile 1';
+            fw.saves++; fw.lastOpId = tag;
+          }
+        } else if (b[2] === 0) {
+          fw.master = -4500;
+          fw.band2GainX100 = 0;
+          fw.liveName = `Profile ${fw.slot + 1}`;
+        }
       }
     },
     receiveFeatureReport: async () => { await sleep(fw.delay); return page(fw.page); }
@@ -250,17 +305,53 @@ async function runHidRegression() {
   const sel = elements.get('selSlotQuick');
   const idxOf = (cmds, op) => cmds.findIndex(c => c[0] === op);
 
+  // --- High-2: Help text must describe RAM-immediate mic toggle + explicit Save (never claim auto-save on toggle)
+  assert(!T.HELP_TOPICS_BY_LANG.ja[1].body.includes('切り替えた時点でミキサー本体に記憶され'), 'JA help must not claim mic toggle auto-saves');
+  assert(!T.HELP_TOPICS_BY_LANG.en[1].body.includes('Toggling saves immediately'), 'EN help must not claim mic toggle auto-saves');
+
   // --- Profile switch must finish (old code self-deadlocked in waitForSaveIncrement) and UI must follow the device
   let dev = makeFakeMixer();
   T.state.dev = dev;
   await withDeadline(T.syncFullDeviceState(), 4000, 'initial sync hung');
   assert.strictEqual(T.state.activeSlot, 0);
   assert.strictEqual(T.state.liveName, 'xm6');
-  T.state.dirty = false;
+  assert.strictEqual(T.state.dirty, false);
+  assert.strictEqual(T.state.slotDirty, false);
+  let confirmCalls = 0;
+  globalThis.confirm = () => { confirmCalls++; return true; };
   await withDeadline(T.switchSlot(1), 6000, 'switchSlot deadlocked');
   assert.strictEqual(T.state.activeSlot, 1);
   assert.strictEqual(T.state.liveName, 'paraII');
   assert.strictEqual(sel.value, '1');
+  assert.strictEqual(confirmCalls, 0, 'High-1: switching from clean slot must not prompt');
+  assert.strictEqual(T.state.dirty, true, 'High-1: RAM slot switch differs from savedSlot so bootDirty makes state.dirty true');
+  assert.strictEqual(T.state.slotDirty, false, 'High-1: unedited switched slot must keep slotDirty false');
+  // Switching again across unedited slots (1 -> 2) must NOT trigger discard prompt!
+  await withDeadline(T.switchSlot(2), 6000, 'second unedited switchSlot hung');
+  assert.strictEqual(confirmCalls, 0, 'High-1: switching away from unedited RAM-switched slot must not prompt');
+  assert.strictEqual(T.state.activeSlot, 2);
+  // Clicking Revert (0x51 0xa5) when !slotDirty must restore savedSlot (0) and clear dirty!
+  await withDeadline(T.revertUnsavedChanges(), 6000, 'revertUnsavedChanges hung');
+  assert.strictEqual(T.state.activeSlot, 0, 'High-1: Revert on unedited switched slot must restore savedSlot');
+  assert.strictEqual(T.state.dirty, false, 'High-1: Revert must clear dirty');
+  // Switch back to slot 1 for subsequent tests, and verify editing slot 1 DOES prompt on switchSlot
+  await withDeadline(T.switchSlot(1), 6000, 'switchSlot back to 1 hung');
+  assert.strictEqual(confirmCalls, 0);
+  T.state.masterDb = -38;
+  T.scheduleParamsSend();
+  await sleep(40);
+  await withDeadline(T.syncFullDeviceState(), 4000, 'sync after master edit hung');
+  assert.strictEqual(T.state.slotDirty, true, 'High-1: edited slot must set slotDirty true');
+  globalThis.confirm = () => { confirmCalls++; return false; };
+  await withDeadline(T.switchSlot(2), 6000, 'canceled dirty switchSlot hung');
+  assert.strictEqual(confirmCalls, 1, 'High-1: switching away from edited slot must prompt');
+  assert.strictEqual(T.state.activeSlot, 1, 'canceling dirty prompt must stay on slot 1');
+  globalThis.confirm = () => true;
+  // Revert on edited slot 1 restores slot 1 saved master (-45.0 dB) without jumping back to slot 0
+  await withDeadline(T.revertUnsavedChanges(), 6000, 'revertUnsavedChanges on edited slot hung');
+  assert.strictEqual(T.state.activeSlot, 1);
+  assert.strictEqual(T.state.masterDb, -45);
+  assert.strictEqual(T.state.slotDirty, false);
   assert(dev.fw.cmds.some(c => c[0] === 0x30 && c[1] === 1), 'switchSlot must send 0x30');
   assert.strictEqual(T.state.slotBusy, false);
   assert.strictEqual(sel.disabled, false);
@@ -819,10 +910,12 @@ def run_node_js_tests(js_code: str, html_ids: set, i18n_keys=()) -> dict:
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
     parseEqText, parseUf2Image, makePicobootCmd,
     askFlashConfirmation, rebootPicobootDeviceNormal, flashViaWebUsb, executePicobootSectors, fetchSameOriginUf2,
+    probePicobootExistingRole, enterRxBootselManual, enterTxBootselManual, exitBootselInteractive, assertNoConcurrentBootselBeforeHidReboot,
+    HELP_TOPICS_BY_LANG,
     withHidLock, readHidPage, syncFullDeviceState, normalizeReportView, computeEqPeaks,
-    switchSlot, openSaveDialog, confirmSaveDialog, promptRenameSlot, factoryResetAll, disconnectMixer,
+    switchSlot, openSaveDialog, confirmSaveDialog, promptRenameSlot, revertUnsavedChanges, factoryResetAll, disconnectMixer,
     pollLoop, scheduleParamsSend, scheduleBandSend, sendWholeEqState, toggleTestTone,
-    applyParsedEq, renderSaveSlotList, sldMaster, sldGame, sldPc, sldMic
+    applyParsedEq, renderSaveSlotList, syncControlsFromState, sldMaster, sldGame, sldPc, sldMic, sldPreamp, eqSliders, eqFilterBtns
   };
 """
     instrumented_js = js_code.replace(hook_target, export_snippet + hook_target, 1)
@@ -895,14 +988,15 @@ function makeMockEl(id) {{
     getContext: () => ({{
       setTransform: () => {{}}, clearRect: () => {{}}, fillRect: () => {{}}, strokeRect: () => {{}},
       beginPath: () => {{}}, moveTo: () => {{}}, lineTo: () => {{}}, stroke: () => {{}},
-      fillText: () => {{}}, closePath: () => {{}}, fill: () => {{}}, rect: () => {{}}, arc: () => {{}}
+      fillText: () => {{}}, closePath: () => {{}}, fill: () => {{}}, rect: () => {{}}, arc: () => {{}},
+      save: () => {{}}, restore: () => {{}}, setLineDash: () => {{}}
     }})
   }};
 }}
 
 const elements = new Map();
 for (const id of htmlIds) elements.set(id, makeMockEl(id));
-const dynamicIdPattern = /^(eqRow|eqOn|eqType|eqFc|eqRng|eqGain|eqQ)\\d+$/;
+const dynamicIdPattern = /^(eqRow|eqOn|eqType|eqFiltBtn|eqFc|eqCvs|eqRng|eqGain|eqQ)\\d+$/;
 const missingIds = [];
 
 globalThis.window = {{
@@ -933,10 +1027,20 @@ globalThis.document = {{
   createElement: (tag) => makeMockEl(tag),
   createTextNode: (s) => ({{ textContent: s }})
 }};
+const hidListeners = new Map();
 Object.defineProperty(globalThis, 'navigator', {{
   configurable: true,
   value: {{
-    hid: {{ addEventListener: () => {{}}, getDevices: async () => [] }},
+    hid: {{
+      addEventListener: (type, fn) => {{
+        if (!hidListeners.has(type)) hidListeners.set(type, []);
+        hidListeners.get(type).push(fn);
+      }},
+      dispatch: (type, ev) => {{
+        for (const fn of (hidListeners.get(type) || [])) fn(ev);
+      }},
+      getDevices: async () => []
+    }},
     usb: {{ getDevices: async () => [] }},
     clipboard: {{ writeText: async () => {{}} }}
   }}
@@ -1123,13 +1227,104 @@ assert.strictEqual(elements.get('numMic').disabled, true);
 assert.strictEqual(elements.get('muteMic').disabled, true);
 T.state.dev = null;
 
-// Left-sidebar tab navigation switching check
+// Upper horizontal tab navigation switching check + vertical EQ slider / Preamp slider sync
 assert.strictEqual(T.state.activeTab, 'mixer');
 T.switchTab('eq');
 assert.strictEqual(T.state.activeTab, 'eq');
 assert.strictEqual(elements.get('tabBtnEq').classList.contains('active'), true);
 assert.strictEqual(elements.get('pane-eq').classList.contains('active'), true);
 assert.strictEqual(elements.get('pane-mixer').classList.contains('active'), false);
+assert.strictEqual(T.eqSliders.length, 11);
+{{
+  const v0 = T.eqSliders[0];
+  const cvs0 = v0.cvs;
+  const inpG0 = elements.get('eqGain0');
+  v0.enabled = true;
+  // Mock height is 230, top=10, th=210; 0 dB is at y = 10 + (24/54)*210 = 103.33
+  const y0 = v0.dbToY(0, 10, 210);
+  const yUp = v0.dbToY(6, 10, 210);
+  cvs0.dispatch('pointerdown', {{ button: 0, clientY: y0, pointerId: 2 }});
+  cvs0.dispatch('pointermove', {{ buttons: 1, clientY: yUp, pointerId: 2 }});
+  cvs0.dispatch('pointerup', {{ button: 0, clientY: yUp, pointerId: 2 }});
+  assert(Math.abs(T.state.bands[0].gain - 6.0) <= 0.5, `EQ vertical slider drag expected ~+6.0 dB, got ${{T.state.bands[0].gain}}`);
+  assert.strictEqual(v0.value, T.state.bands[0].gain, 'vertical slider value must track state.bands[0].gain');
+  T.switchTab('eq');
+  assert(Math.abs(Number(inpG0.value) - T.state.bands[0].gain) < 0.01, 'eqGain0 input must follow vertical slider');
+  // Double-click thumb resets band 0 gain to 0.0 dB
+  v0.enabled = true;
+  const yCur = v0.dbToY(T.state.bands[0].gain, 10, 210);
+  cvs0.dispatch('pointerdown', {{ button: 0, clientY: yCur, pointerId: 2 }});
+  cvs0.dispatch('pointerup', {{ button: 0, clientY: yCur, pointerId: 2 }});
+  cvs0.dispatch('pointerdown', {{ button: 0, clientY: yCur, pointerId: 2 }});
+  cvs0.dispatch('pointerup', {{ button: 0, clientY: yCur, pointerId: 2 }});
+  cvs0.dispatch('dblclick', {{ button: 0, clientY: yCur }});
+  assert.strictEqual(T.state.bands[0].gain, 0, 'Double-clicking EQ vertical slider thumb must reset to 0.0 dB');
+  v0.enabled = false;
+  // Preamp horizontal slider <-> numeric input two-way sync
+  T.sldPreamp.enabled = true;
+  elements.get('numPreamp').value = '-6.5';
+  elements.get('numPreamp').dispatch('change', {{}});
+  assert.strictEqual(T.state.preampDb, -6.5);
+  assert.strictEqual(T.sldPreamp.value, -6.5);
+  T.sldPreamp.setValueFromUser(-3.0);
+  assert.strictEqual(T.state.preampDb, -3.0);
+  assert.strictEqual(elements.get('numPreamp').value, '-3.0');
+  T.sldPreamp.setValueFromUser(0.0);
+  T.sldPreamp.enabled = false;
+  // Peace EQ Power Switch, Target Select Sync, Mute Checkbox & Filter Icon Button cycling
+  T.state.dev = {{ opened: true, sendFeatureReport: async () => {{}} }};
+  T.state.eqEnabled = false;
+  T.state.eqTarget = 0;
+  T.state.userMute = 0;
+  T.syncControlsFromState();
+  elements.get('btnEqPower').disabled = false;
+  assert.strictEqual(T.state.eqEnabled, false);
+  elements.get('btnEqPower').dispatch('click');
+  assert.strictEqual(T.state.eqEnabled, true);
+  assert.strictEqual(elements.get('btnEqPower').classList.contains('on'), true);
+  assert.strictEqual(elements.get('chkEq').checked, true);
+  elements.get('btnEqPower').dispatch('click');
+  assert.strictEqual(T.state.eqEnabled, false);
+  assert.strictEqual(elements.get('btnEqPower').classList.contains('on'), false);
+
+  elements.get('selEqTargetEq').value = '1';
+  elements.get('selEqTargetEq').dispatch('change');
+  assert.strictEqual(T.state.eqTarget, 1);
+  assert.strictEqual(elements.get('selEqTarget').value, '1');
+  elements.get('selEqTarget').value = '0';
+  elements.get('selEqTarget').dispatch('change');
+  assert.strictEqual(T.state.eqTarget, 0);
+
+  elements.get('muteGame').disabled = false;
+  elements.get('muteGame').checked = true;
+  elements.get('muteGame').dispatch('change');
+  assert.strictEqual((T.state.userMute & 2) !== 0, true);
+  elements.get('muteGame').checked = false;
+  elements.get('muteGame').dispatch('change');
+  assert.strictEqual((T.state.userMute & 2) !== 0, false);
+  elements.get('muteGame').disabled = true;
+
+  // Band 0 starts as LSC (type=1, q=0.71); clicking filter icon cycles LSC -> HSC -> PK (q=1.41)
+  T.eqFilterBtns[0].disabled = false;
+  assert.strictEqual(T.state.bands[0].type, 1);
+  T.eqFilterBtns[0].dispatch('click');
+  assert.strictEqual(T.state.bands[0].type, 2);
+  assert.strictEqual(T.state.bands[0].q, 0.71);
+  T.eqFilterBtns[0].dispatch('click');
+  assert.strictEqual(T.state.bands[0].type, 0);
+  assert.strictEqual(T.state.bands[0].q, 1.41);
+  T.eqFilterBtns[0].dispatch('click');
+  assert.strictEqual(T.state.bands[0].type, 1);
+  assert.strictEqual(T.state.bands[0].q, 0.71);
+  T.state.dev = null;
+  T.eqFilterBtns[0].disabled = true;
+  T.state.dirty = false;
+  T.updateStatusUi();
+  if (T.state.paramDebounce) {{ clearTimeout(T.state.paramDebounce); T.state.paramDebounce = null; }}
+  if (T.state.bandDebounce) {{ clearTimeout(T.state.bandDebounce); T.state.bandDebounce = null; }}
+  T.state.pendingBands.clear();
+  T.state.unsentParams = false;
+}}
 T.switchTab('diag');
 assert.strictEqual(T.state.activeTab, 'diag');
 T.switchTab('mixer');
@@ -1322,7 +1517,117 @@ assert.strictEqual(unfocusedPrevented, false, 'Wheel on unfocused number input m
     T.rebootPicobootDeviceNormal({{ productId: 0x0003, open: async () => {{ throw new Error('must not open RP2040'); }} }}, 'TX'),
     /RP2350/
   );
+  // High-3 (2): probePicobootExistingRole must detect signature in Sector 2 even when Sector 0 & 1 were erased to 0xFF
+  {{
+    let pendingReadAddr = 0;
+    const mockPartialUsb = {{
+      transferOut: async (_ep, buf) => {{
+        if (buf.byteLength === 32) {{
+          const dv = new DataView(buf.slice ? buf.slice(0) : buf);
+          if (dv.getUint8(8) === 0x84) pendingReadAddr = dv.getUint32(16, true);
+        }}
+        return {{ status: 'ok', bytesWritten: buf.byteLength }};
+      }},
+      transferIn: async (_ep, len) => {{
+        const sec = new Uint8Array(len);
+        sec.fill(0xff);
+        if (pendingReadAddr === 0x10002000) {{
+          sec.set(new TextEncoder().encode('Biwamasu Mixer'), 64);
+        }}
+        return {{ status: 'ok', data: new DataView(sec.buffer) }};
+      }}
+    }};
+    const probedRole = await T.probePicobootExistingRole(mockPartialUsb, 2, 3);
+    assert.strictEqual(probedRole, 'RX', 'High-3: erased Sector 0..1 must not hide role signature in Sector 2');
+  }}
+  // High-3 (1): assertNoConcurrentBootselBeforeHidReboot must block dropping a second board into BOOTSEL when an RP2350 Boot is already present
+  {{
+    const origGetUsb = globalThis.navigator.usb.getDevices;
+    globalThis.navigator.usb.getDevices = async () => [{{ vendorId: 0x2e8a, productId: 0x000f }}];
+    try {{
+      await assert.rejects(T.assertNoConcurrentBootselBeforeHidReboot('RX'), /RP2350 Boot/);
+    }} finally {{
+      globalThis.navigator.usb.getDevices = origGetUsb;
+    }}
+  }}
+  // Manual BOOTSEL lifecycle: TX manual BOOTSEL -> HID 'connect' (or empty Exit chooser cancel) must clear manualBootselActiveRole so 2nd board (RX) is not deadlocked
+  {{
+    const origReqHid = globalThis.navigator.hid.requestDevice;
+    const origReqUsb = globalThis.navigator.usb.requestDevice;
+    const fakeTxHid = {{
+      opened: false,
+      collections: [{{ usagePage: T.HID_USAGE_PAGE, usage: T.TX_HID_USAGE }}],
+      open: async () => {{ fakeTxHid.opened = true; }},
+      close: async () => {{ fakeTxHid.opened = false; }},
+      sendFeatureReport: async () => {{}}
+    }};
+    try {{
+      globalThis.navigator.hid.requestDevice = async () => [fakeTxHid];
+      await T.enterTxBootselManual();
+      await assert.rejects(T.assertNoConcurrentBootselBeforeHidReboot('RX'), /RP2350 Boot/);
+      // Case A: TX finishes manual UF2 copy on PC and re-enumerates as HID before user unplugs cable
+      globalThis.navigator.hid.dispatch('connect', {{ device: fakeTxHid }});
+      await T.assertNoConcurrentBootselBeforeHidReboot('RX');
+      // Case B: TX updated across VID/PID or unplugged while in BOOTSEL -> Exit chooser canceled (NotFoundError) clears stale lock
+      await T.enterTxBootselManual();
+      await assert.rejects(T.assertNoConcurrentBootselBeforeHidReboot('RX'), /RP2350 Boot/);
+      globalThis.navigator.usb.requestDevice = async () => {{
+        const e = new Error('No device selected');
+        e.name = 'NotFoundError';
+        throw e;
+      }};
+      await T.exitBootselInteractive();
+      await T.assertNoConcurrentBootselBeforeHidReboot('RX');
+    }} finally {{
+      globalThis.navigator.hid.requestDevice = origReqHid;
+      globalThis.navigator.usb.requestDevice = origReqUsb;
+    }}
+  }}
+  // parsePage0 polling sync: external CLI changes to eqEnabled / preampDb must redraw #cvsEqGraph and refresh #lblEqSummary & #lblModalPeak
+  {{
+    let graphStrokes = [];
+    const origGetCtx = elements.get('cvsEqGraph').getContext;
+    elements.get('cvsEqGraph').getContext = () => ({{
+      setTransform: () => {{}}, clearRect: () => {{}}, fillRect: () => {{}}, strokeRect: () => {{}},
+      beginPath: () => {{}}, moveTo: () => {{}}, lineTo: () => {{}}, fillText: () => {{}},
+      closePath: () => {{}}, fill: () => {{}}, rect: () => {{}}, arc: () => {{}},
+      save: () => {{}}, restore: () => {{}}, setLineDash: () => {{}},
+      strokeStyle: '',
+      stroke: function () {{ graphStrokes.push(this.strokeStyle); }}
+    }});
+    try {{
+      T.switchTab('eq');
+      T.state.bands[2].enabled = true;
+      T.state.bands[2].gain = 6.0;
+      T.state.eqEnabled = false;
+      T.state.preampDb = 0.0;
+      T.syncControlsFromState();
+      assert(graphStrokes.includes('#9a9a9a'), 'Expected gray disabled EQ curve when eqEnabled=false');
+      graphStrokes = [];
+      const p0Buf = new Uint8Array(63);
+      const p0Dv = new DataView(p0Buf.buffer);
+      p0Buf.set([0x55, 0x41, 0x50, 0x32, 2, 0], 0);
+      p0Buf[7] = 0x80; // eq_enabled = true on slot 0
+      p0Dv.setInt16(8, -4500, true);
+      p0Dv.setInt16(18, 0, true);
+      p0Dv.setUint16(60, 0x0100, true);
+      T.parsePage0(p0Dv, false, false);
+      assert(graphStrokes.includes('#1eb800') || graphStrokes.includes('#e01414'), 'parsePage0 must redraw #cvsEqGraph when eqEnabled flips ON');
+      assert(elements.get('lblModalPeak').textContent.includes('+6.0'), `Expected +6.0 dB peak before preamp cut, got ${{elements.get('lblModalPeak').textContent}}`);
+      p0Dv.setInt16(18, -600, true); // external CLI sets PreampDb = -6.0 dB
+      T.parsePage0(p0Dv, false, false);
+      assert(elements.get('lblEqSummary').textContent.includes('Preamp -6.0 dB'), `parsePage0 must refresh #lblEqSummary when preampDb changes, got ${{elements.get('lblEqSummary').textContent}}`);
+      assert(elements.get('lblModalPeak').textContent.includes('0.0'), `parsePage0 must refresh #lblModalPeak when preampDb changes, got ${{elements.get('lblModalPeak').textContent}}`);
+    }} finally {{
+      elements.get('cvsEqGraph').getContext = origGetCtx;
+      T.state.bands[2].gain = 0.0;
+      T.state.eqEnabled = false;
+      T.state.preampDb = 0.0;
+      T.switchTab('mixer');
+    }}
+  }}
   await runHidRegression();
+  await T.disconnectMixer();
   console.log(JSON.stringify({{ node_ran: true, missing_ids: missingIds.length, tested_sectors: secs.length, normal_reboot_tested: true }}));
 }})().catch(e => {{ console.error(e); process.exit(1); }});
 """

@@ -9,35 +9,37 @@
 <title>Biwamasu-Mixer Setting tool</title>
 <style>
 :root {
+  --desk-bg: #e5e5e5;
   --form-bg: #f0f0f0;
-  --bar-bg: #f9f9f9;
+  --btn-bg: #fdfdfd;
   --input-bg: #ffffff;
-  --btn-bg: #e1e1e1;
-  --border-grp: #d0d0d0;
-  --border-ctrl: #adadad;
-  --border-input: #7a7a7a;
+  --border-win: #8c8c8c;
+  --border-list: #828790;
+  --border-btn: #d0d0d0;
+  --border-btn-btm: #bababa;
   --border-hover: #0078d7;
   --blue: #0078d7;
+  --blue-thumb: #007ad9;
   --blue-dark: #005499;
-  --blue-soft: #e5f1fb;
+  --green-pwr: #26ca00;
   --green: #106c30;
   --red: #b4161b;
-  --text: #1b1b1b;
-  --text-sec: #595959;
-  --text-dis: #838383;
-  --font-ui: "Yu Gothic UI", "Segoe UI", "Meiryo", sans-serif;
-  --font-mono: "Consolas", "BIZ UDGothic", monospace;
+  --text: #000000;
+  --text-sec: #333333;
+  --text-dis: #8d8d8d;
+  --font-ui: "MS UI Gothic", "MS PGothic", "Tahoma", "Segoe UI", sans-serif;
+  --font-mono: "Consolas", "MS Gothic", monospace;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body {
   margin: 0;
   padding: 0;
   min-height: 100vh;
-  background: var(--form-bg);
+  background: var(--desk-bg);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 12.5px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.3;
   user-select: none;
 }
 input, select, textarea, button {
@@ -46,98 +48,248 @@ input, select, textarea, button {
   color: inherit;
 }
 
-/* Layout Frame (Flat 2-Column Left-Tab Shell, Zero Shadow, Zero Radius) */
+/* Peace / Win11 Win32 Dialog Shell (1040px width, #f0f0f0 flat dialog surface) */
 .app-shell {
-  max-width: 860px;
-  margin: 0 auto;
+  max-width: 1040px;
+  margin: 20px auto;
   background: var(--form-bg);
-  border-left: 1px solid #cccccc;
-  border-right: 1px solid #cccccc;
-  border-bottom: 1px solid #cccccc;
+  border: 1px solid var(--border-win);
 }
+@media (max-width: 1064px), (max-height: 680px) {
+  .app-shell {
+    margin: 0 auto;
+    border-top: none;
+  }
+}
+@media (max-width: 1056px) {
+  html, body { background: var(--form-bg); }
+  .app-shell {
+    border-left: none;
+    border-right: none;
+  }
+}
+
+/* Windows 11 Win32 Common Controls (comctl32 v6 uxtheme scaled dialog spec) */
+.wf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 27px;
+  padding: 0 12px;
+  background: var(--btn-bg);
+  border: 1px solid var(--border-btn);
+  border-bottom-color: var(--border-btn-btm);
+  border-radius: 3px;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wf-btn:hover:not(:disabled) {
+  background: #e0eef9;
+  border-color: var(--border-hover);
+}
+.wf-btn:active:not(:disabled) {
+  background: #cce4f7;
+  border-color: var(--blue-dark);
+}
+.wf-btn:focus-visible {
+  outline: 1px dotted #000000;
+  outline-offset: -3px;
+}
+.wf-btn:disabled {
+  background: #f4f4f4;
+  border-color: #d9d9d9;
+  color: var(--text-dis);
+  box-shadow: none;
+  cursor: default;
+}
+.wf-btn-primary:not(:disabled) {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+
+/* Windows 11 Win32 Edit Control (#ffffff fill, light top/sides, #838383 bottom underline) */
+.wf-text, .wf-num {
+  height: 24px;
+  padding: 0 4px;
+  background: var(--input-bg);
+  border-top: 1px solid #ececec;
+  border-left: 1px solid #e6e6e6;
+  border-right: 1px solid #e6e6e6;
+  border-bottom: 1px solid #838383;
+  border-radius: 0;
+  color: var(--text);
+  font-size: 14px;
+  user-select: text;
+}
+.wf-text:focus, .wf-num:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+.wf-text:disabled, .wf-num:disabled {
+  background: #f5f5f5;
+  border-color: #dcdcdc;
+  border-bottom-color: #b8b8b8;
+  color: var(--text-dis);
+}
+.wf-num {
+  width: 60px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+.wf-num::-webkit-outer-spin-button,
+.wf-num::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Windows 11 Win32 ComboBox */
+.wf-select {
+  height: 25px;
+  padding: 0 5px;
+  background: var(--btn-bg);
+  border: 1px solid #d2d2d2;
+  border-bottom-color: #bcbcbc;
+  border-radius: 3px;
+  color: var(--text);
+  font-size: 14px;
+}
+.wf-select:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+.wf-select:disabled {
+  background: #f4f4f4;
+  border-color: #d9d9d9;
+  color: var(--text-dis);
+}
+
+.wf-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wf-chk input {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--blue);
+}
+.wf-chk input:disabled {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+
+/* Win11 Win32 Title Bar Strip */
 .title-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 28px;
-  padding: 2px 12px;
-  background: var(--bar-bg);
-  border-bottom: 1px solid #d4d4d4;
+  height: 32px;
+  padding: 0 12px;
+  background: #ffffff;
+  border-bottom: 1px solid #d6d6d6;
   gap: 8px;
 }
+.title-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
 .app-caption {
-  font-size: 12px;
-  color: #333333;
+  font-size: 14px;
+  color: var(--text);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .title-strip-right {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 .ai-trans-badge {
-  font-size: 11px;
-  color: var(--text-sec);
-  background: #ffffff;
-  border: 1px solid #bfbfbf;
-  padding: 1px 6px;
+  font-size: 12px;
+  color: #666666;
   white-space: nowrap;
 }
 .lang-toggle {
   display: inline-flex;
-  border: 1px solid #bfbfbf;
-  background: #ffffff;
+  gap: 2px;
 }
 .lang-btn {
-  border: none;
-  background: transparent;
-  padding: 1px 7px;
-  font-size: 11px;
+  height: 23px;
+  padding: 0 8px;
+  background: var(--btn-bg);
+  border: 1px solid var(--border-btn);
+  border-bottom-color: var(--border-btn-btm);
+  border-radius: 3px;
+  font-size: 12px;
   cursor: pointer;
-  color: var(--text-sec);
-}
-.lang-btn + .lang-btn {
-  border-left: 1px solid #bfbfbf;
 }
 .lang-btn.active {
-  background: #dcdcdc;
-  color: var(--text);
+  background: #dceaf7;
+  border-color: var(--blue);
+  color: #000000;
+  font-weight: 700;
 }
 
 /* Warning Banner (only if browser lacks WebHID or file://) */
 .warn-strip {
   display: none;
-  background: #fff4ce;
-  border-bottom: 1px solid #d6b656;
-  color: #4d3b00;
+  background: #ffffe1;
+  border-bottom: 1px solid var(--border-list);
+  color: #000000;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 13.5px;
 }
 .warn-strip.show { display: block; }
 
-/* Persistent Connection & Profile Bar */
+/* Persistent Top Connection & Profile Bar */
 .conn-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 7px 12px;
-  background: #f5f5f5;
+  background: var(--form-bg);
   border-bottom: 1px solid #d0d0d0;
   flex-wrap: wrap;
+}
+.conn-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.conn-led {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #242424;
+  background: #cccccc;
+  flex-shrink: 0;
+}
+.conn-led.on {
+  background: var(--green-pwr);
 }
 .conn-info {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 .conn-state {
-  font-weight: 400;
+  font-size: 14px;
   color: var(--text);
 }
 .conn-sub {
-  font-size: 11.8px;
+  font-size: 12.5px;
   color: var(--text-sec);
 }
 .conn-btns {
@@ -148,48 +300,46 @@ input, select, textarea, button {
   flex-wrap: wrap;
 }
 
-/* 2-Column Workspace: Left Vertical Tab List + Right Settings Pane */
+/* 2-Column Workspace: Left Win32 White ListBox Navigation + Right Content Pane */
 .workspace-grid {
   display: grid;
-  grid-template-columns: 174px 1fr;
-  min-height: 438px;
+  grid-template-columns: 184px 1fr;
+  gap: 12px;
+  padding: 10px 12px;
+  min-height: 492px;
+  align-items: stretch;
 }
 .side-tabs {
-  background: #e6e6e6;
-  border-right: 1px solid #cfcfcf;
-  padding: 8px 6px;
+  background: #ffffff;
+  border: 1px solid var(--border-list);
+  border-radius: 0;
+  padding: 1px 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
 }
 .side-tab-btn {
   display: flex;
   align-items: center;
   width: 100%;
-  height: 31px;
+  height: 27px;
   padding: 0 10px;
   background: transparent;
-  border: 1px solid transparent;
-  border-left: 3px solid transparent;
+  border: none;
   border-radius: 0;
   text-align: left;
-  font-size: 12.5px;
-  color: var(--text);
+  font-size: 14px;
+  color: #000000;
   cursor: pointer;
   white-space: nowrap;
 }
 .side-tab-btn:hover:not(.active) {
-  background: #f2f2f2;
-  border-color: #c6c6c6;
-  border-left-color: #999999;
+  background: #e5f3ff;
 }
 .side-tab-btn.active {
-  background: #ffffff;
-  border-color: #b5b5b5;
-  border-left: 3px solid var(--blue);
-  color: var(--text);
+  background: var(--blue);
+  color: #ffffff;
 }
-@media (max-width: 680px) {
+@media (max-width: 760px) {
   .workspace-grid {
     grid-template-columns: 1fr;
     min-height: 0;
@@ -197,24 +347,17 @@ input, select, textarea, button {
   .side-tabs {
     flex-direction: row;
     flex-wrap: wrap;
-    border-right: none;
-    border-bottom: 1px solid #cfcfcf;
+    padding: 2px;
+    gap: 2px;
   }
   .side-tab-btn {
     width: auto;
-    height: 28px;
-    border-left-width: 1px;
-    border-bottom: 2px solid transparent;
-  }
-  .side-tab-btn.active {
-    border-left: 1px solid #b5b5b5;
-    border-bottom: 2px solid var(--blue);
+    height: 26px;
+    padding: 0 10px;
   }
 }
 
 .main-pane {
-  background: var(--form-bg);
-  padding: 10px 12px;
   min-width: 0;
 }
 .tab-pane {
@@ -224,166 +367,65 @@ input, select, textarea, button {
   display: block;
 }
 
-/* Classic Win32 / WinForms GroupBox */
+/* Classic Win11 Win32 GroupBox */
 fieldset.grp-box {
-  margin: 0 0 9px 0;
-  padding: 7px 12px 10px;
-  border: 1px solid var(--border-grp);
-  border-radius: 0;
-  background: var(--form-bg);
+  margin: 0 0 10px 0;
+  padding: 9px 12px 11px;
+  border: 1px solid #cccccc;
+  border-radius: 3px;
+  background: transparent;
 }
 fieldset.grp-box:last-child {
   margin-bottom: 0;
 }
 fieldset.grp-box > legend {
-  padding: 0 4px;
-  font-size: 12px;
+  padding: 0 5px;
+  font-size: 14px;
   color: var(--text);
 }
 
-/* Standard Flat Win10 WinForms Buttons & Inputs */
-.wf-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 26px;
-  padding: 0 12px;
-  background: var(--btn-bg);
-  border: 1px solid var(--border-ctrl);
-  border-radius: 0;
-  color: var(--text);
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.wf-btn:hover:not(:disabled) {
-  background: var(--blue-soft);
-  border-color: var(--border-hover);
-}
-.wf-btn:active:not(:disabled) {
-  background: #cce4f7;
-  border-color: var(--blue-dark);
-}
-.wf-btn:disabled {
-  background: #ececec;
-  border-color: #cccccc;
-  color: var(--text-dis);
-  cursor: default;
-}
-.wf-btn-primary:not(:disabled) {
-  border-color: var(--blue);
-  box-shadow: inset 0 0 0 1px var(--blue);
-}
-
-.wf-select, .wf-text, .wf-num {
-  height: 24px;
-  padding: 0 6px;
-  background: var(--input-bg);
-  border: 1px solid var(--border-input);
-  border-radius: 0;
-}
-.wf-select:focus, .wf-text:focus, .wf-num:focus {
-  outline: none;
-  border-color: var(--blue);
-}
-.wf-select:disabled, .wf-text:disabled, .wf-num:disabled {
-  background: #ececec;
-  border-color: #cccccc;
-  color: var(--text-dis);
-}
-.wf-num {
-  width: 68px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  user-select: text;
-}
-.wf-text { user-select: text; }
-
-.wf-chk {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.wf-chk input { margin: 0; }
-
-/* Connection Group Layout */
-.conn-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.conn-info {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.conn-state {
-  font-weight: 400;
-  color: var(--text);
-}
-.conn-sub {
-  font-size: 11.8px;
-  color: var(--text-sec);
-}
-.conn-btns {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-}
-
-/* Volume Balance Rows */
+/* Tab 1: Mixer Volume Balance & Quick EQ Rows */
 .vol-row {
   display: grid;
-  grid-template-columns: 114px 1fr 70px 22px 66px;
+  grid-template-columns: 124px 1fr 64px 24px 76px;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
+  margin-bottom: 7px;
 }
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .vol-row {
-    grid-template-columns: 100px 1fr 62px 18px 58px;
+    grid-template-columns: 110px 1fr 58px 22px 66px;
     gap: 5px;
   }
 }
 .vol-lbl {
-  font-size: 12.5px;
+  font-size: 14px;
   white-space: nowrap;
 }
 .slider-canvas {
   width: 100%;
-  height: 36px;
+  height: 34px;
   display: block;
   cursor: pointer;
   touch-action: none;
 }
-.slider-canvas.disabled {
-  cursor: default;
-}
+.slider-canvas.disabled { cursor: default; }
 .unit-lbl {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text);
 }
 .vol-divider {
   border: none;
-  border-top: 1px solid #d6d6d6;
-  margin: 6px 0 8px;
+  border-top: 1px solid #d8d8d8;
+  margin: 7px 0 8px;
 }
-
-/* Equalizer Group */
 .eq-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 6px;
+  margin-bottom: 7px;
 }
 .eq-left-opts {
   display: flex;
@@ -398,8 +440,350 @@ fieldset.grp-box > legend {
   flex-wrap: wrap;
 }
 .eq-summary {
-  font-size: 11.8px;
+  font-size: 12.5px;
   color: var(--text-sec);
+}
+
+/* Tab 2: Peace 11-Band Parametric EQ Tab */
+.peace-preamp-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 7px;
+  flex-wrap: wrap;
+}
+.peace-row-lbl {
+  width: 96px;
+  font-size: 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.peace-preamp-slider {
+  flex: 1;
+  min-width: 140px;
+  height: 26px;
+  display: block;
+  cursor: pointer;
+  touch-action: none;
+}
+.peace-preamp-slider.disabled { cursor: default; }
+.peace-pwr-switch {
+  position: relative;
+  width: 72px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #242424;
+  background: #e0e0e0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.peace-pwr-switch:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.peace-pwr-knob {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 35px;
+  left: 1px;
+  background: #9e9e9e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.peace-pwr-switch.on .peace-pwr-knob {
+  left: auto;
+  right: 1px;
+  background: var(--green-pwr);
+}
+.eq-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #d8d8d8;
+  flex-wrap: wrap;
+}
+.peace-eq-scroll {
+  overflow-x: auto;
+}
+.peace-eq-matrix {
+  display: grid;
+  grid-template-columns: 92px repeat(11, 56px);
+  column-gap: 5px;
+  min-width: 763px;
+}
+.peace-lbl-stack {
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  color: var(--text);
+}
+.p-lh-box {
+  height: 24px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+.p-lh-gap {
+  margin-top: 2px;
+}
+.p-lh-sliders {
+  position: relative;
+  height: 218px;
+}
+.p-gain-scale {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.p-lh-filt {
+  height: 22px;
+  line-height: 22px;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+.p-lh-on {
+  height: 18px;
+  line-height: 18px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-sec);
+  white-space: nowrap;
+}
+.eq-band-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 56px;
+}
+.eq-cell-num {
+  width: 54px;
+  height: 24px;
+  padding: 0 3px;
+  font-size: 13px;
+  text-align: left;
+}
+.eq-cell-gap {
+  margin-top: 2px;
+}
+.eq-vslider {
+  width: 54px;
+  height: 218px;
+  display: block;
+  cursor: pointer;
+  touch-action: none;
+}
+.eq-vslider.disabled { cursor: default; }
+.eq-filt-btn {
+  width: 54px;
+  height: 22px;
+  padding: 0;
+  margin-top: 2px;
+  background: var(--btn-bg);
+  border: 1px solid var(--border-btn);
+  border-bottom-color: var(--border-btn-btm);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.eq-filt-btn:hover:not(:disabled) {
+  background: #e0eef9;
+  border-color: var(--border-hover);
+}
+.eq-filt-btn:disabled {
+  background: #f4f4f4;
+  border-color: #dcdcdc;
+  cursor: default;
+  opacity: 0.65;
+}
+.eq-filt-cvs {
+  width: 42px;
+  height: 17px;
+  display: block;
+  pointer-events: none;
+}
+.eq-on-cell {
+  height: 18px;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.eq-on-cell input {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--blue);
+}
+.eq-on-cell input:disabled {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.eq-hidden-sel {
+  display: none;
+}
+.eq-graph-box {
+  background: #ffffff;
+  border: 1px solid var(--border-list);
+  padding: 1px;
+  margin: 8px 0;
+}
+.eq-graph-canvas {
+  width: 100%;
+  height: 106px;
+  display: block;
+}
+
+/* Win32 SysListView32 Tables (Profiles / Save Dialog / Diagnostics) */
+.lv-box {
+  background: #ffffff;
+  border: 1px solid var(--border-list);
+  overflow-x: auto;
+}
+.lv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  background: #ffffff;
+}
+.lv-table thead th {
+  height: 25px;
+  padding: 0 8px;
+  text-align: left;
+  font-weight: 400;
+  background: #f5f5f5;
+  border-bottom: 1px solid #cccccc;
+  border-right: 1px solid #e0e0e0;
+  white-space: nowrap;
+}
+.lv-table thead th:last-child { border-right: none; }
+.lv-table tbody td {
+  height: 26px;
+  padding: 1px 8px;
+  border-bottom: 1px solid #eeeeee;
+  white-space: nowrap;
+}
+.lv-table tbody tr:last-child td { border-bottom: none; }
+.lv-row { cursor: pointer; }
+.lv-row:hover:not(.selected) { background: #e5f3ff; }
+.lv-row.selected { background: var(--blue); color: #ffffff; }
+tbody.disabled .lv-row { color: var(--text-dis); cursor: default; }
+tbody.disabled .lv-row:hover:not(.selected) { background: transparent; }
+tbody.disabled .lv-row.selected { background: #c4c4c4; color: #ffffff; }
+.lv-num { text-align: right; font-family: var(--font-mono); font-size: 13px; }
+.lv-mono { text-align: left; font-family: var(--font-mono); font-size: 13px; }
+.lv-center { text-align: center; }
+
+/* Tab 4: Diagnostics Meters */
+.diag-meter-row {
+  display: grid;
+  grid-template-columns: 192px 1fr 68px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.diag-meter-bg {
+  height: 11px;
+  background: #e6e6e6;
+  border: 1px solid #bcbcbc;
+  overflow: hidden;
+}
+.diag-meter-fill { height: 100%; width: 0%; background: var(--green-pwr); }
+.diag-meter-fill.hot { background: #d89600; }
+.diag-meter-fill.clip { background: #e01414; }
+
+/* Tab 5: Firmware Update */
+.flash-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.progress-box {
+  height: 17px;
+  background: #e6e6e6;
+  border: 1px solid #bcbcbc;
+  margin: 4px 0 7px;
+  overflow: hidden;
+}
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--green-pwr);
+  transition: width 0.08s linear;
+}
+details.wf-details {
+  border: 1px solid #cccccc;
+  border-radius: 3px;
+  background: transparent;
+  padding: 8px 12px;
+}
+details.wf-details > summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text);
+  user-select: none;
+}
+details.wf-details[open] > summary {
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #d6d6d6;
+}
+.manual-grid-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+}
+
+/* Tab 6: Help Split View */
+.help-split {
+  display: grid;
+  grid-template-columns: 224px 1fr;
+  gap: 10px;
+  min-height: 416px;
+}
+@media (max-width: 640px) {
+  .help-split { grid-template-columns: 1fr; }
+}
+.help-topics {
+  background: #ffffff;
+  border: 1px solid var(--border-list);
+  padding: 1px 0;
+  overflow-y: auto;
+}
+.help-topic-btn {
+  display: block;
+  width: 100%;
+  padding: 5px 10px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-size: 14px;
+}
+.help-topic-btn:hover:not(.active) { background: #e5f3ff; }
+.help-topic-btn.active { background: var(--blue); color: #ffffff; }
+.help-body {
+  background: #ffffff;
+  border: 1px solid var(--border-list);
+  padding: 10px 13px;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  user-select: text;
+  overflow-y: auto;
+  max-height: 446px;
 }
 
 /* Persistent Bottom Action + Status Bar */
@@ -408,8 +792,8 @@ fieldset.grp-box > legend {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 12px;
-  background: #e8e8e8;
+  padding: 7px 12px;
+  background: var(--form-bg);
   border-top: 1px solid #d0d0d0;
   flex-wrap: wrap;
 }
@@ -420,22 +804,21 @@ fieldset.grp-box > legend {
   flex-wrap: wrap;
 }
 .status-inline {
-  font-size: 11.8px;
+  font-size: 12.5px;
   color: var(--text-sec);
 }
 
-/* Drag-and-Drop Overlay */
 .app-shell.drag-over {
   outline: 1px dashed var(--blue);
   outline-offset: -3px;
 }
 
-/* Flat Win10 Dialog Modals */
+/* Win11 Win32 Dialog Modals */
 .modal-backdrop {
   display: none;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.28);
+  background: rgba(0, 0, 0, 0.25);
   align-items: center;
   justify-content: center;
   z-index: 100;
@@ -449,34 +832,33 @@ fieldset.grp-box > legend {
   flex-direction: column;
   background: var(--form-bg);
   border: 1px solid #707070;
-  border-radius: 0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
 }
 .modal-titlebar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 30px;
-  padding: 0 0 0 10px;
+  height: 32px;
+  padding: 0 0 0 11px;
   background: #ffffff;
-  border-bottom: 1px solid #d9d9d9;
-  font-size: 12px;
-  font-weight: 400;
+  border-bottom: 1px solid #dcdcdc;
+  font-size: 14px;
   flex-shrink: 0;
 }
 .modal-close-x {
-  width: 34px;
-  height: 29px;
+  width: 36px;
+  height: 31px;
   border: none;
   background: transparent;
-  font-size: 13px;
+  font-size: 15px;
   cursor: pointer;
 }
 .modal-close-x:hover {
   background: #e81123;
-  color: #fff;
+  color: #ffffff;
 }
 .modal-content {
-  padding: 10px 12px;
+  padding: 12px 14px;
   overflow-y: auto;
 }
 .modal-footer {
@@ -484,183 +866,36 @@ fieldset.grp-box > legend {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
-  border-top: 1px solid var(--border-grp);
-  background: #e6e6e6;
+  padding: 8px 14px;
+  border-top: 1px solid #d4d4d4;
+  background: #f0f0f0;
   flex-shrink: 0;
   flex-wrap: wrap;
 }
-
-/* EQ Band Table */
-.eq-band-table {
-  width: 100%;
-  border-collapse: collapse;
+.sunken-note {
+  font-size: 13.5px;
   background: #ffffff;
-  border: 1px solid #c0c0c0;
-  font-size: 12px;
-}
-.eq-band-table th {
-  background: #ededed;
-  border-bottom: 1px solid #c0c0c0;
-  padding: 4px 6px;
-  text-align: left;
-  font-weight: 400;
-}
-.eq-band-table td {
-  padding: 3px 6px;
-  border-bottom: 1px solid #e6e6e6;
-}
-
-/* Profile ListBox */
-.prof-listbox {
-  background: #ffffff;
-  border: 1px solid var(--border-input);
-  min-height: 186px;
-}
-.prof-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 5px 9px;
-  border-bottom: 1px solid #efefef;
-  cursor: pointer;
-}
-.prof-item:hover { background: #f0f6fc; }
-.prof-item.selected {
-  background: var(--blue);
-  color: #fff;
-}
-.prof-item.selected .prof-meta { color: #e2effb; }
-.prof-meta {
-  font-size: 11px;
-  color: var(--text-sec);
-  font-family: var(--font-mono);
-}
-
-/* Meter Bars in Diagnostics Modal */
-.diag-meter-row {
-  display: grid;
-  grid-template-columns: 145px 1fr 58px;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 5px;
-}
-.diag-meter-bg {
-  position: relative;
-  height: 11px;
-  background: #e4e4e4;
-  border: 1px solid #a8a8a8;
-  overflow: hidden;
-}
-.diag-meter-fill {
-  height: 100%;
-  width: 0%;
-  background: #06b025;
-}
-.diag-meter-fill.hot { background: #d89600; }
-.diag-meter-fill.clip { background: #c42b1c; }
-
-/* Help Split Layout */
-.help-split {
-  display: grid;
-  grid-template-columns: 205px 1fr;
-  gap: 10px;
-  min-height: 330px;
-}
-@media (max-width: 600px) {
-  .help-split { grid-template-columns: 1fr; }
-}
-.help-topics {
-  background: #ffffff;
-  border: 1px solid var(--border-input);
-  overflow-y: auto;
-}
-.help-topic-btn {
-  display: block;
-  width: 100%;
-  padding: 6px 9px;
-  border: none;
-  border-bottom: 1px solid #efefef;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  font-size: 12px;
-}
-.help-topic-btn.active {
-  background: var(--blue);
-  color: #fff;
-}
-.help-body {
-  background: #ffffff;
-  border: 1px solid var(--border-input);
-  padding: 10px 12px;
-  white-space: pre-wrap;
+  border: 1px solid var(--border-list);
+  padding: 8px 10px;
   line-height: 1.55;
-  user-select: text;
-  overflow-y: auto;
-  max-height: 380px;
-}
-
-.progress-box {
-  height: 14px;
-  background: #e6e6e6;
-  border: 1px solid #adadad;
-  margin: 4px 0 6px;
-  overflow: hidden;
-}
-.progress-bar {
-  height: 100%;
-  width: 0%;
-  background: #06b025;
-  transition: width 0.08s linear;
-}
-.flash-card-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 12px;
-}
-details.wf-details {
-  border: 1px solid var(--border-grp);
-  background: var(--form-bg);
-  padding: 6px 12px;
-}
-details.wf-details > summary {
-  cursor: pointer;
-  font-size: 12px;
-  color: var(--text-sec);
-  user-select: none;
-}
-details.wf-details > summary:hover {
-  color: var(--text);
-}
-details.wf-details[open] > summary {
-  color: var(--text);
-  margin-bottom: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid #dcdcdc;
-}
-.manual-grid-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 6px;
-  font-size: 12px;
+  white-space: pre-line;
 }
 </style>
 </head>
 <body>
 
 <div class="app-shell" id="mainWinForm">
-  <!-- Top Title & Language Strip -->
+  <!-- Win11 Win32 Top Title Strip -->
   <div class="title-strip">
-    <span class="app-caption">Biwamasu-Mixer Setting tool</span>
+    <div class="title-left">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#0078d7" stroke-width="1.5" style="flex-shrink:0;">
+        <line x1="3" y1="2" x2="3" y2="14"></line><rect x="1.5" y="5" width="3" height="2" fill="#0078d7"></rect>
+        <line x1="8" y1="2" x2="8" y2="14"></line><rect x="6.5" y="9" width="3" height="2" fill="#0078d7"></rect>
+        <line x1="13" y1="2" x2="13" y2="14"></line><rect x="11.5" y="4" width="3" height="2" fill="#0078d7"></rect>
+      </svg>
+      <span class="app-caption">Biwamasu-Mixer Setting tool</span>
+    </div>
     <div class="title-strip-right">
-      <span id="aiTransBadge" class="ai-trans-badge" style="display:none;">Translated using AI（AIを利用して翻訳）</span>
       <div class="lang-toggle">
         <button type="button" class="lang-btn active" id="langJa">JP</button>
         <button type="button" class="lang-btn" id="langEn">EN</button>
@@ -672,24 +907,26 @@ details.wf-details[open] > summary {
 
   <!-- Persistent Connection & Profile Bar -->
   <div class="conn-strip">
-    <div class="conn-info">
-      <div id="lblConnState" class="conn-state">状態: 未接続</div>
-      <div id="lblLinkSummary" class="conn-sub">Switch2側Pico: --  |  マイク送信: --</div>
+    <div class="conn-left">
+      <span id="connLed" class="conn-led" aria-hidden="true"></span>
+      <div class="conn-info">
+        <div id="lblConnState" class="conn-state">状態: 未接続</div>
+        <div id="lblLinkSummary" class="conn-sub">Switch2側Pico: --  |  マイク送信: --</div>
+      </div>
     </div>
     <div class="conn-btns">
-      <span style="display:inline-flex;align-items:center;gap:4px;">
-        <label for="selSlotQuick" style="font-size:12px;color:var(--text-sec);" data-i18n="lbl_slot">プロファイル:</label>
-        <select id="selSlotQuick" class="wf-select" style="width:162px;" disabled></select>
+      <span style="display:inline-flex;align-items:center;gap:5px;">
+        <label for="selSlotQuick" data-i18n="lbl_slot">プロファイル:</label>
+        <select id="selSlotQuick" class="wf-select" style="width:184px;" disabled></select>
       </span>
-      <button type="button" id="btnConnect" class="wf-btn wf-btn-primary" style="min-width:86px;" data-i18n="btn_connect">接続する</button>
-      <button type="button" id="btnReload" class="wf-btn" style="min-width:74px;display:none;" data-i18n="btn_reload">再読込</button>
-      <button type="button" id="miDisconnect" class="wf-btn" style="min-width:62px;display:none;" disabled data-i18n="mi_disconnect">切断</button>
+      <button type="button" id="btnConnect" class="wf-btn wf-btn-primary" style="min-width:96px;" data-i18n="btn_connect">接続する</button>
+      <button type="button" id="btnReload" class="wf-btn" style="min-width:80px;display:none;" data-i18n="btn_reload">再読込</button>
+      <button type="button" id="miDisconnect" class="wf-btn" style="min-width:68px;display:none;" disabled data-i18n="mi_disconnect">切断</button>
     </div>
   </div>
 
-  <!-- 2-Column Main Workspace -->
+  <!-- 2-Column Main Workspace (Left Win32 White ListBox + Right Active Pane) -->
   <div class="workspace-grid">
-    <!-- Left Vertical Settings Tab List -->
     <nav class="side-tabs" id="sideTabNav">
       <button type="button" class="side-tab-btn active" id="tabBtnMixer" data-i18n="tab_mixer">音量・ミキサー</button>
       <button type="button" class="side-tab-btn" id="tabBtnEq" data-i18n="tab_eq">イコライザー</button>
@@ -699,7 +936,6 @@ details.wf-details[open] > summary {
       <button type="button" class="side-tab-btn" id="tabBtnHelp" data-i18n="tab_help">使い方・ヘルプ</button>
     </nav>
 
-    <!-- Right Tab Content Area -->
     <main class="main-pane">
       <!-- TAB 1: 音量・ミキサー -->
       <section id="pane-mixer" class="tab-pane active">
@@ -709,7 +945,7 @@ details.wf-details[open] > summary {
           <div class="vol-row">
             <span class="vol-lbl" data-i18n="lbl_master">マスター音量:</span>
             <canvas id="cvsMaster" class="slider-canvas disabled"></canvas>
-            <input type="number" id="numMaster" class="wf-num" step="0.1" min="-80" max="6" value="-45.0" disabled>
+            <input type="number" id="numMaster" class="wf-num" style="width:64px;" step="0.1" min="-80" max="6" value="-45.0" disabled>
             <span class="unit-lbl">dB</span>
             <label class="wf-chk"><input type="checkbox" id="muteMaster" disabled><span data-i18n="lbl_mute">ミュート</span></label>
           </div>
@@ -719,7 +955,7 @@ details.wf-details[open] > summary {
           <div class="vol-row">
             <span class="vol-lbl" data-i18n="lbl_game">Switch2 音量:</span>
             <canvas id="cvsGame" class="slider-canvas disabled"></canvas>
-            <input type="number" id="numGame" class="wf-num" step="0.1" min="-25" max="25" value="0.0" disabled>
+            <input type="number" id="numGame" class="wf-num" style="width:64px;" step="0.1" min="-25" max="25" value="0.0" disabled>
             <span class="unit-lbl">dB</span>
             <label class="wf-chk"><input type="checkbox" id="muteGame" disabled><span data-i18n="lbl_mute">ミュート</span></label>
           </div>
@@ -727,7 +963,7 @@ details.wf-details[open] > summary {
           <div class="vol-row" style="margin-bottom:0;">
             <span class="vol-lbl" data-i18n="lbl_pc">PC 音量:</span>
             <canvas id="cvsPc" class="slider-canvas disabled"></canvas>
-            <input type="number" id="numPc" class="wf-num" step="0.1" min="-25" max="25" value="0.0" disabled>
+            <input type="number" id="numPc" class="wf-num" style="width:64px;" step="0.1" min="-25" max="25" value="0.0" disabled>
             <span class="unit-lbl">dB</span>
             <label class="wf-chk"><input type="checkbox" id="mutePc" disabled><span data-i18n="lbl_mute">ミュート</span></label>
           </div>
@@ -735,17 +971,17 @@ details.wf-details[open] > summary {
 
         <fieldset class="grp-box">
           <legend data-i18n="grp_mic_send">Switch2へのマイク送信</legend>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
             <label class="wf-chk">
               <input type="checkbox" id="chkMicSendEn" disabled>
               <span data-i18n="lbl_mic_en">有効にする</span>
             </label>
-            <span id="lblMicSendStatus" style="font-size:11.8px;color:var(--text-sec);">状態: オフ</span>
+            <span id="lblMicSendStatus" style="font-size:12.5px;color:var(--text-sec);">状態: オフ</span>
           </div>
           <div class="vol-row" style="margin-bottom:0;">
             <span class="vol-lbl" id="lblMicVolCap" data-i18n="lbl_mic">送信音量:</span>
             <canvas id="cvsMic" class="slider-canvas disabled"></canvas>
-            <input type="number" id="numMic" class="wf-num" step="0.1" min="-25" max="25" value="0.0" disabled>
+            <input type="number" id="numMic" class="wf-num" style="width:64px;" step="0.1" min="-25" max="25" value="0.0" disabled>
             <span class="unit-lbl">dB</span>
             <label class="wf-chk"><input type="checkbox" id="muteMic" disabled><span data-i18n="lbl_mute">ミュート</span></label>
           </div>
@@ -760,7 +996,7 @@ details.wf-details[open] > summary {
                 <span data-i18n="lbl_eq_en">有効にする</span>
               </label>
               <span style="display:inline-flex;align-items:center;gap:4px;">
-                <label for="selEqTarget" style="font-size:12px;color:var(--text-sec);" data-i18n="lbl_eq_target">かける対象:</label>
+                <label for="selEqTarget" data-i18n="lbl_eq_target">かける対象:</label>
                 <select id="selEqTarget" class="wf-select" disabled>
                   <option value="0" data-i18n="opt_target_all">全体（Switch2 ＆ PC）</option>
                   <option value="1" data-i18n="opt_target_game">Switch2 のみ</option>
@@ -778,45 +1014,58 @@ details.wf-details[open] > summary {
         </fieldset>
       </section>
 
-      <!-- TAB 2: イコライザー詳細 -->
+      <!-- TAB 2: イコライザー詳細 (Peace 11-Band Vertical Sliders + Filter Curve Icons + Green Graph) -->
       <section id="pane-eq" class="tab-pane">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <label class="wf-chk"><input type="checkbox" id="chkEqModal" disabled><span data-i18n="lbl_eq_en">有効にする</span></label>
-            <span style="display:inline-flex;align-items:center;gap:4px;">
-              <label for="selEqTargetEq" style="font-size:12px;color:var(--text-sec);" data-i18n="lbl_eq_target">かける対象:</label>
-              <select id="selEqTargetEq" class="wf-select" disabled>
-                <option value="0" data-i18n="opt_target_all">全体（Switch2 ＆ PC）</option>
-                <option value="1" data-i18n="opt_target_game">Switch2 のみ</option>
-              </select>
+        <div class="peace-preamp-row">
+          <span class="peace-row-lbl" data-i18n="lbl_preamp_peace">Pre Amplifying</span>
+          <input type="number" id="numPreamp" class="wf-num" style="width:58px;" step="0.1" min="-36" max="12" value="0.0" disabled>
+          <button type="button" id="btnAutoPreamp" class="wf-btn" style="height:25px;padding:0 9px;font-size:13px;" disabled>自動調整 (0.0)</button>
+          <span style="font-size:12px;">-36 dB</span>
+          <canvas id="cvsPreamp" class="peace-preamp-slider disabled"></canvas>
+          <span style="font-size:12px;">+12 dB</span>
+          <span id="lblModalPeak" style="font-size:12.5px;min-width:92px;text-align:right;">ピーク: +0.0 dB</span>
+          <button type="button" id="btnEqPower" class="peace-pwr-switch" disabled aria-label="EQ ON/OFF">
+            <span class="peace-pwr-knob">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round">
+                <line x1="8" y1="2" x2="8" y2="8"></line>
+                <path d="M4.3 4.5a5.5 5.5 0 1 0 7.4 0"></path>
+              </svg>
             </span>
-            <span style="display:inline-flex;align-items:center;gap:4px;">
-              <span>Preamp:</span>
-              <input type="number" id="numPreamp" class="wf-num" style="width:64px;" step="0.1" min="-36" max="12" value="0.0" disabled>
-              <span>dB</span>
-            </span>
-            <button type="button" id="btnAutoPreamp" class="wf-btn" disabled>自動調整 (0.0)</button>
-            <span id="lblModalPeak" style="font-size:11.5px;font-family:var(--font-mono);color:var(--text-sec);">ピーク: +0.0 dB</span>
-          </div>
-          <div>
-            <button type="button" id="btnFlatEq" class="wf-btn" disabled data-i18n="btn_flat_eq">フラットに戻す (0 dB)</button>
+          </button>
+          <input type="checkbox" id="chkEqModal" style="display:none;" disabled>
+        </div>
+
+        <div class="eq-subbar">
+          <span style="display:inline-flex;align-items:center;gap:5px;">
+            <label for="selEqTargetEq" data-i18n="lbl_eq_target">かける対象:</label>
+            <select id="selEqTargetEq" class="wf-select" disabled>
+              <option value="0" data-i18n="opt_target_all">全体（Switch2 ＆ PC）</option>
+              <option value="1" data-i18n="opt_target_game">Switch2 のみ</option>
+            </select>
+          </span>
+          <button type="button" id="btnFlatEq" class="wf-btn" disabled data-i18n="btn_flat_eq">フラットに戻す (0 dB)</button>
+        </div>
+
+        <div class="peace-eq-scroll">
+          <div class="peace-eq-matrix">
+            <div class="peace-lbl-stack">
+              <div class="p-lh-box" data-i18n="eq_lbl_fc">Frequencies</div>
+              <div class="p-lh-sliders">
+                <span class="p-gain-scale" style="top:10px;">Gain +24 dB</span>
+                <span class="p-gain-scale" style="top:98px;">Gain 0 dB</span>
+                <span class="p-gain-scale" style="top:208px;">Gain -30 dB</span>
+              </div>
+              <div class="p-lh-box p-lh-gap" data-i18n="eq_lbl_gain">Gain Values</div>
+              <div class="p-lh-box p-lh-gap" data-i18n="th_q">Quality (Q)</div>
+              <div class="p-lh-filt" data-i18n="th_type">Filter</div>
+              <div class="p-lh-on" data-i18n="th_en">Band ON</div>
+            </div>
+            <div id="eqTableBody" style="display:contents;"></div>
           </div>
         </div>
 
-        <div style="margin-bottom:8px;">
-          <table class="eq-band-table">
-            <thead>
-              <tr>
-                <th style="width:38px;">#</th>
-                <th style="width:44px;" data-i18n="th_en">有効</th>
-                <th style="width:74px;" data-i18n="th_type">種類</th>
-                <th style="width:92px;" data-i18n="th_fc">周波数 (Hz)</th>
-                <th data-i18n="th_gain">ゲイン (dB)</th>
-                <th style="width:78px;" data-i18n="th_q">Q値</th>
-              </tr>
-            </thead>
-            <tbody id="eqTableBody"></tbody>
-          </table>
+        <div class="eq-graph-box" title="EQ Frequency Response (20 Hz - 20 kHz)">
+          <canvas id="cvsEqGraph" class="eq-graph-canvas"></canvas>
         </div>
 
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -830,16 +1079,29 @@ details.wf-details[open] > summary {
       <section id="pane-profiles" class="tab-pane">
         <fieldset class="grp-box">
           <legend data-i18n="dlg_prof_title">プロファイルの選択・管理（ミキサー本体に6個まで保存）</legend>
-          <div style="display:grid;grid-template-columns:1fr 182px;gap:10px;">
-            <div id="profListBox" class="prof-listbox"></div>
-            <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:grid;grid-template-columns:1fr 200px;gap:12px;">
+            <div class="lv-box" style="min-height:184px;">
+              <table class="lv-table">
+                <thead>
+                  <tr>
+                    <th style="width:42px;" class="lv-center" data-i18n="th_slot">枠</th>
+                    <th data-i18n="th_name">プロファイル名</th>
+                    <th style="width:76px;" class="lv-center" data-i18n="th_state">状態</th>
+                    <th style="width:86px;" class="lv-num" data-i18n="th_master">マスター</th>
+                    <th style="width:52px;" class="lv-center">EQ</th>
+                  </tr>
+                </thead>
+                <tbody id="profListBox" class="disabled"></tbody>
+              </table>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:7px;">
               <button type="button" id="btnProfSwitch" class="wf-btn wf-btn-primary" disabled data-i18n="btn_prof_switch">選んだ枠に切り替え</button>
               <button type="button" id="btnProfSaveHere" class="wf-btn" disabled data-i18n="btn_prof_save">今の設定をこの枠に保存...</button>
               <button type="button" id="btnProfRename" class="wf-btn" disabled data-i18n="btn_prof_rename">名前を変える...</button>
               <button type="button" id="btnProfFactory" class="wf-btn" style="margin-top:auto;" disabled data-i18n="btn_prof_factory">6個すべて初期化...</button>
             </div>
           </div>
-          <div style="margin-top:8px;font-size:11.5px;color:var(--text-sec);" data-i18n="lbl_prof_note">
+          <div style="margin-top:9px;font-size:12.5px;color:var(--text-sec);" data-i18n="lbl_prof_note">
             ※プロファイル 1〜6 はすべてミキサー本体のメモリに保存されます。あとでファームウェアを更新しても消えずにそのまま残ります。
           </div>
         </fieldset>
@@ -849,72 +1111,77 @@ details.wf-details[open] > summary {
       <section id="pane-diag" class="tab-pane">
         <fieldset class="grp-box">
           <legend data-i18n="grp_diag_meter">音の反応メーター（音が来ているか確認できます）</legend>
-          <div class="diag-meter-row"><span data-i18n="mtr_sw">Switch2の音 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrSwL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrSwR" class="diag-meter-fill"></div></div></div><span id="dbSw" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
-          <div class="diag-meter-row"><span data-i18n="mtr_pc">PCの音 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrPcL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrPcR" class="diag-meter-fill"></div></div></div><span id="dbPc" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
-          <div class="diag-meter-row"><span data-i18n="mtr_mic">Switch2へ送るマイク音</span><div class="diag-meter-bg"><div id="mtrChat" class="diag-meter-fill"></div></div><span id="dbChat" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
-          <div class="diag-meter-row"><span data-i18n="mtr_out">ヘッドホン出力（マスター減衰前）</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrOutL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrOutR" class="diag-meter-fill"></div></div></div><span id="dbOut" style="font-family:var(--font-mono);font-size:11px;text-align:right;">-- dB</span></div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:6px;border-top:1px solid #dcdfe4;flex-wrap:wrap;">
-            <span data-i18n="dg_clip">音割れした回数（0 dBFS超過）:</span>
+          <div class="diag-meter-row"><span data-i18n="mtr_sw">Switch2の音 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrSwL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrSwR" class="diag-meter-fill"></div></div></div><span id="dbSw" style="font-family:var(--font-mono);font-size:12.5px;text-align:right;">-- dB</span></div>
+          <div class="diag-meter-row"><span data-i18n="mtr_pc">PCの音 (L / R)</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrPcL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrPcR" class="diag-meter-fill"></div></div></div><span id="dbPc" style="font-family:var(--font-mono);font-size:12.5px;text-align:right;">-- dB</span></div>
+          <div class="diag-meter-row"><span data-i18n="mtr_mic">Switch2へ送るマイク音</span><div class="diag-meter-bg"><div id="mtrChat" class="diag-meter-fill"></div></div><span id="dbChat" style="font-family:var(--font-mono);font-size:12.5px;text-align:right;">-- dB</span></div>
+          <div class="diag-meter-row"><span data-i18n="mtr_out">ヘッドホン出力（減衰前）</span><div><div class="diag-meter-bg" style="margin-bottom:2px;"><div id="mtrOutL" class="diag-meter-fill"></div></div><div class="diag-meter-bg"><div id="mtrOutR" class="diag-meter-fill"></div></div></div><span id="dbOut" style="font-family:var(--font-mono);font-size:12.5px;text-align:right;">-- dB</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:7px;border-top:1px solid #d4d4d4;flex-wrap:wrap;">
+            <span data-i18n="dg_clip">音割れ回数（0 dBFS超過）</span>
             <span style="display:inline-flex;align-items:center;gap:8px;">
               <strong id="diagClips" style="font-family:var(--font-mono);">0 回</strong>
-              <button type="button" id="btnClearClips" class="wf-btn" style="height:22px;padding:0 8px;font-size:11.5px;" disabled data-i18n="btn_clear_clips">リセット</button>
+              <button type="button" id="btnClearClips" class="wf-btn" style="height:25px;padding:0 10px;" disabled data-i18n="btn_clear_clips">リセット</button>
             </span>
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid #dcdfe4;flex-wrap:wrap;">
-            <span style="font-size:11.5px;color:var(--text-sec);" data-i18n="lbl_tone_desc">イヤホン左右の配線確認用（左: 低めの音 ／ 右: 高めの音）</span>
-            <button type="button" id="btnTestTone" class="wf-btn" style="min-width:136px;" disabled>左右テスト音: OFF</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px;padding-top:7px;border-top:1px solid #d4d4d4;flex-wrap:wrap;">
+            <span style="font-size:12.5px;color:var(--text-sec);" data-i18n="lbl_tone_desc">イヤホン左右の配線確認用（左: 低めの音 ／ 右: 高めの音）</span>
+            <button type="button" id="btnTestTone" class="wf-btn" style="min-width:152px;" disabled>左右テスト音: OFF</button>
           </div>
         </fieldset>
 
         <fieldset class="grp-box">
-          <legend data-i18n="grp_diag_hw">通信・動作の状態（トラブル確認用）</legend>
-          <table class="eq-band-table">
-            <tbody>
-              <tr><td data-i18n="dg_self">本体の動作チェック</td><td id="diagSelftest" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-              <tr><td data-i18n="dg_win">Windows側の音量設定</td><td id="diagWinVols" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-              <tr><td data-i18n="dg_rx">Switch2からの音声受信</td><td id="diagUartRx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-              <tr><td data-i18n="dg_tx">Switch2へのマイク送信</td><td id="diagUartTx" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-              <tr><td data-i18n="dg_under">音途切れカウント</td><td id="diagUnder" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-              <tr><td data-i18n="dg_time">マイコン処理時間</td><td id="diagTiming" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-              <tr><td data-i18n="dg_saves">ミキサー本体への保存回数（接続中）</td><td id="diagSaves" style="font-family:var(--font-mono);text-align:right;">--</td></tr>
-            </tbody>
-          </table>
+          <legend data-i18n="grp_diag_hw">通信・診断ステータス</legend>
+          <div class="lv-box">
+            <table class="lv-table">
+              <thead>
+                <tr>
+                  <th style="width:210px;" data-i18n="th_diag_item">項目</th>
+                  <th style="text-align:left;" data-i18n="th_diag_val">状態・値</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td data-i18n="dg_self">本体セルフテスト</td><td id="diagSelftest" class="lv-mono">--</td></tr>
+                <tr><td data-i18n="dg_win">Windows音量設定</td><td id="diagWinVols" class="lv-mono">--</td></tr>
+                <tr><td data-i18n="dg_rx">Switch2音声受信</td><td id="diagUartRx" class="lv-mono">--</td></tr>
+                <tr><td data-i18n="dg_tx">Switch2マイク送信</td><td id="diagUartTx" class="lv-mono">--</td></tr>
+                <tr><td data-i18n="dg_under">音途切れカウント</td><td id="diagUnder" class="lv-mono">--</td></tr>
+                <tr><td data-i18n="dg_time">マイコン処理時間</td><td id="diagTiming" class="lv-mono">--</td></tr>
+                <tr><td data-i18n="dg_saves">本体保存回数</td><td id="diagSaves" class="lv-mono">--</td></tr>
+              </tbody>
+            </table>
+          </div>
         </fieldset>
       </section>
 
       <!-- TAB 5: ファームウェア更新 -->
       <section id="pane-flash" class="tab-pane">
-        <div style="font-size:12px;color:var(--text-sec);margin-bottom:4px;" data-i18n="lbl_flash_intro">
-          基板のボタンを押さずに、ブラウザからファームウェアを更新できます。更新しても、ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。
-        </div>
-        <div style="font-size:11.5px;color:var(--text-sec);background:#f3f5f8;border:1px solid #d5dae2;padding:6px 8px;margin-bottom:8px;" data-i18n="lbl_flash_perm_hint">
-          手順: ボタンを押すと確認画面が出ます。初回のみ、ブラウザ上部に「RP2350 Boot」の接続許可が出るので選択して「接続」を押してください。（Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です。完了後に自動で閉じます）
+        <div class="sunken-note" style="margin-bottom:9px;padding:7px 10px;font-size:12.5px;" data-i18n="lbl_flash_perm_hint">
+          手順: ボタンを押すと確認画面が出ます。初回のみブラウザ上部に「RP2350 Boot」の接続許可が出るので選択して「接続」を押してください。プロファイル 1〜6 は更新後も消えずに残ります。
         </div>
 
         <fieldset class="grp-box">
-          <legend data-i18n="grp_flash_rx">PC側（Pico② / ミキサー本体）</legend>
+          <legend data-i18n="grp_flash_rx">PC側 (Pico② / 本体)</legend>
           <div class="flash-card-row">
             <span id="sysRxVer">最新バージョン: v1.0.0 ／ 現在のバージョン: 未接続</span>
-            <button type="button" id="btnFlashRxAuto" class="wf-btn wf-btn-primary" style="min-width:168px;">最新バージョンを書き込む</button>
+            <button type="button" id="btnFlashRxAuto" class="wf-btn wf-btn-primary" style="min-width:190px;">最新バージョンを書き込む</button>
           </div>
         </fieldset>
 
         <fieldset class="grp-box">
-          <legend data-i18n="grp_flash_tx">Switch2側（Pico①）</legend>
+          <legend data-i18n="grp_flash_tx">Switch2側 (Pico①)</legend>
           <div class="flash-card-row">
             <span id="sysTxVer">最新バージョン: v1.0.0 ／ 現在のバージョン: 未接続</span>
-            <button type="button" id="btnFlashTxAuto" class="wf-btn wf-btn-primary" style="min-width:168px;">最新バージョンを書き込む</button>
+            <button type="button" id="btnFlashTxAuto" class="wf-btn wf-btn-primary" style="min-width:190px;">最新バージョンを書き込む</button>
           </div>
-          <div style="font-size:11.5px;color:var(--text-sec);margin-top:6px;" data-i18n="lbl_tx_note">
-            ※Pico① を書き換えるときだけ、Pico① のUSBケーブルをSwitch2ドックから抜いて一時的にPCへ繋いでください。
+          <div style="font-size:12.5px;color:var(--text-sec);margin-top:6px;" data-i18n="lbl_tx_note">
+            ※Pico① 更新時のみ、Pico① のUSBケーブルをSwitch2ドックからPCへ繋ぎ替えてください。
           </div>
         </fieldset>
 
         <fieldset class="grp-box">
-          <legend data-i18n="grp_flash_status">書き込み状況</legend>
+          <legend data-i18n="grp_flash_status">書き込み進行状況</legend>
           <div class="progress-box"><div id="fwProgress" class="progress-bar"></div></div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-height:24px;">
-            <div id="fwLog" style="font-size:12px;color:var(--text-sec);">待機中</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-height:27px;">
+            <div id="fwLog" style="font-size:13.5px;color:var(--text-sec);">待機中</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button type="button" id="btnContinueWebUsb" class="wf-btn wf-btn-primary" style="display:none;" data-i18n="btn_continue_usb">手順の続き: 「RP2350 Boot」を選んで書き込み開始</button>
               <button type="button" id="btnExitBootsel" class="wf-btn" style="display:none;" data-i18n="btn_exit_bootsel">書き込まずに通常モードへ戻す</button>
@@ -923,33 +1190,30 @@ details.wf-details[open] > summary {
         </fieldset>
 
         <details class="wf-details">
-          <summary data-i18n="sum_flash_manual">手動で書き換える場合 ／ 手元の .uf2 ファイルを指定する場合</summary>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;">
-            <span data-i18n="lbl_pick_uf2">配布ZIPなどの .uf2 ファイルを指定して書き込む:</span>
+          <summary data-i18n="grp_flash_manual">ローカル .uf2 指定 ／ 手動ドライブ更新</summary>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span data-i18n="lbl_pick_uf2">手元の .uf2 ファイルを指定して書き込む:</span>
             <button type="button" id="btnPickLocalUf2" class="wf-btn" data-i18n="btn_pick_uf2">.uf2 ファイルを選択して書き込む...</button>
             <input type="file" id="fileUf2In" accept=".uf2" style="display:none;">
           </div>
           <hr class="vol-divider">
-          <div style="font-size:11.5px;color:var(--text-sec);" data-i18n="lbl_manual_drive_help">
-            自動書き込みが使えない場合は、先に .uf2 ファイルを保存してから基板を書き込みモード（RP2350ドライブ）に切り替えてコピーしてください。
-          </div>
           <div class="manual-grid-row">
-            <span data-i18n="lbl_manual_rx">PC側（Pico②）:</span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span data-i18n="lbl_manual_rx">PC側 (Pico②):</span>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
               <a id="lnkDlRx" href="./biwamasu-mixer-rx.uf2" download="biwamasu-mixer-rx.uf2" class="wf-btn" style="text-decoration:none;" data-i18n="btn_dl_rx">1. PC側用 .uf2 を保存</a>
               <button type="button" id="btnRxBootsel" class="wf-btn" disabled data-i18n="btn_rx_drive">2. Pico② を書き込みモードにする</button>
             </div>
           </div>
           <div class="manual-grid-row">
-            <span data-i18n="lbl_manual_tx">Switch2側（Pico①）:</span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span data-i18n="lbl_manual_tx">Switch2側 (Pico①):</span>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
               <a id="lnkDlTx" href="./biwamasu-mixer-tx.uf2" download="biwamasu-mixer-tx.uf2" class="wf-btn" style="text-decoration:none;" data-i18n="btn_dl_tx">1. Switch2側用 .uf2 を保存</a>
               <button type="button" id="btnTxBootsel" class="wf-btn" data-i18n="btn_tx_drive">2. Pico① を書き込みモードにする</button>
             </div>
           </div>
           <hr class="vol-divider">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;">
-            <span data-i18n="lbl_manual_recover">書き込みモード（RP2350ドライブ表示）のまま戻したい場合:</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span data-i18n="lbl_manual_recover">書き込みモード (RP2350ドライブ) から戻す:</span>
             <button type="button" id="btnManualExitBootsel" class="wf-btn" data-i18n="btn_manual_exit_bootsel">書き込まずに通常モードへ戻す</button>
           </div>
         </details>
@@ -961,8 +1225,8 @@ details.wf-details[open] > summary {
           <div id="helpTopicList" class="help-topics"></div>
           <div id="helpTopicBody" class="help-body"></div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;">
-          <span style="font-size:11.5px;color:var(--text-sec);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:9px;">
+          <span style="font-size:12.5px;color:var(--text-sec);">
             <a id="lnkNotices" href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener" data-i18n="lnk_notices">ライセンス・第三者通知</a>
             / <a id="lnkLicense" href="./LICENSE" target="_blank" rel="noopener">LICENSE</a>
           </span>
@@ -980,8 +1244,9 @@ details.wf-details[open] > summary {
       <span id="txtStatusLeft" class="status-inline">未接続</span>
     </div>
     <div class="bottom-right">
+      <span id="aiTransBadge" class="ai-trans-badge" style="display:none;">Translated using AI</span>
       <span id="txtVerMini" class="status-inline" style="font-family:var(--font-mono);"></span>
-      <button type="button" id="btnSave" class="wf-btn" style="min-width:128px;" disabled data-i18n="btn_save">本体に保存...</button>
+      <button type="button" id="btnSave" class="wf-btn" style="min-width:140px;" disabled data-i18n="btn_save">本体に保存...</button>
     </div>
   </div>
 </div>
@@ -990,30 +1255,30 @@ details.wf-details[open] > summary {
 <!-- DIALOG 1: AI・テキスト貼付                                                -->
 <!-- ======================================================================= -->
 <div id="modalAi" class="modal-backdrop">
-  <div class="modal-win" style="max-width:620px;">
+  <div class="modal-win" style="max-width:680px;">
     <div class="modal-titlebar">
-      <span data-i18n="dlg_ai_title">AIでイコライザー作成 &amp; テキスト貼り付け</span>
-      <button type="button" class="modal-close-x" data-close="modalAi">✕</button>
+      <span data-i18n="dlg_ai_title">AI・テキスト貼り付け</span>
+      <button type="button" class="modal-close-x" data-close="modalAi">×</button>
     </div>
     <div class="modal-content">
       <fieldset class="grp-box">
-        <legend data-i18n="ai_step1">1. AIへの依頼文を作る（入力しなくてもOK）</legend>
-        <div style="display:grid;grid-template-columns:150px 1fr;gap:6px;align-items:center;margin-bottom:6px;">
+        <legend data-i18n="ai_step1">1. AI依頼文の生成</legend>
+        <div style="display:grid;grid-template-columns:176px 1fr;gap:7px;align-items:center;margin-bottom:7px;">
           <span data-i18n="ai_lbl_model">イヤホン・ヘッドホン名:</span>
           <input type="text" id="inpAiModel" class="wf-text" placeholder="例: Sony WH-1000XM6 / Apple EarPods など">
           <span data-i18n="ai_lbl_goal">音の好み・やりたいこと:</span>
           <input type="text" id="inpAiGoal" class="wf-text" placeholder="例: 低音のボワつきを抑えて、声や足音を聞きやすくしたい">
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:11.5px;color:var(--text-sec);" data-i18n="ai_hint">コピーした依頼文を ChatGPT / Claude / Gemini などに送って、出てきた設定を下に貼り付けてください。</span>
+          <span style="font-size:12.5px;color:var(--text-sec);" data-i18n="ai_hint">依頼文を AI に送信し、出力された設定を下に貼り付けてください。</span>
           <button type="button" id="btnCopyPrompt" class="wf-btn" data-i18n="btn_copy_prompt">AIへの依頼文をコピー</button>
         </div>
       </fieldset>
 
       <fieldset class="grp-box" style="margin-bottom:0;">
-        <legend data-i18n="ai_step2">2. AIの回答や Equalizer APO のテキストを貼り付け</legend>
-        <textarea id="txtEqPaste" class="wf-text" style="width:100%;height:150px;padding:6px;font-family:var(--font-mono);font-size:12px;resize:vertical;" spellcheck="false" placeholder="# Preset: カスタムEQ&#10;Preamp: -3.5 dB&#10;Filter 1: ON LSC Fc 100 Hz Gain 3.0 dB Q 0.71&#10;Filter 2: ON PK Fc 1000 Hz Gain -2.0 dB Q 1.41"></textarea>
-        <div id="lblAiMsg" style="min-height:18px;margin-top:4px;font-size:12px;"></div>
+        <legend data-i18n="ai_step2">2. Equalizer APO テキスト貼付</legend>
+        <textarea id="txtEqPaste" class="wf-text" style="width:100%;height:164px;padding:7px;font-family:var(--font-mono);font-size:13px;resize:vertical;" spellcheck="false" placeholder="# Preset: カスタムEQ&#10;Preamp: -3.5 dB&#10;Filter 1: ON LSC Fc 100 Hz Gain 3.0 dB Q 0.71&#10;Filter 2: ON PK Fc 1000 Hz Gain -2.0 dB Q 1.41"></textarea>
+        <div id="lblAiMsg" style="min-height:20px;margin-top:5px;font-size:13px;"></div>
       </fieldset>
     </div>
     <div class="modal-footer">
@@ -1030,25 +1295,38 @@ details.wf-details[open] > summary {
 <!-- DIALOG 2: ミキサー本体にプロファイルを保存 (保存先スロット + 名前指定)    -->
 <!-- ======================================================================= -->
 <div id="modalSave" class="modal-backdrop">
-  <div class="modal-win" style="max-width:480px;">
+  <div class="modal-win" style="max-width:560px;">
     <div class="modal-titlebar">
-      <span data-i18n="dlg_save_title">ミキサー本体にプロファイルを保存</span>
-      <button type="button" class="modal-close-x" data-close="modalSave">✕</button>
+      <span data-i18n="dlg_save_title">プロファイルを本体に保存</span>
+      <button type="button" class="modal-close-x" data-close="modalSave">×</button>
     </div>
     <div class="modal-content">
-      <div style="margin-bottom:4px;" data-i18n="lbl_save_slot">1. 保存先のプロファイル枠を選ぶ（1〜6）:</div>
-      <div id="saveSlotList" class="prof-listbox" style="min-height:178px;margin-bottom:10px;"></div>
+      <div style="margin-bottom:5px;" data-i18n="lbl_save_slot">1. 保存先スロット (1〜6):</div>
+      <div class="lv-box" style="min-height:178px;margin-bottom:11px;">
+        <table class="lv-table">
+          <thead>
+            <tr>
+              <th style="width:42px;" class="lv-center" data-i18n="th_slot">枠</th>
+              <th data-i18n="th_name">プロファイル名</th>
+              <th style="width:76px;" class="lv-center" data-i18n="th_state">状態</th>
+              <th style="width:86px;" class="lv-num" data-i18n="th_master">マスター</th>
+              <th style="width:52px;" class="lv-center">EQ</th>
+            </tr>
+          </thead>
+          <tbody id="saveSlotList"></tbody>
+        </table>
+      </div>
 
-      <label for="inpSaveName" style="display:block;margin-bottom:4px;" data-i18n="lbl_save_name">2. 保存するプロファイル名（日本語は約10文字まで）:</label>
+      <label for="inpSaveName" style="display:block;margin-bottom:5px;" data-i18n="lbl_save_name">2. プロファイル名（日本語 約10文字まで）:</label>
       <input type="text" id="inpSaveName" class="wf-text" style="width:100%;height:26px;" maxlength="31" placeholder="例: EarPods用 / FPS足音用 など">
 
-      <div id="lblSaveHint" style="margin-top:8px;font-size:11.5px;color:var(--text-sec);"></div>
+      <div id="lblSaveHint" style="margin-top:9px;font-size:12.5px;line-height:1.45;color:var(--text-sec);"></div>
     </div>
     <div class="modal-footer">
       <span></span>
       <div style="display:flex;gap:6px;">
-        <button type="button" id="btnConfirmSave" class="wf-btn wf-btn-primary" style="min-width:108px;" data-i18n="btn_do_save">保存する</button>
-        <button type="button" class="wf-btn" style="min-width:84px;" data-close="modalSave" data-i18n="btn_cancel">キャンセル</button>
+        <button type="button" id="btnConfirmSave" class="wf-btn wf-btn-primary" style="min-width:114px;" data-i18n="btn_do_save">保存する</button>
+        <button type="button" class="wf-btn" style="min-width:94px;" data-close="modalSave" data-i18n="btn_cancel">キャンセル</button>
       </div>
     </div>
   </div>
@@ -1058,20 +1336,20 @@ details.wf-details[open] > summary {
 <!-- DIALOG 3: ファームウェア書き込み・書き込みモード切替の確認              -->
 <!-- ======================================================================= -->
 <div id="modalFlashConfirm" class="modal-backdrop">
-  <div class="modal-win" style="max-width:500px;">
+  <div class="modal-win" style="max-width:560px;">
     <div class="modal-titlebar">
       <span id="dlgFlashTitle" data-i18n="dlg_flash_title">ファームウェア書き込みの確認</span>
-      <button type="button" class="modal-close-x" data-close="modalFlashConfirm">✕</button>
+      <button type="button" class="modal-close-x" data-close="modalFlashConfirm">×</button>
     </div>
     <div class="modal-content">
-      <div id="flashConfirmLead" style="font-weight:600;margin-bottom:8px;line-height:1.5;"></div>
-      <div id="flashConfirmNotes" style="font-size:12px;color:var(--text-sec);background:#f3f5f8;border:1px solid #d5dae2;padding:8px 10px;line-height:1.65;white-space:pre-line;"></div>
+      <div id="flashConfirmLead" style="font-weight:600;margin-bottom:9px;line-height:1.45;"></div>
+      <div id="flashConfirmNotes" class="sunken-note"></div>
     </div>
     <div class="modal-footer">
       <span></span>
       <div style="display:flex;gap:6px;">
-        <button type="button" id="btnConfirmFlashGo" class="wf-btn wf-btn-primary" style="min-width:136px;" data-i18n="btn_flash_go">書き込みを開始する</button>
-        <button type="button" class="wf-btn" style="min-width:84px;" data-close="modalFlashConfirm" data-i18n="btn_cancel">キャンセル</button>
+        <button type="button" id="btnConfirmFlashGo" class="wf-btn wf-btn-primary" style="min-width:150px;" data-i18n="btn_flash_go">書き込みを開始する</button>
+        <button type="button" class="wf-btn" style="min-width:94px;" data-close="modalFlashConfirm" data-i18n="btn_cancel">キャンセル</button>
       </div>
     </div>
   </div>
@@ -1098,7 +1376,7 @@ details.wf-details[open] > summary {
       },
       {
         title: '2. Windows・OBS・ゲームチャット',
-        body: `■ PCの再生先\nWindowsの音声出力先を「ヘッドホン (Biwamasu Mixer)」にします。Windowsの音量スライダーはPC音（Discordや動画など）だけに効く仕組みです。（※もう一つ出てくる「ライン (Biwamasu Mic to Switch2)」はSwitch2へマイクを送るとき専用の入り口なので、普段の再生先には選ばないでください）\n\n■ OBSでのSwitch2ゲーム音取り込み\nOBSの「音声入力キャプチャ」で「ライン (Biwamasu Mixer)」を選び、Windowsのサウンド設定で入力音量を「100」・オーディオの強化を「オフ」にしておけば、EQも音量調節もかかっていないSwitch2のゲーム音がそのままOBSに入ります。\n\n■ PCに繋いだマイクの声をSwitch2「ゲームチャット」に送るには（ジャンパ線3本時）\n1. メイン画面の「Switch2へのマイク送信」で「有効にする」にチェックを入れます。（※初期状態はオフになっており、オフの間はSwitch2本体マイクがそのまま使えます。切り替えた時点でミキサー本体に記憶され、PCの電源を切っているときは約2秒でSwitch2側基板が自動的にマイクオフへ戻ります）\n2. OBSを使う場合：OBSの「設定 → 音声 → 詳細 → モニタリングデバイス」で「ライン (Biwamasu Mic to Switch2)」を選び、自分のマイクの「オーディオの詳細プロパティ → 音声モニタリング」を「モニターと出力」にします。（※ゲーム音やデスクトップ音声のモニタリングは必ずオフのままにしてください）\n3. OBSを使わない場合：Windowsキー＋R →「mmsys.cpl」→「録音」タブ → 自分のマイクのプロパティ →「聴く」タブで「このデバイスを聴く」にチェックを入れ、再生先に「ライン (Biwamasu Mic to Switch2)」を選びます。`
+        body: `■ PCの再生先\nWindowsの音声出力先を「ヘッドホン (Biwamasu Mixer)」にします。Windowsの音量スライダーはPC音（Discordや動画など）だけに効く仕組みです。（※もう一つ出てくる「ライン (Biwamasu Mic to Switch2)」はSwitch2へマイクを送るとき専用の入り口なので、普段の再生先には選ばないでください）\n\n■ OBSでのSwitch2ゲーム音取り込み\nOBSの「音声入力キャプチャ」で「ライン (Biwamasu Mixer)」を選び、Windowsのサウンド設定で入力音量を「100」・オーディオの強化を「オフ」にしておけば、EQも音量調節もかかっていないSwitch2のゲーム音がそのままOBSに入ります。\n\n■ PCに繋いだマイクの声をSwitch2「ゲームチャット」に送るには（ジャンパ線3本時）\n1. メイン画面の「Switch2へのマイク送信」で「有効にする」にチェックを入れます。（※初期状態はオフになっており、オフの間はSwitch2本体マイクがそのまま使えます。切り替えはその場で反映され、電源を切ったあとも設定を維持したい場合は配信・録画を止めた状態で右下の「本体に保存...」を押してください。オンのままPCの電源を切っても約2秒でSwitch2側基板が自動的にマイクオフへ戻ります）\n2. OBSを使う場合：OBSの「設定 → 音声 → 詳細 → モニタリングデバイス」で「ライン (Biwamasu Mic to Switch2)」を選び、自分のマイクの「オーディオの詳細プロパティ → 音声モニタリング」を「モニターと出力」にします。（※ゲーム音やデスクトップ音声のモニタリングは必ずオフのままにしてください）\n3. OBSを使わない場合：Windowsキー＋R →「mmsys.cpl」→「録音」タブ → 自分のマイクのプロパティ →「聴く」タブで「このデバイスを聴く」にチェックを入れ、再生先に「ライン (Biwamasu Mic to Switch2)」を選びます。`
       },
       {
         title: '3. イコライザー（EQ）の使い方',
@@ -1106,7 +1384,7 @@ details.wf-details[open] > summary {
       },
       {
         title: '4. プロファイル（6枠）と更新',
-        body: `■ プロファイル機能（最大6個）\nイヤホンごと・ゲームごとの音量バランスやEQ設定を、最大6個までミキサー本体に名前を付けて保存し、「プロファイル」欄から1クリックで切り替えられます。\n\n■ ファームウェアのアップデート手順\n1. 左メニューの「ファームウェア更新」を開き、更新したい基板のボタンを押すと確認画面が出ます。\n2.「書き込みを開始する」を押すと基板が書き込みモードに切り替わります。初回のみブラウザ上部にデバイスの接続許可が出るので、「RP2350 Boot」を選んで「接続」を押してください。（Switch2側 Pico① の初回は先に「Biwamasu Mixer TX」の選択も出ます。また、Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です）\n3. 書き込みと照合が終わると自動で再起動します。途中でやめたくなった場合も、USBを抜かずに「書き込まずに通常モードへ戻す」ボタンで元に戻せます。ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。`
+        body: `■ プロファイル機能（最大6個）\nイヤホンごと・ゲームごとの音量バランスやEQ設定を、最大6個までミキサー本体に名前を付けて保存し、上部または左メニュー「プロファイル管理」から切り替えられます。\n\n■ ファームウェアのアップデート手順\n1. 左メニューの「ファームウェア更新」を開き、更新したい基板のボタンを押すと確認画面が出ます。\n2.「書き込みを開始する」を押すと基板が書き込みモードに切り替わります。初回のみブラウザ上部にデバイスの接続許可が出るので、「RP2350 Boot」を選んで「接続」を押してください。（Switch2側 Pico① の初回は先に「Biwamasu Mixer TX」の選択も出ます。また、Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です）\n3. 書き込みと照合が終わると自動で再起動します。途中でやめたくなった場合も、USBを抜かずに「書き込まずに通常モードへ戻す」ボタンで元に戻せます。ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。`
       }
     ],
     en: [
@@ -1116,7 +1394,7 @@ details.wf-details[open] > summary {
       },
       {
         title: '2. Windows, OBS & GameChat',
-        body: `PC Playback Device:\nSet Windows output to "Headphones (Biwamasu Mixer)". The Windows volume slider only changes PC audio (Discord, browser, etc.). Do not choose "Line (Biwamasu Mic to Switch2)" as your main Windows output.\n\nOBS Raw Game Capture:\nAdd an Audio Input Capture source in OBS and pick "Line (Biwamasu Mixer)". Set Windows input volume to 100 and disable Audio Enhancements to capture clean pre-EQ Switch 2 game audio.\n\nSending Your PC Mic to Switch 2 GameChat (3-wire jumper setup):\n1. Check "Enable" under "Mic Send to Switch 2" on the Mixer tab. (Default is OFF so Switch 2's built-in console mic works untouched. Toggling saves immediately to the mixer, and when your PC is powered off, the Switch 2 board automatically reverts to Speaker-Only within ~2 seconds.)\n2. With OBS: Set OBS Monitoring Device to "Line (Biwamasu Mic to Switch2)" and set your mic's Audio Monitoring to "Monitor and Output" (keep game/desktop monitoring Off).\n3. Without OBS: Press Win+R -> mmsys.cpl -> Recording tab -> your mic Properties -> Listen tab -> check "Listen to this device" and select "Line (Biwamasu Mic to Switch2)".`
+        body: `PC Playback Device:\nSet Windows output to "Headphones (Biwamasu Mixer)". The Windows volume slider only changes PC audio (Discord, browser, etc.). Do not choose "Line (Biwamasu Mic to Switch2)" as your main Windows output.\n\nOBS Raw Game Capture:\nAdd an Audio Input Capture source in OBS and pick "Line (Biwamasu Mixer)". Set Windows input volume to 100 and disable Audio Enhancements to capture clean pre-EQ Switch 2 game audio.\n\nSending Your PC Mic to Switch 2 GameChat (3-wire jumper setup):\n1. Check "Enable" under "Mic Send to Switch 2" on the Mixer tab. (Default is OFF so Switch 2's built-in console mic works untouched. Toggling takes effect immediately; click "Save to Device..." while not recording if you want the setting remembered after power-off. When your PC is powered off, the Switch 2 board automatically reverts to Speaker-Only within ~2 seconds.)\n2. With OBS: Set OBS Monitoring Device to "Line (Biwamasu Mic to Switch2)" and set your mic's Audio Monitoring to "Monitor and Output" (keep game/desktop monitoring Off).\n3. Without OBS: Press Win+R -> mmsys.cpl -> Recording tab -> your mic Properties -> Listen tab -> check "Listen to this device" and select "Line (Biwamasu Mic to Switch2)".`
       },
       {
         title: '3. Equalizer (EQ)',
@@ -1124,13 +1402,14 @@ details.wf-details[open] > summary {
       },
       {
         title: '4. Profiles (6 Slots) & Updates',
-        body: `Onboard Profiles (Up to 6):\nStore up to 6 named volume + EQ setups on the mixer hardware and switch between them anytime from the Profile dropdown.\n\nFirmware Update Steps:\n1. Open "Firmware Update" on the left menu and click the update button to review the confirmation dialog.\n2. Click "Start Write" to switch the board into flash mode. On the first update, your browser will prompt for device access — select "RP2350 Boot" and click Connect (for Switch 2 Pico 1, select "Biwamasu Mixer TX" first if prompted; you can ignore any "RP2350" Explorer folder that opens automatically).\n3. Once verified, the board reboots automatically. If you cancel midway, click "Cancel & Reboot to Normal Mode" without unplugging USB. All 6 saved Profiles stay intact.`
+        body: `Onboard Profiles (Up to 6):\nStore up to 6 named volume + EQ setups on the mixer hardware and switch between them anytime from the top Profile dropdown or left "Profiles" menu.\n\nFirmware Update Steps:\n1. Open "Firmware Update" on the left menu and click the update button to review the confirmation dialog.\n2. Click "Start Write" to switch the board into flash mode. On the first update, your browser will prompt for device access — select "RP2350 Boot" and click Connect (for Switch 2 Pico 1, select "Biwamasu Mixer TX" first if prompted; you can ignore any "RP2350" Explorer folder that opens automatically).\n3. Once verified, the board reboots automatically. If you cancel midway, click "Cancel & Reboot to Normal Mode" without unplugging USB. All 6 saved Profiles stay intact.`
       }
     ]
   };
 
   const I18N = {
     ja: {
+      lbl_preamp_peace: 'Pre Amplifying',
       tab_mixer: '音量・ミキサー', tab_eq: 'イコライザー', tab_profiles: 'プロファイル管理',
       tab_diag: '動作チェック', tab_flash: 'ファームウェア更新', tab_help: '使い方・ヘルプ',
       mi_load_peace: 'EQファイル読込 (.peace / .txt)...', mi_export_peace: '今のEQをファイルに保存 (.txt)...',
@@ -1144,48 +1423,50 @@ details.wf-details[open] > summary {
       btn_load_peace: 'ファイル読込...', btn_open_ai: 'AI・テキスト貼付...', btn_open_detail: '詳細編集...',
       btn_reset_slot: '初期値に戻す', btn_revert: '変更前に戻す', btn_save: '本体に保存...', btn_save_dirty: '本体に保存... *',
       btn_flat_eq: 'フラットに戻す (0 dB)',
-      th_en: '有効', th_type: '種類', th_fc: '周波数 (Hz)', th_gain: 'ゲイン (dB)', th_q: 'Q値',
-      dlg_ai_title: 'AIでイコライザー作成 & テキスト貼り付け',
-      ai_step1: '1. AIへの依頼文を作る（入力しなくてもOK）', ai_lbl_model: 'イヤホン・ヘッドホン名:', ai_lbl_goal: '音の好み・やりたいこと:',
-      ai_hint: 'コピーした依頼文を ChatGPT / Claude / Gemini などに送って、出てきた設定を下に貼り付けてください。',
-      btn_copy_prompt: 'AIへの依頼文をコピー', ai_step2: '2. AIの回答や Equalizer APO のテキストを貼り付け', btn_apply_paste: '読み込んで反映',
+      eq_lbl_fc: 'Frequencies', eq_lbl_gain: 'Gain Values',
+      th_en: 'Band ON', th_type: 'Filter', th_q: 'Quality (Q)',
+      th_slot: '枠', th_name: 'プロファイル名', th_state: '状態', th_master: 'マスター',
+      th_diag_item: '項目', th_diag_val: '状態・値',
+      dlg_ai_title: 'AI・テキスト貼り付け',
+      ai_step1: '1. AI依頼文の生成', ai_lbl_model: 'イヤホン・ヘッドホン名:', ai_lbl_goal: '音の好み・やりたいこと:',
+      ai_hint: '依頼文を AI に送信し、出力された設定を下に貼り付けてください。',
+      btn_copy_prompt: 'AIへの依頼文をコピー', ai_step2: '2. Equalizer APO テキスト貼付', btn_apply_paste: '読み込んで反映',
       dlg_prof_title: 'プロファイルの選択・管理（ミキサー本体に6個まで保存）',
       btn_prof_switch: '選んだ枠に切り替え', btn_prof_save: '今の設定をこの枠に保存...', btn_prof_rename: '名前を変える...', btn_prof_factory: '6個すべて初期化...',
       lbl_prof_note: '※プロファイル 1〜6 はすべてミキサー本体のメモリに保存されます。あとでファームウェアを更新しても消えずにそのまま残ります。',
-      dlg_save_title: 'ミキサー本体にプロファイルを保存',
-      lbl_save_slot: '1. 保存先のプロファイル枠を選ぶ（1〜6）:',
-      lbl_save_name: '2. 保存するプロファイル名（日本語は約10文字まで）:',
+      dlg_save_title: 'プロファイルを本体に保存',
+      lbl_save_slot: '1. 保存先スロット (1〜6):',
+      lbl_save_name: '2. プロファイル名（日本語 約10文字まで）:',
       btn_do_save: '保存する', btn_cancel: 'キャンセル',
-      lbl_flash_intro: '基板のボタンを押さずに、ブラウザからファームウェアを更新できます。更新しても、ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。',
-      lbl_flash_perm_hint: '手順: ボタンを押すと確認画面が出ます。初回のみ、ブラウザ上部に「RP2350 Boot」の接続許可が出るので選択して「接続」を押してください。（Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です。完了後に自動で閉じます）',
-      grp_flash_rx: 'PC側（Pico② / ミキサー本体）',
-      grp_flash_tx: 'Switch2側（Pico①）',
-      lbl_tx_note: '※Pico① を書き換えるときだけ、Pico① のUSBケーブルをSwitch2ドックから抜いて一時的にPCへ繋いでください。',
-      grp_flash_status: '書き込み状況',
+      lbl_flash_perm_hint: '手順: ボタンを押すと確認画面が出ます。初回のみブラウザ上部に「RP2350 Boot」の接続許可が出るので選択して「接続」を押してください。プロファイル 1〜6 は更新後も消えずに残ります。',
+      grp_flash_rx: 'PC側 (Pico② / 本体)',
+      grp_flash_tx: 'Switch2側 (Pico①)',
+      lbl_tx_note: '※Pico① 更新時のみ、Pico① のUSBケーブルをSwitch2ドックからPCへ繋ぎ替えてください。',
+      grp_flash_status: '書き込み進行状況',
       btn_continue_usb: '手順の続き: 「RP2350 Boot」を選んで書き込み開始',
       btn_exit_bootsel: '書き込まずに通常モードへ戻す',
-      sum_flash_manual: '手動で書き換える場合 ／ 手元の .uf2 ファイルを指定する場合',
-      lbl_pick_uf2: '配布ZIPなどの .uf2 ファイルを指定して書き込む:',
+      grp_flash_manual: 'ローカル .uf2 指定 ／ 手動ドライブ更新',
+      lbl_pick_uf2: '手元の .uf2 ファイルを指定して書き込む:',
       btn_pick_uf2: '.uf2 ファイルを選択して書き込む...',
-      lbl_manual_drive_help: '自動書き込みが使えない場合は、先に .uf2 ファイルを保存してから基板を書き込みモード（RP2350ドライブ）に切り替えてコピーしてください。',
-      lbl_manual_rx: 'PC側（Pico②）:', btn_dl_rx: '1. PC側用 .uf2 を保存', btn_rx_drive: '2. Pico② を書き込みモードにする',
-      lbl_manual_tx: 'Switch2側（Pico①）:', btn_dl_tx: '1. Switch2側用 .uf2 を保存', btn_tx_drive: '2. Pico① を書き込みモードにする',
-      lbl_manual_recover: '書き込みモード（RP2350ドライブ表示）のまま戻したい場合:',
+      lbl_manual_rx: 'PC側 (Pico②):', btn_dl_rx: '1. PC側用 .uf2 を保存', btn_rx_drive: '2. Pico② を書き込みモードにする',
+      lbl_manual_tx: 'Switch2側 (Pico①):', btn_dl_tx: '1. Switch2側用 .uf2 を保存', btn_tx_drive: '2. Pico① を書き込みモードにする',
+      lbl_manual_recover: '書き込みモード (RP2350ドライブ) から戻す:',
       btn_manual_exit_bootsel: '書き込まずに通常モードへ戻す',
       dlg_flash_title: 'ファームウェア書き込みの確認',
       btn_flash_go: '書き込みを開始する',
       grp_diag_meter: '音の反応メーター（音が来ているか確認できます）',
-      mtr_sw: 'Switch2の音 (L / R)', mtr_pc: 'PCの音 (L / R)', mtr_mic: 'Switch2へ送るマイク音', mtr_out: 'ヘッドホン出力（マスター減衰前）',
+      mtr_sw: 'Switch2の音 (L / R)', mtr_pc: 'PCの音 (L / R)', mtr_mic: 'Switch2へ送るマイク音', mtr_out: 'ヘッドホン出力（減衰前）',
       lbl_tone_desc: 'イヤホン左右の配線確認用（左: 低めの音 ／ 右: 高めの音）',
-      grp_diag_hw: '通信・動作の状態（トラブル確認用）',
-      dg_self: '本体の動作チェック', dg_win: 'Windows側の音量設定', dg_rx: 'Switch2からの音声受信',
-      dg_tx: 'Switch2へのマイク送信', dg_under: '音途切れカウント',
-      dg_time: 'マイコン処理時間', dg_clip: '音割れした回数（0 dBFS超過）:', dg_saves: 'ミキサー本体への保存回数（接続中）', btn_clear_clips: 'リセット',
+      grp_diag_hw: '通信・診断ステータス',
+      dg_self: '本体セルフテスト', dg_win: 'Windows音量設定', dg_rx: 'Switch2音声受信',
+      dg_tx: 'Switch2マイク送信', dg_under: '音途切れカウント',
+      dg_time: 'マイコン処理時間', dg_clip: '音割れ回数（0 dBFS超過）', dg_saves: '本体保存回数', btn_clear_clips: 'リセット',
       btn_close: '閉じる',
       lnk_notices: 'ライセンス・第三者通知',
       tone_off: '左右テスト音: OFF', tone_on: '左右テスト音: ON'
     },
     en: {
+      lbl_preamp_peace: 'Pre Amplifying',
       tab_mixer: 'Mixer', tab_eq: 'Equalizer', tab_profiles: 'Profiles',
       tab_diag: 'Audio Check', tab_flash: 'Firmware Update', tab_help: 'Help',
       mi_load_peace: 'Load EQ File (.peace / .txt)...', mi_export_peace: 'Save Current EQ (.txt)...',
@@ -1199,43 +1480,44 @@ details.wf-details[open] > summary {
       btn_load_peace: 'Load File...', btn_open_ai: 'AI / Paste Text...', btn_open_detail: 'Edit Bands...',
       btn_reset_slot: 'Reset to Default', btn_revert: 'Undo Unsaved', btn_save: 'Save to Device...', btn_save_dirty: 'Save to Device... *',
       btn_flat_eq: 'Reset to Flat (0 dB)',
-      th_en: 'On', th_type: 'Type', th_fc: 'Freq (Hz)', th_gain: 'Gain (dB)', th_q: 'Q',
-      dlg_ai_title: 'Create EQ with AI / Paste Equalizer APO Text',
-      ai_step1: '1. Generate AI Prompt (Optional)', ai_lbl_model: 'Headphones / IEM Model:', ai_lbl_goal: 'Sound Preference:',
-      ai_hint: 'Copy the prompt, send it to ChatGPT / Claude / Gemini, and paste the output below.',
-      btn_copy_prompt: 'Copy Prompt for AI', ai_step2: '2. Paste AI Reply or Equalizer APO Text', btn_apply_paste: 'Load & Apply',
+      eq_lbl_fc: 'Frequencies', eq_lbl_gain: 'Gain Values',
+      th_en: 'Band ON', th_type: 'Filter', th_q: 'Quality (Q)',
+      th_slot: '#', th_name: 'Profile Name', th_state: 'Status', th_master: 'Master',
+      th_diag_item: 'Item', th_diag_val: 'Status / Value',
+      dlg_ai_title: 'AI / Paste Equalizer APO Text',
+      ai_step1: '1. Generate AI Prompt', ai_lbl_model: 'Headphones / IEM Model:', ai_lbl_goal: 'Sound Preference:',
+      ai_hint: 'Send the prompt to an AI and paste the generated settings below.',
+      btn_copy_prompt: 'Copy Prompt for AI', ai_step2: '2. Equalizer APO Text', btn_apply_paste: 'Load & Apply',
       dlg_prof_title: 'Manage Profiles (Up to 6 Stored on Mixer)',
       btn_prof_switch: 'Switch to Selected', btn_prof_save: 'Save Current Here...', btn_prof_rename: 'Rename...', btn_prof_factory: 'Reset All 6...',
       lbl_prof_note: 'Profiles 1-6 are stored in mixer flash memory and stay intact even after firmware updates.',
       dlg_save_title: 'Save Profile to Mixer',
-      lbl_save_slot: '1. Choose Target Profile Slot (1-6):',
+      lbl_save_slot: '1. Target Slot (1-6):',
       lbl_save_name: '2. Profile Name (up to 31 UTF-8 bytes):',
       btn_do_save: 'Save', btn_cancel: 'Cancel',
-      lbl_flash_intro: 'Update firmware directly from your browser without pressing buttons on the board. Saved Profiles 1-6 on the mixer stay intact.',
-      lbl_flash_perm_hint: 'Steps: Clicking a button opens a confirmation dialog first. On the first update only, select "RP2350 Boot" in the browser popup and click Connect. (If an "RP2350" Explorer folder opens automatically, leave it untouched — it closes when done.)',
+      lbl_flash_perm_hint: 'Steps: Clicking a button opens a confirmation dialog first. On the first update only, allow "RP2350 Boot" in the browser popup. Profiles 1-6 stay intact.',
       grp_flash_rx: 'PC Side (Pico 2 / Mixer)',
       grp_flash_tx: 'Switch 2 Side (Pico 1)',
-      lbl_tx_note: '* Temporarily move Pico 1\'s USB cable from the Switch 2 dock to your PC only while updating Pico 1.',
-      grp_flash_status: 'Write Status',
+      lbl_tx_note: '* Move Pico 1\'s USB cable from the Switch 2 dock to your PC only while updating Pico 1.',
+      grp_flash_status: 'Write Progress',
       btn_continue_usb: 'Continue: Select "RP2350 Boot" to Start',
       btn_exit_bootsel: 'Cancel & Reboot to Normal Mode',
-      sum_flash_manual: 'Manual Update / Write a Local .uf2 File',
-      lbl_pick_uf2: 'Write a .uf2 file from disk (e.g. from release ZIP):',
+      grp_flash_manual: 'Local .uf2 File / Manual Drive Update',
+      lbl_pick_uf2: 'Write a local .uf2 file from disk:',
       btn_pick_uf2: 'Choose .uf2 File...',
-      lbl_manual_drive_help: 'If automatic writing is unavailable, save the .uf2 file first, then switch the board into flash mode (RP2350 USB drive).',
       lbl_manual_rx: 'PC Side (Pico 2):', btn_dl_rx: '1. Save PC .uf2', btn_rx_drive: '2. Enter Flash Mode (Pico 2)',
       lbl_manual_tx: 'Switch 2 Side (Pico 1):', btn_dl_tx: '1. Save Switch 2 .uf2', btn_tx_drive: '2. Enter Flash Mode (Pico 1)',
-      lbl_manual_recover: 'If a board is left in flash mode (RP2350 drive open):',
+      lbl_manual_recover: 'Return from flash mode (RP2350 drive):',
       btn_manual_exit_bootsel: 'Cancel & Reboot to Normal Mode',
       dlg_flash_title: 'Confirm Firmware Update',
       btn_flash_go: 'Start Write',
       grp_diag_meter: 'Live Peak Meters (Check Incoming Audio)',
       mtr_sw: 'Switch 2 Audio (L / R)', mtr_pc: 'PC Audio (L / R)', mtr_mic: 'Mic Sent to Switch 2', mtr_out: 'Headphone Bus (Pre-Master)',
       lbl_tone_desc: 'Left/Right wiring check tone (Left: lower pitch / Right: higher pitch)',
-      grp_diag_hw: 'Link & Hardware Status (Troubleshooting)',
-      dg_self: 'Hardware Self-Test', dg_win: 'Windows Volume Levels', dg_rx: 'Switch 2 Audio Link',
+      grp_diag_hw: 'Link & Hardware Status',
+      dg_self: 'Self-Test', dg_win: 'Windows Volume Levels', dg_rx: 'Switch 2 Audio Link',
       dg_tx: 'Mic Link to Switch 2', dg_under: 'Buffer Underflows',
-      dg_time: 'MCU Peak Processing Time', dg_clip: 'Clipped Samples (Over 0 dBFS):', dg_saves: 'Mixer Saves (This Session)', btn_clear_clips: 'Reset',
+      dg_time: 'MCU Peak Time', dg_clip: 'Clipped Samples (>0 dBFS)', dg_saves: 'Session Saves', btn_clear_clips: 'Reset',
       btn_close: 'Close',
       lnk_notices: 'License & Third-Party Notices',
       tone_off: 'L/R Test Tone: OFF', tone_on: 'L/R Test Tone: ON'
@@ -1279,6 +1561,7 @@ details.wf-details[open] > summary {
     liveName: 'Profile 1',
     eqSourceLabel: '',
     dirty: false,
+    slotDirty: false,
     testTone: false,
     micSendEnabled: false,
     eqEnabled: false,
@@ -1335,8 +1618,10 @@ details.wf-details[open] > summary {
     const ae = document.activeElement;
     const tag = ae && ae.tagName ? String(ae.tagName).toUpperCase() : '';
     const typing = !!ae && tag === 'INPUT' && String(ae.type || '').toLowerCase() === 'number' &&
-      ['numMaster', 'numGame', 'numPc', 'numMic', 'numPreamp'].includes(ae.id);
-    return typing || [sldMaster, sldGame, sldPc, sldMic].some(s => s && s.dragging);
+      (['numMaster', 'numGame', 'numPc', 'numMic', 'numPreamp'].includes(ae.id) || /^eq(?:Fc|Gain|Q)\d+$/.test(ae.id || ''));
+    return typing ||
+      [sldMaster, sldGame, sldPc, sldMic, sldPreamp].some(s => s && s.dragging) ||
+      eqSliders.some(s => s && s.dragging);
   }
 
   function parseFiniteOr(str, fallback) {
@@ -1446,6 +1731,7 @@ details.wf-details[open] > summary {
     } else if (tabId === 'eq') {
       syncEqTableFromState();
       updateEqSummaryLabel();
+      redrawAllSliders();
     } else if (tabId === 'profiles') {
       state.selectedModalSlot = state.activeSlot;
       renderProfileModalList();
@@ -1520,6 +1806,7 @@ details.wf-details[open] > summary {
       this.defaultDb = opts.defaultDb;
       this.bipolar = !!opts.bipolar;
       this.ticks = opts.ticks;
+      this.showLabels = opts.showLabels !== false;
       this.hasDangerZone = !!opts.hasDangerZone;
       this.pageStepDb = opts.pageStepDb || 3.0;
       this.dangerThreshold = 0.0;
@@ -1559,7 +1846,7 @@ details.wf-details[open] > summary {
         const left = 12, tw = Math.max(10, rect.width - 24);
         const clickX = e.clientX - rect.left;
         const valX = this.dbToX(this.value, left, tw);
-        const onThumb = Math.abs(clickX - valX) <= 12;
+        const onThumb = Math.abs(clickX - valX) <= 13;
         const now = Date.now();
         this.prevDownOnThumb = (now - this.lastDownTs <= 600) ? this.lastDownOnThumb : false;
         this.lastDownOnThumb = onThumb;
@@ -1627,83 +1914,302 @@ details.wf-details[open] > summary {
       g.clearRect(0, 0, w, h);
 
       const left = 12, right = w - 12, tw = Math.max(10, right - left);
-      const trackTop = 9, trackH = 5;
+      const trackTop = 8, trackH = 5;
 
       const inDanger = this.hasDangerZone && this.enabled && (this.value > this.dangerThreshold + 0.04);
 
-      // Yellow caution highlight band (identical to setting-tool.png)
-      if (this.hasDangerZone && this.dangerThreshold < this.maxDb) {
-        const cx = this.dbToX(Math.max(this.minDb, this.dangerThreshold), left, tw);
-        const cw = right - cx;
-        if (cw > 1) {
-          g.fillStyle = this.enabled ? 'rgba(255, 224, 118, 0.6)' : 'rgba(225, 218, 195, 0.35)';
-          g.fillRect(cx, trackTop - 5, cw, trackH + 10);
-        }
-      }
-
-      // Base Groove
-      g.fillStyle = '#e7e9ec';
-      g.strokeStyle = '#b8bcc4';
+      // Windows 11 Win32 TrackBar Channel (#e7eaea fill, 1px #d6d6d6 border, no progress fill)
+      g.fillStyle = '#e7eaea';
+      g.strokeStyle = '#d6d6d6';
       g.lineWidth = 1;
       g.fillRect(left, trackTop, tw, trackH);
       g.strokeRect(left + 0.5, trackTop + 0.5, tw - 1, trackH - 1);
 
-      if (this.hasDangerZone && this.dangerThreshold < this.maxDb && this.enabled) {
+      // Caution segment inside groove only for Master headroom > 0 dBFS
+      if (this.hasDangerZone && this.dangerThreshold < this.maxDb) {
         const cx = this.dbToX(Math.max(this.minDb, this.dangerThreshold), left, tw);
         const cw = right - cx;
         if (cw > 1) {
-          g.fillStyle = '#fff3b8';
-          g.strokeStyle = '#d4a62a';
+          g.fillStyle = this.enabled ? '#fff0b3' : '#e8e4d0';
+          g.strokeStyle = this.enabled ? '#cfa020' : '#c4bca2';
           g.fillRect(cx, trackTop, cw, trackH);
           g.strokeRect(cx + 0.5, trackTop + 0.5, cw - 1, trackH - 1);
         }
       }
 
-      // Active Fill Bar
-      const valX = this.dbToX(this.value, left, tw);
-      const origX = this.bipolar ? this.dbToX(0, left, tw) : left;
-      const fLeft = Math.min(origX, valX);
-      const fW = Math.abs(valX - origX);
-      if (fW > 0.5 && this.enabled) {
-        g.fillStyle = inDanger ? '#dc9e0c' : '#0078d7';
-        g.fillRect(fLeft, trackTop + 1, fW, trackH - 2);
-      }
-
-      // Ticks & Scale Labels
-      g.font = '10.5px "Yu Gothic UI", "Segoe UI", sans-serif';
+      // Ticks & Optional Scale Labels
+      g.font = '10.5px "MS UI Gothic", "Tahoma", sans-serif';
       g.textAlign = 'center';
       for (const td of this.ticks) {
         const tx = Math.round(this.dbToX(td, left, tw)) + 0.5;
         const isZero = Math.abs(td) < 0.05;
-        g.strokeStyle = isZero ? '#5a606c' : '#9ca0a8';
+        g.strokeStyle = isZero ? '#9a9a9a' : '#c4c4c4';
         g.beginPath();
-        g.moveTo(tx, trackTop + trackH + 2);
-        g.lineTo(tx, trackTop + trackH + (isZero ? 7 : 5));
+        g.moveTo(tx, trackTop + trackH + 4);
+        g.lineTo(tx, trackTop + trackH + (isZero ? 8 : 7));
         g.stroke();
 
-        const lbl = td > 0.05 ? `+${td}` : String(td);
-        const tickDanger = this.hasDangerZone && this.enabled && td > this.dangerThreshold + 0.04;
-        g.fillStyle = !this.enabled ? '#9aa0a8' : (tickDanger ? '#945c00' : '#60646c');
-        g.fillText(lbl, clamp(tx, 10, w - 10), trackTop + trackH + 16);
+        if (this.showLabels) {
+          const lbl = td > 0.05 ? `+${td}` : String(td);
+          const tickDanger = this.hasDangerZone && this.enabled && td > this.dangerThreshold + 0.04;
+          g.fillStyle = !this.enabled ? '#9a9a9a' : (tickDanger ? '#8a5500' : '#555555');
+          g.fillText(lbl, clamp(tx, 12, w - 12), trackTop + trackH + 18);
+        }
       }
 
-      // WinForms Rectangular Thumb (10 x 17 px)
-      const thW = 10, thH = 17;
-      const thX = Math.round(valX - thW / 2);
-      const thY = Math.round(trackTop + trackH / 2 - thH / 2);
+      // Windows 11 Solid Blue Downward Pentagon Thumb (13 x 22 px, #007ad9)
+      const valX = this.dbToX(this.value, left, tw);
+      const txL = Math.round(valX - 6.5);
+      const txR = txL + 13;
+      const txC = txL + 6.5;
+      const thTop = 1;
+      const thShoulder = 16;
+      const thTip = 22;
+
       if (!this.enabled) {
-        g.fillStyle = '#eaeaea'; g.strokeStyle = '#bababa';
+        g.fillStyle = '#cccccc';
       } else if (inDanger) {
         g.fillStyle = (this.dragging || this.hovering) ? '#ecb21a' : '#dc9e0c';
-        g.strokeStyle = '#926206';
       } else {
-        g.fillStyle = this.dragging ? '#0062b8' : (this.hovering ? '#1886e2' : '#0078d7');
-        g.strokeStyle = '#005499';
+        g.fillStyle = this.dragging ? '#005fa8' : (this.hovering ? '#198ae3' : '#007ad9');
       }
-      g.fillRect(thX, thY, thW, thH);
-      g.strokeRect(thX + 0.5, thY + 0.5, thW - 1, thH - 1);
+      g.beginPath();
+      g.moveTo(txL, thTop);
+      g.lineTo(txR, thTop);
+      g.lineTo(txR, thShoulder);
+      g.lineTo(txC, thTip);
+      g.lineTo(txL, thShoulder);
+      g.closePath();
+      g.fill();
     }
   }
+
+  // Vertical Win32 TrackBar for Peace-style 11-band EQ rack
+  class WinEqSlider {
+    constructor(canvasEl, opts) {
+      this.cvs = canvasEl;
+      this.ctx = this.cvs.getContext('2d');
+      this.minDb = opts.minDb;
+      this.maxDb = opts.maxDb;
+      this.defaultDb = opts.defaultDb || 0;
+      this.pageStepDb = opts.pageStepDb || 3.0;
+      this.value = this.defaultDb;
+      this.enabled = false;
+      this.bandActive = true;
+      this.hovering = false;
+      this.dragging = false;
+      this.prevDownOnThumb = false;
+      this.lastDownOnThumb = false;
+      this.lastDownTs = 0;
+      this.onChange = opts.onChange;
+
+      const endDrag = () => {
+        if (this.dragging) {
+          this.dragging = false;
+          this.draw();
+        }
+      };
+
+      this.cvs.addEventListener('pointerenter', () => { this.hovering = true; this.draw(); });
+      this.cvs.addEventListener('pointerleave', () => { this.hovering = false; this.draw(); });
+      this.cvs.addEventListener('dblclick', (e) => {
+        if (!this.enabled) return;
+        if (!this.prevDownOnThumb || !this.lastDownOnThumb) return;
+        const rect = this.cvs.getBoundingClientRect();
+        const top = 10, th = Math.max(10, rect.height - 20);
+        const valY = this.dbToY(this.value, top, th);
+        if (Math.abs((e.clientY - rect.top) - valY) <= 15) {
+          this.setValueFromUser(this.defaultDb);
+        }
+      });
+      this.cvs.addEventListener('pointerdown', (e) => {
+        if (!this.enabled || e.button !== 0) return;
+        const rect = this.cvs.getBoundingClientRect();
+        const top = 10, th = Math.max(10, rect.height - 20);
+        const clickY = e.clientY - rect.top;
+        const valY = this.dbToY(this.value, top, th);
+        const onThumb = Math.abs(clickY - valY) <= 11;
+        const now = Date.now();
+        this.prevDownOnThumb = (now - this.lastDownTs <= 600) ? this.lastDownOnThumb : false;
+        this.lastDownOnThumb = onThumb;
+        this.lastDownTs = now;
+        if (onThumb) {
+          this.dragging = true;
+          this.cvs.setPointerCapture(e.pointerId);
+        } else {
+          const t = clamp((clickY - top) / th, 0, 1);
+          const targetDb = Math.round((this.maxDb - t * (this.maxDb - this.minDb)) * 2.0) / 2.0;
+          const dir = targetDb > this.value ? 1 : -1;
+          const nextDb = dir > 0
+            ? Math.min(targetDb, this.value + this.pageStepDb)
+            : Math.max(targetDb, this.value - this.pageStepDb);
+          this.setValueFromUser(Math.round(nextDb * 2.0) / 2.0);
+        }
+      });
+      this.cvs.addEventListener('pointermove', (e) => {
+        if (!this.dragging || !this.enabled) return;
+        if (e.buttons !== undefined && (e.buttons & 1) === 0) {
+          endDrag();
+          return;
+        }
+        const rect = this.cvs.getBoundingClientRect();
+        const top = 10, th = Math.max(10, rect.height - 20);
+        const t = clamp((e.clientY - rect.top - top) / th, 0, 1);
+        const db = Math.round((this.maxDb - t * (this.maxDb - this.minDb)) * 2.0) / 2.0;
+        this.setValueFromUser(db);
+      });
+      this.cvs.addEventListener('pointerup', endDrag);
+      this.cvs.addEventListener('pointercancel', endDrag);
+      this.cvs.addEventListener('lostpointercapture', endDrag);
+    }
+
+    setValueFromUser(db) {
+      const v = clamp(db, this.minDb, this.maxDb);
+      this.value = v;
+      this.draw();
+      if (this.onChange) this.onChange(v);
+    }
+
+    dbToY(db, top, height) {
+      const t = (this.maxDb - clamp(db, this.minDb, this.maxDb)) / (this.maxDb - this.minDb);
+      return top + t * height;
+    }
+
+    draw() {
+      const rect = this.cvs.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 20) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = rect.width, h = rect.height;
+      if (this.cvs.width !== Math.round(w * dpr) || this.cvs.height !== Math.round(h * dpr)) {
+        this.cvs.width = Math.round(w * dpr);
+        this.cvs.height = Math.round(h * dpr);
+      }
+      const g = this.ctx;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+
+      const top = 10, bot = h - 10, th = Math.max(10, bot - top);
+      const cx = Math.round(w / 2);
+      const chW = 5, chL = Math.round(cx - chW / 2);
+
+      // Peace Windows 11 subtle bilateral ticks (#c4c4c4, 13 divisions + 0 dB tick)
+      g.strokeStyle = '#c4c4c4';
+      g.lineWidth = 1;
+      for (let k = 0; k <= 12; k++) {
+        const ty = Math.round(top + (k / 12) * th) + 0.5;
+        const outer = (k === 0 || k === 12) ? 4 : 3;
+        g.beginPath();
+        g.moveTo(cx - 14 - outer, ty);
+        g.lineTo(cx - 14, ty);
+        g.moveTo(cx + 14, ty);
+        g.lineTo(cx + 14 + outer, ty);
+        g.stroke();
+      }
+      const yZero = Math.round(this.dbToY(0, top, th)) + 0.5;
+      g.strokeStyle = '#a0a0a0';
+      g.beginPath();
+      g.moveTo(cx - 18, yZero);
+      g.lineTo(cx - 13, yZero);
+      g.moveTo(cx + 13, yZero);
+      g.lineTo(cx + 18, yZero);
+      g.stroke();
+
+      // Peace Windows 11 vertical 5px groove (#e7eaea center, 1px #d6d6d6 border)
+      g.fillStyle = '#e7eaea';
+      g.strokeStyle = '#d6d6d6';
+      g.fillRect(chL, top - 3, chW, th + 6);
+      g.strokeRect(chL + 0.5, top - 2.5, chW - 1, th + 5);
+
+      // Peace Solid Blue Horizontal Rectangular Thumb (25 x 12 px, #007ad9, flat no border)
+      const valY = this.dbToY(this.value, top, th);
+      const tw = 25, thH = 12;
+      const thX = Math.round(cx - tw / 2);
+      const thY = Math.round(valY - thH / 2);
+      if (!this.enabled) {
+        g.fillStyle = '#cccccc';
+      } else if (!this.bandActive) {
+        g.fillStyle = this.dragging ? '#7cb5e8' : '#b2b2b2';
+      } else {
+        g.fillStyle = this.dragging ? '#005fa8' : (this.hovering ? '#198ae3' : '#007ad9');
+      }
+      g.fillRect(thX, thY, tw, thH);
+    }
+  }
+
+  // Peace 42x17 Filter Curve Icon Renderer (0=PK blue bell, 1=LSC red low-shelf+Q, 2=HSC green high-shelf+Q)
+  const eqFilterCanvases = [];
+  const eqFilterBtns = [];
+  function drawPeaceFilterIcon(cvs, type, active) {
+    if (!cvs || !cvs.getContext) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = 42, h = 17;
+    if (cvs.width !== Math.round(w * dpr) || cvs.height !== Math.round(h * dpr)) {
+      cvs.width = Math.round(w * dpr);
+      cvs.height = Math.round(h * dpr);
+    }
+    const g = cvs.getContext('2d');
+    g.setTransform(dpr * (w / 36), 0, 0, dpr * (h / 15), 0, 0);
+    g.clearRect(0, 0, 36, 15);
+
+    // Black L-axes (#313131)
+    g.strokeStyle = active ? '#313131' : '#8a8a8a';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(4.5, 1.5);
+    g.lineTo(4.5, 13.5);
+    g.moveTo(4.5, 9.5);
+    g.lineTo(32.5, 9.5);
+    g.stroke();
+
+    g.lineWidth = 1.6;
+    if (type === 1) {
+      // LSC: Red Low-Shelf curve + tiny 'Q'
+      g.strokeStyle = active ? '#f00000' : '#9c9c9c';
+      g.beginPath();
+      g.moveTo(5, 3);
+      g.lineTo(11, 3);
+      g.lineTo(16, 6);
+      g.lineTo(20, 11);
+      g.lineTo(24, 12.5);
+      g.lineTo(32, 12.5);
+      g.stroke();
+      g.fillStyle = active ? '#222222' : '#8a8a8a';
+      g.font = 'bold 8px "Tahoma", sans-serif';
+      g.textAlign = 'left';
+      g.fillText('Q', 23, 7.5);
+    } else if (type === 2) {
+      // HSC: Green High-Shelf curve + tiny 'Q'
+      g.strokeStyle = active ? '#16a800' : '#9c9c9c';
+      g.beginPath();
+      g.moveTo(5, 12.5);
+      g.lineTo(12, 12.5);
+      g.lineTo(16, 11);
+      g.lineTo(20, 6);
+      g.lineTo(25, 3);
+      g.lineTo(32, 3);
+      g.stroke();
+      g.fillStyle = active ? '#222222' : '#8a8a8a';
+      g.font = 'bold 8px "Tahoma", sans-serif';
+      g.textAlign = 'left';
+      g.fillText('Q', 7, 7.5);
+    } else {
+      // PK: Blue Peaking bell curve
+      g.strokeStyle = active ? '#0074f0' : '#9c9c9c';
+      g.beginPath();
+      g.moveTo(5, 12);
+      g.lineTo(12, 12);
+      g.lineTo(15, 9.5);
+      g.lineTo(17.5, 3);
+      g.lineTo(19, 3);
+      g.lineTo(21.5, 9.5);
+      g.lineTo(24.5, 12);
+      g.lineTo(32, 12);
+      g.stroke();
+    }
+    g.lineWidth = 1;
+  }
+
+  const eqSliders = [];
 
   const sldMaster = new WinFormsSlider('cvsMaster', {
     minDb: -80, maxDb: 6, defaultDb: -45, bipolar: false,
@@ -1744,6 +2250,16 @@ details.wf-details[open] > summary {
       scheduleParamsSend();
     }
   });
+  const sldPreamp = new WinFormsSlider('cvsPreamp', {
+    minDb: -36, maxDb: 12, defaultDb: 0, bipolar: true,
+    ticks: [-36, -24, -12, 0, 12], showLabels: false, hasDangerZone: false,
+    onChange: (v) => {
+      state.preampDb = v;
+      $('numPreamp').value = fmtDec(v, 1, 2);
+      updateEqSummaryLabel();
+      scheduleParamsSend();
+    }
+  });
 
   function refreshDangerThreshold() {
     const maxTrim = Math.max(
@@ -1759,9 +2275,17 @@ details.wf-details[open] > summary {
     sldGame.draw();
     sldPc.draw();
     sldMic.draw();
+    if (state.activeTab === 'eq') {
+      sldPreamp.draw();
+      eqSliders.forEach(s => { if (s) s.draw(); });
+      eqFilterCanvases.forEach((c, i) => {
+        if (c && state.bands[i]) drawPeaceFilterIcon(c, state.bands[i].type, state.bands[i].enabled && !!state.dev);
+      });
+      drawEqGraph();
+    }
   }
   window.addEventListener('resize', () => {
-    if (state.activeTab === 'mixer') redrawAllSliders();
+    if (state.activeTab === 'mixer' || state.activeTab === 'eq') redrawAllSliders();
   });
 
   // ===========================================================================
@@ -1877,6 +2401,107 @@ details.wf-details[open] > summary {
     return { rawPeak, netPeak: rawPeak + state.preampDb };
   }
 
+  function drawEqGraph() {
+    const cvs = $('cvsEqGraph');
+    if (!cvs || !cvs.getBoundingClientRect) return;
+    const rect = cvs.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 30) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = rect.width, h = rect.height;
+    if (cvs.width !== Math.round(w * dpr) || cvs.height !== Math.round(h * dpr)) {
+      cvs.width = Math.round(w * dpr);
+      cvs.height = Math.round(h * dpr);
+    }
+    const g = cvs.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    const padL = 28, padR = 6, padT = 6, padB = 15;
+    const pw = Math.max(10, w - padL - padR);
+    const ph = Math.max(10, h - padT - padB);
+    const fMin = 20.0, fMax = 20000.0;
+    const logMin = Math.log10(fMin), logSpan = Math.log10(fMax) - logMin;
+
+    const coeffs = state.bands.map(computeBiquad);
+    const samples = Math.min(260, Math.max(80, Math.round(pw)));
+    const dbs = new Float64Array(samples + 1);
+    let maxAbs = 12;
+    for (let i = 0; i <= samples; i++) {
+      const hz = fMin * Math.pow(fMax / fMin, i / samples);
+      const db = state.eqEnabled ? (magDbForCoeffs(coeffs, hz) + state.preampDb) : 0.0;
+      dbs[i] = db;
+      if (Math.abs(db) > maxAbs) maxAbs = Math.abs(db);
+    }
+    const yLim = maxAbs > 18 ? Math.ceil(maxAbs / 6) * 6 : 18;
+    const yToPx = (db) => padT + ((yLim - clamp(db, -yLim, yLim)) / (2 * yLim)) * ph;
+    const fToPx = (hz) => padL + ((Math.log10(hz) - logMin) / logSpan) * pw;
+
+    g.fillStyle = '#ffffff';
+    g.fillRect(padL, padT, pw, ph);
+
+    // Grid lines (Hz) - sparse labels on compact right-column graph so text never overlaps
+    g.font = '10.5px "MS UI Gothic", "Consolas", sans-serif';
+    g.textAlign = 'center';
+    const compact = pw < 240;
+    const fTicks = [
+      [20, '20', true], [50, '50', false], [100, '100', true], [200, '200', false], [500, '500', false],
+      [1000, '1k', true], [2000, '2k', false], [5000, '5k', false], [10000, '10k', true], [20000, '20k', false]
+    ];
+    for (const [hz, lbl, major] of fTicks) {
+      const x = Math.round(fToPx(hz)) + 0.5;
+      g.strokeStyle = '#eaecef';
+      g.beginPath();
+      g.moveTo(x, padT);
+      g.lineTo(x, padT + ph);
+      g.stroke();
+      if (!compact || major) {
+        g.fillStyle = '#444444';
+        g.fillText(lbl, clamp(x, padL + 8, w - 8), padT + ph + 12);
+      }
+    }
+
+    // Horizontal dB grid lines
+    g.textAlign = 'right';
+    for (const d of [yLim, 0, -yLim]) {
+      const y = Math.round(yToPx(d)) + 0.5;
+      g.strokeStyle = d === 0 ? '#7a7a7a' : '#eaecef';
+      g.beginPath();
+      g.moveTo(padL, y);
+      g.lineTo(padL + pw, y);
+      g.stroke();
+      g.fillStyle = d === 0 ? '#000000' : '#444444';
+      g.fillText(d > 0 ? `+${d}` : String(d), padL - 3, y + 3);
+    }
+
+    g.strokeStyle = '#9a9fa8';
+    g.strokeRect(padL + 0.5, padT + 0.5, pw - 1, ph - 1);
+
+    // Peace vivid green response curve (#1eb800, red #e01414 above 0 dBFS, gray when EQ OFF)
+    g.lineWidth = 2.0;
+    let prevX = padL, prevY = yToPx(dbs[0]), prevOver = state.eqEnabled && dbs[0] > 0.08;
+    g.beginPath();
+    g.strokeStyle = !state.eqEnabled ? '#9a9a9a' : (prevOver ? '#e01414' : '#1eb800');
+    g.moveTo(prevX, prevY);
+    for (let i = 1; i <= samples; i++) {
+      const x = padL + (i / samples) * pw;
+      const y = yToPx(dbs[i]);
+      const over = state.eqEnabled && dbs[i] > 0.08;
+      if (over !== prevOver) {
+        g.lineTo(x, y);
+        g.stroke();
+        g.beginPath();
+        g.strokeStyle = !state.eqEnabled ? '#9a9a9a' : (over ? '#e01414' : '#1eb800');
+        g.moveTo(x, y);
+        prevOver = over;
+      } else {
+        g.lineTo(x, y);
+      }
+      prevX = x; prevY = y;
+    }
+    g.stroke();
+    g.lineWidth = 1;
+  }
+
   function updateEqSummaryLabel() {
     const ja = state.lang === 'ja';
     const { rawPeak, netPeak } = computeEqPeaks();
@@ -1891,6 +2516,7 @@ details.wf-details[open] > summary {
     $('btnAutoPreamp').textContent = ja ? `自動調整 (${idealPre.toFixed(1)})` : `Auto (${idealPre.toFixed(1)})`;
     $('lblModalPeak').textContent = ja ? `ピーク: ${netStr} dB` : `Peak: ${netStr} dB`;
     $('lblModalPeak').style.color = netPeak > 0.08 ? 'var(--red)' : 'var(--text-sec)';
+    if (state.activeTab === 'eq') drawEqGraph();
   }
 
   function markManualEqLabel() {
@@ -1910,96 +2536,60 @@ details.wf-details[open] > summary {
   document.addEventListener('wheel', blockWheelValueChange, { passive: false, capture: true });
 
   function buildEqTable() {
-    const tb = $('eqTableBody');
-    tb.textContent = '';
+    const rack = $('eqTableBody');
+    rack.textContent = '';
+    eqSliders.length = 0;
+    eqFilterCanvases.length = 0;
+    eqFilterBtns.length = 0;
     for (let i = 0; i < 11; i++) {
-      const tr = document.createElement('tr');
-      tr.id = `eqRow${i}`;
+      const col = document.createElement('div');
+      col.id = `eqRow${i}`;
+      col.className = 'eq-band-col';
 
-      const tdIdx = document.createElement('td');
-      tdIdx.textContent = String(i + 1);
-
-      const tdOn = document.createElement('td');
-      const chk = document.createElement('input');
-      chk.type = 'checkbox'; chk.id = `eqOn${i}`; chk.checked = state.bands[i].enabled;
-      chk.addEventListener('change', () => {
-        state.bands[i].enabled = chk.checked;
-        markManualEqLabel();
-        onSingleBandEdited(i);
-      });
-      tdOn.appendChild(chk);
-
-      const tdType = document.createElement('td');
-      const sel = document.createElement('select');
-      sel.className = 'wf-select'; sel.style.height = '22px'; sel.id = `eqType${i}`;
-      FILT_NAMES.forEach((n, code) => {
-        const opt = document.createElement('option');
-        opt.value = String(code); opt.textContent = n;
-        sel.appendChild(opt);
-      });
-      sel.value = String(state.bands[i].type);
-      sel.addEventListener('change', () => {
-        const nt = parseInt(sel.value, 10);
-        state.bands[i].type = nt;
-        if (nt !== 0 && state.bands[i].q === 1.41) state.bands[i].q = 0.71;
-        if (nt === 0 && state.bands[i].q === 0.71) state.bands[i].q = 1.41;
-        markManualEqLabel();
-        syncEqTableFromState();
-        onSingleBandEdited(i);
-      });
-      tdType.appendChild(sel);
-
-      const tdFc = document.createElement('td');
       const inpFc = document.createElement('input');
-      inpFc.type = 'number'; inpFc.className = 'wf-num'; inpFc.style.width = '78px'; inpFc.style.height = '22px';
+      inpFc.type = 'number'; inpFc.className = 'wf-num eq-cell-num';
       inpFc.id = `eqFc${i}`; inpFc.min = '10'; inpFc.max = '23500'; inpFc.step = '1';
-      inpFc.value = String(state.bands[i].fc);
+      inpFc.value = fmtDec(state.bands[i].fc, 0, 2);
       inpFc.addEventListener('change', () => {
         state.bands[i].fc = clamp(parseFiniteOr(inpFc.value, state.bands[i].fc), 10, 23500);
         inpFc.value = fmtDec(state.bands[i].fc, 0, 2);
         markManualEqLabel();
         onSingleBandEdited(i);
       });
-      tdFc.appendChild(inpFc);
 
-      const tdGain = document.createElement('td');
-      const gWrap = document.createElement('div');
-      gWrap.style.display = 'flex'; gWrap.style.alignItems = 'center'; gWrap.style.gap = '6px';
-      const rngGain = document.createElement('input');
-      rngGain.type = 'range'; rngGain.id = `eqRng${i}`; rngGain.min = '-30'; rngGain.max = '24'; rngGain.step = '0.5';
-      rngGain.style.flex = '1';
-      rngGain.value = String(clamp(state.bands[i].gain, -30, 24));
       const inpGain = document.createElement('input');
-      inpGain.type = 'number'; inpGain.className = 'wf-num'; inpGain.style.width = '62px'; inpGain.style.height = '22px';
+      inpGain.type = 'number'; inpGain.className = 'wf-num eq-cell-num eq-cell-gap';
       inpGain.id = `eqGain${i}`; inpGain.min = '-30'; inpGain.max = '24'; inpGain.step = '0.1';
       inpGain.value = fmtDec(state.bands[i].gain, 1, 2);
-      rngGain.addEventListener('input', () => {
-        const v = clamp(parseFiniteOr(rngGain.value, state.bands[i].gain), -30, 24);
-        state.bands[i].gain = v;
-        inpGain.value = fmtDec(v, 1, 2);
-        markManualEqLabel();
-        onSingleBandEdited(i);
+
+      const cvsGain = document.createElement('canvas');
+      cvsGain.id = `eqCvs${i}`;
+      cvsGain.className = 'eq-vslider disabled';
+      const vSld = new WinEqSlider(cvsGain, {
+        minDb: -30, maxDb: 24, defaultDb: 0,
+        onChange: (v) => {
+          state.bands[i].gain = v;
+          inpGain.value = fmtDec(v, 1, 2);
+          markManualEqLabel();
+          onSingleBandEdited(i);
+        }
       });
-      rngGain.addEventListener('dblclick', () => {
-        state.bands[i].gain = 0;
-        rngGain.value = '0'; inpGain.value = '0.0';
-        markManualEqLabel();
-        onSingleBandEdited(i);
-      });
+      vSld.value = clamp(state.bands[i].gain, -30, 24);
+      vSld.bandActive = !!state.bands[i].enabled;
+      eqSliders.push(vSld);
+
       inpGain.addEventListener('change', () => {
         const v = clamp(parseFiniteOr(inpGain.value, state.bands[i].gain), -30, 24);
         state.bands[i].gain = v;
         inpGain.value = fmtDec(v, 1, 2);
-        rngGain.value = String(clamp(v, -30, 24));
+        vSld.value = v;
+        vSld.draw();
         markManualEqLabel();
         onSingleBandEdited(i);
       });
-      gWrap.append(rngGain, inpGain);
-      tdGain.appendChild(gWrap);
 
-      const tdQ = document.createElement('td');
       const inpQ = document.createElement('input');
-      inpQ.type = 'number'; inpQ.className = 'wf-num'; inpQ.style.width = '66px'; inpQ.style.height = '22px';
+      inpQ.type = 'number'; inpQ.className = 'wf-num eq-cell-num eq-cell-gap';
       inpQ.id = `eqQ${i}`; inpQ.min = '0.1'; inpQ.max = '20'; inpQ.step = '0.05';
       inpQ.value = fmtDec(state.bands[i].q, 2, 4);
       inpQ.addEventListener('change', () => {
@@ -2008,10 +2598,64 @@ details.wf-details[open] > summary {
         markManualEqLabel();
         onSingleBandEdited(i);
       });
-      tdQ.appendChild(inpQ);
 
-      tr.append(tdIdx, tdOn, tdType, tdFc, tdGain, tdQ);
-      tb.appendChild(tr);
+      const sel = document.createElement('select');
+      sel.className = 'eq-hidden-sel'; sel.id = `eqType${i}`;
+      FILT_NAMES.forEach((n, code) => {
+        const opt = document.createElement('option');
+        opt.value = String(code); opt.textContent = n;
+        sel.appendChild(opt);
+      });
+      sel.value = String(state.bands[i].type);
+
+      const applyFilterType = (nt) => {
+        state.bands[i].type = nt;
+        sel.value = String(nt);
+        if (nt !== 0 && state.bands[i].q === 1.41) state.bands[i].q = 0.71;
+        if (nt === 0 && state.bands[i].q === 0.71) state.bands[i].q = 1.41;
+        markManualEqLabel();
+        syncEqTableFromState();
+        onSingleBandEdited(i);
+      };
+
+      sel.addEventListener('change', () => {
+        applyFilterType(parseInt(sel.value, 10));
+      });
+
+      const filtBtn = document.createElement('button');
+      filtBtn.type = 'button';
+      filtBtn.id = `eqFiltBtn${i}`;
+      filtBtn.className = 'eq-filt-btn';
+      filtBtn.disabled = true;
+      filtBtn.title = `Filter: ${FILT_NAMES[state.bands[i].type]} (click to switch PK / LSC / HSC)`;
+      const filtCvs = document.createElement('canvas');
+      filtCvs.className = 'eq-filt-cvs';
+      filtBtn.appendChild(filtCvs);
+      eqFilterCanvases.push(filtCvs);
+      eqFilterBtns.push(filtBtn);
+      drawPeaceFilterIcon(filtCvs, state.bands[i].type, false);
+      filtBtn.addEventListener('click', () => {
+        if (filtBtn.disabled || !state.dev || state.slotBusy || state.saveBusy || state.syncInFlight) return;
+        applyFilterType((state.bands[i].type + 1) % 3);
+      });
+
+      const onWrap = document.createElement('div');
+      onWrap.className = 'eq-on-cell';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox'; chk.id = `eqOn${i}`; chk.checked = state.bands[i].enabled;
+      chk.addEventListener('change', () => {
+        state.bands[i].enabled = chk.checked;
+        vSld.bandActive = chk.checked;
+        vSld.draw();
+        drawPeaceFilterIcon(filtCvs, state.bands[i].type, chk.checked && !!state.dev);
+        markManualEqLabel();
+        onSingleBandEdited(i);
+      });
+      onWrap.appendChild(chk);
+
+      // Exact Peace 1.7 vertical order: Frequencies -> Vertical TrackBar -> Gain Values -> Quality (Q) -> Filter Curve Button -> Band ON
+      col.append(inpFc, cvsGain, inpGain, inpQ, filtBtn, sel, onWrap);
+      rack.appendChild(col);
     }
   }
 
@@ -2023,9 +2667,22 @@ details.wf-details[open] > summary {
         $(`eqOn${i}`).checked = b.enabled; $(`eqOn${i}`).disabled = dis;
         $(`eqType${i}`).value = String(b.type); $(`eqType${i}`).disabled = dis;
         $(`eqFc${i}`).value = fmtDec(b.fc, 0, 2); $(`eqFc${i}`).disabled = dis;
-        $(`eqRng${i}`).value = String(clamp(b.gain, -30, 24)); $(`eqRng${i}`).disabled = dis;
         $(`eqGain${i}`).value = fmtDec(b.gain, 1, 2); $(`eqGain${i}`).disabled = dis;
         $(`eqQ${i}`).value = fmtDec(b.q, 2, 4); $(`eqQ${i}`).disabled = dis;
+      }
+      if (eqFilterBtns[i]) {
+        eqFilterBtns[i].disabled = dis;
+        eqFilterBtns[i].title = `Filter: ${FILT_NAMES[b.type]} (click to switch PK / LSC / HSC)`;
+      }
+      if (eqFilterCanvases[i]) {
+        drawPeaceFilterIcon(eqFilterCanvases[i], b.type, b.enabled && !dis);
+      }
+      if (eqSliders[i]) {
+        eqSliders[i].value = clamp(b.gain, -30, 24);
+        eqSliders[i].enabled = !dis;
+        eqSliders[i].bandActive = !!b.enabled;
+        eqSliders[i].cvs.classList.toggle('disabled', dis);
+        if (state.activeTab === 'eq') eqSliders[i].draw();
       }
     }
   }
@@ -2250,10 +2907,19 @@ details.wf-details[open] > summary {
       syncMicRowEnabled();
     }
 
+    let eqUiChanged = false;
     if (!guard && !state.paramDebounce) {
-      state.dirty     = (st & 128) !== 0;
-      state.eqEnabled = (sb & 128) !== 0;
-      state.eqTarget  = ext & 1;
+      if (!state.bandDebounce && !state.unsentParams && !state.unsentWholeEq && state.pendingBands.size === 0) {
+        state.dirty     = (st & 128) !== 0;
+        state.slotDirty = (sb & 8) !== 0;
+      }
+      const nextEqEnabled = (sb & 128) !== 0;
+      const nextEqTarget  = ext & 1;
+      if (nextEqEnabled !== state.eqEnabled || nextEqTarget !== state.eqTarget) {
+        eqUiChanged = true;
+      }
+      state.eqEnabled = nextEqEnabled;
+      state.eqTarget  = nextEqTarget;
       state.userMute  = (ext >> 2) & 0x0f;
       $('muteMaster').checked = (state.userMute & 1) !== 0;
       $('muteGame').checked   = (state.userMute & 2) !== 0;
@@ -2263,6 +2929,7 @@ details.wf-details[open] > summary {
       $('chkEqModal').checked = state.eqEnabled;
       $('selEqTarget').value = String(state.eqTarget);
       $('selEqTargetEq').value = String(state.eqTarget);
+      syncEqPowerUi();
     }
 
     state.rxBcd       = dv.getUint16(60, true);
@@ -2283,9 +2950,10 @@ details.wf-details[open] > summary {
       const pDb = clamp(dv.getInt16(14, true) / 100.0, -25, 25);
       const cDb = clamp(dv.getInt16(16, true) / 100.0, -25, 25);
       const prDb = clamp(dv.getInt16(18, true) / 100.0, -36, 12);
+      const preampChanged = prDb !== state.preampDb;
       const changed = syncInputs ||
         mDb !== state.masterDb || gDb !== state.gameDb ||
-        pDb !== state.pcDb || cDb !== state.micDb || prDb !== state.preampDb;
+        pDb !== state.pcDb || cDb !== state.micDb || preampChanged;
       if (changed) {
         state.masterDb = mDb;
         state.gameDb   = gDb;
@@ -2296,13 +2964,18 @@ details.wf-details[open] > summary {
         sldGame.value   = gDb;
         sldPc.value     = pDb;
         sldMic.value    = cDb;
+        sldPreamp.value = prDb;
         $('numMaster').value = mDb.toFixed(1);
         $('numGame').value   = gDb.toFixed(1);
         $('numPc').value     = pDb.toFixed(1);
         $('numMic').value    = cDb.toFixed(1);
         $('numPreamp').value = fmtDec(prDb, 1, 2);
         redrawAllSliders();
+        if (!syncInputs && preampChanged) eqUiChanged = true;
       }
+    }
+    if (!syncInputs && eqUiChanged) {
+      updateEqSummaryLabel();
     }
 
     state.meters = {
@@ -2389,11 +3062,16 @@ details.wf-details[open] > summary {
     btnEl.classList.toggle('wf-btn-primary', info.isPrimary);
   }
 
+  function syncEqPowerUi() {
+    $('btnEqPower').classList.toggle('on', !!state.eqEnabled);
+  }
+
   function updateStatusUi() {
     const connected = !!(state.dev && state.dev.opened);
     const ja = state.lang === 'ja';
     const dict = I18N[state.lang];
 
+    $('connLed').classList.toggle('on', connected);
     $('btnConnect').style.display = connected ? 'none' : 'inline-flex';
     $('btnReload').style.display = connected ? 'inline-flex' : 'none';
     $('miDisconnect').style.display = connected ? 'inline-flex' : 'none';
@@ -2458,9 +3136,11 @@ details.wf-details[open] > summary {
     applyFwCardUi($('sysTxVer'), $('btnFlashTxAuto'), formatFwVersionState(txKnownBcd, LATEST_FW_BCD, true, true, ja));
 
     const dispName = displaySlotName(state.liveName, state.activeSlot);
-    $('txtStatusLeft').textContent = state.dirty
+    $('txtStatusLeft').textContent = state.slotDirty
       ? (ja ? `接続済み（未保存の変更あり）` : `Connected (Unsaved changes)`)
-      : (ja ? `接続済み（${state.activeSlot + 1}: ${dispName}）` : `Connected (${state.activeSlot + 1}: ${dispName})`);
+      : state.dirty
+        ? (ja ? `接続済み（${state.activeSlot + 1}: ${dispName} / 起動設定未保存）` : `Connected (${state.activeSlot + 1}: ${dispName} / Unsaved boot state)`)
+        : (ja ? `接続済み（${state.activeSlot + 1}: ${dispName}）` : `Connected (${state.activeSlot + 1}: ${dispName})`);
   }
 
   async function pollLoop() {
@@ -2523,7 +3203,6 @@ details.wf-details[open] > summary {
   function renderProfileSelectors() {
     const sel = $('selSlotQuick');
     sel.textContent = '';
-
     for (let i = 0; i < 6; i++) {
       const rawNm = i === state.activeSlot ? state.liveName : state.slotMeta[i].name;
       const nm = displaySlotName(rawNm, i);
@@ -2534,7 +3213,7 @@ details.wf-details[open] > summary {
     }
     sel.value = String(state.activeSlot);
 
-    if (state.activeTab === 'profiles') renderProfileModalList();
+    renderProfileModalList();
     if ($('modalSave').classList.contains('open')) renderSaveSlotList();
   }
 
@@ -2546,16 +3225,25 @@ details.wf-details[open] > summary {
       const meta = state.slotMeta[i];
       const rawNm = i === state.activeSlot ? state.liveName : meta.name;
       const nm = displaySlotName(rawNm, i);
-      const row = document.createElement('div');
-      row.className = 'prof-item' + (i === state.selectedModalSlot ? ' selected' : '');
-      const left = document.createElement('span');
-      const activeTag = i === state.activeSlot ? (ja ? ' [使用中]' : ' [Active]') : '';
-      left.textContent = `${i + 1}: ${nm}${activeTag}`;
-      const right = document.createElement('span');
-      right.className = 'prof-meta';
-      right.textContent = `${meta.masterDb.toFixed(1)}dB / EQ:${meta.eqEnabled ? 'ON' : 'OFF'}`;
-      row.append(left, right);
+      const row = document.createElement('tr');
+      row.className = 'lv-row' + (i === state.selectedModalSlot ? ' selected' : '');
+      const tdIdx = document.createElement('td');
+      tdIdx.className = 'lv-center';
+      tdIdx.textContent = String(i + 1);
+      const tdName = document.createElement('td');
+      tdName.textContent = nm;
+      const tdState = document.createElement('td');
+      tdState.className = 'lv-center';
+      tdState.textContent = i === state.activeSlot ? (ja ? '使用中' : 'Active') : '';
+      const tdVol = document.createElement('td');
+      tdVol.className = 'lv-num';
+      tdVol.textContent = `${meta.masterDb.toFixed(1)} dB`;
+      const tdEq = document.createElement('td');
+      tdEq.className = 'lv-center';
+      tdEq.textContent = meta.eqEnabled ? 'ON' : 'OFF';
+      row.append(tdIdx, tdName, tdState, tdVol, tdEq);
       row.addEventListener('click', () => {
+        if (!state.dev || state.slotBusy || state.saveBusy || state.syncInFlight) return;
         state.selectedModalSlot = i;
         renderProfileModalList();
       });
@@ -2583,7 +3271,7 @@ details.wf-details[open] > summary {
     const ids = [
       'selSlotQuick', 'numMaster', 'muteMaster',
       'numGame', 'muteGame', 'numPc', 'mutePc', 'chkMicSendEn',
-      'chkEq', 'selEqTarget', 'btnLoadPeace', 'btnOpenAi',
+      'chkEq', 'btnEqPower', 'selEqTarget', 'btnLoadPeace', 'btnOpenAi',
       'chkEqModal', 'selEqTargetEq', 'numPreamp', 'btnAutoPreamp', 'btnFlatEq',
       'btnModalLoadPeace', 'btnModalExportPeace', 'btnModalAi',
       'btnProfSwitch', 'btnProfSaveHere', 'btnProfRename', 'btnProfFactory',
@@ -2591,7 +3279,8 @@ details.wf-details[open] > summary {
     ];
     if ($('miDisconnect')) $('miDisconnect').disabled = !on;
     ids.forEach(id => { if ($(id)) $(id).disabled = !effOn; });
-    [sldMaster, sldGame, sldPc].forEach(s => {
+    $('profListBox').classList.toggle('disabled', !effOn);
+    [sldMaster, sldGame, sldPc, sldPreamp].forEach(s => {
       s.enabled = effOn;
       s.cvs.classList.toggle('disabled', !effOn);
     });
@@ -2624,8 +3313,10 @@ details.wf-details[open] > summary {
 
     $('chkEq').checked = state.eqEnabled;
     $('chkEqModal').checked = state.eqEnabled;
+    syncEqPowerUi();
     $('selEqTarget').value = String(state.eqTarget);
     $('selEqTargetEq').value = String(state.eqTarget);
+    sldPreamp.value = state.preampDb;
     $('numPreamp').value = fmtDec(state.preampDb, 1, 2);
 
     redrawAllSliders();
@@ -2695,6 +3386,7 @@ details.wf-details[open] > summary {
       }
 
       state.dev = dev;
+      if (manualBootselActiveRole === 'RX') manualBootselActiveRole = null;
       state.connSeq++;
       state.pollFailCount = 0;
       await syncFullDeviceState();
@@ -2744,6 +3436,7 @@ details.wf-details[open] > summary {
       try { await prevDev.close(); } catch (_) {}
     }
     state.dirty = false;
+    state.slotDirty = false;
     setControlsEnabled(false);
     updateStatusUi();
   }
@@ -2767,8 +3460,19 @@ details.wf-details[open] > summary {
       if (state.dev && e.device === state.dev) disconnectMixer();
     });
     navigator.hid.addEventListener('connect', async (e) => {
-      if (!state.dev && isRxMixerHid(e.device)) {
-        try { await connectMixer(e.device); } catch (_) {}
+      if (isRxMixerHid(e.device)) {
+        if (manualBootselActiveRole === 'RX') {
+          manualBootselActiveRole = null;
+          if (!pendingUsbFlash) $('btnExitBootsel').style.display = 'none';
+        }
+        if (!state.dev) {
+          try { await connectMixer(e.device); } catch (_) {}
+        }
+      } else if (isTxBridgeHid(e.device)) {
+        if (manualBootselActiveRole === 'TX') {
+          manualBootselActiveRole = null;
+          if (!pendingUsbFlash) $('btnExitBootsel').style.display = 'none';
+        }
       }
     });
     navigator.hid.getDevices().then(async (devs) => {
@@ -2902,6 +3606,7 @@ details.wf-details[open] > summary {
     // B-02: Refuse to schedule stale edits while a slot switch, save, or full sync is in progress.
     if (state.slotBusy || state.saveBusy || state.syncInFlight) return;
     state.dirty = true;
+    state.slotDirty = true;
     state.unsentParams = true;
     state.paramsRev++;
     updateStatusUi();
@@ -2922,6 +3627,7 @@ details.wf-details[open] > summary {
   function scheduleBandSend(idx) {
     if (state.slotBusy || state.saveBusy || state.syncInFlight) return;
     state.dirty = true;
+    state.slotDirty = true;
     state.pendingBands.add(idx);
     state.bandRevs[idx]++;
     updateStatusUi();
@@ -2984,6 +3690,7 @@ details.wf-details[open] > summary {
     }
     if (state.pendingBands.size > 0) scheduleBandFlushTimer();
     state.dirty = true;
+    state.slotDirty = true;
     updateStatusUi();
   }
 
@@ -3093,10 +3800,21 @@ details.wf-details[open] > summary {
     });
   });
 
+  $('btnEqPower').addEventListener('click', () => {
+    if (!state.dev || state.slotBusy || state.saveBusy || state.syncInFlight) return;
+    state.eqEnabled = !state.eqEnabled;
+    $('chkEq').checked = state.eqEnabled;
+    $('chkEqModal').checked = state.eqEnabled;
+    syncEqPowerUi();
+    updateEqSummaryLabel();
+    scheduleParamsSend();
+  });
+
   $('chkEq').addEventListener('change', () => {
     if (state.slotBusy || state.saveBusy || state.syncInFlight) { $('chkEq').checked = state.eqEnabled; return; }
     state.eqEnabled = $('chkEq').checked;
     $('chkEqModal').checked = state.eqEnabled;
+    syncEqPowerUi();
     updateEqSummaryLabel();
     scheduleParamsSend();
   });
@@ -3104,6 +3822,7 @@ details.wf-details[open] > summary {
     if (state.slotBusy || state.saveBusy || state.syncInFlight) { $('chkEqModal').checked = state.eqEnabled; return; }
     state.eqEnabled = $('chkEqModal').checked;
     $('chkEq').checked = state.eqEnabled;
+    syncEqPowerUi();
     updateEqSummaryLabel();
     scheduleParamsSend();
   });
@@ -3125,6 +3844,8 @@ details.wf-details[open] > summary {
     if (state.slotBusy || state.saveBusy || state.syncInFlight) return;
     const parsed = parseFiniteOr($('numPreamp').value, state.preampDb);
     state.preampDb = clamp(Math.round(parsed * 100) / 100, -36, 12);
+    sldPreamp.value = state.preampDb;
+    if (state.activeTab === 'eq') sldPreamp.draw();
     $('numPreamp').value = fmtDec(state.preampDb, 1, 2);
     updateEqSummaryLabel();
     scheduleParamsSend();
@@ -3133,6 +3854,8 @@ details.wf-details[open] > summary {
     if (state.slotBusy || state.saveBusy || state.syncInFlight) return;
     const { rawPeak } = computeEqPeaks();
     state.preampDb = rawPeak > 0.02 ? clamp(-Math.ceil(rawPeak * 10) / 10, -36, 0) : 0.0;
+    sldPreamp.value = state.preampDb;
+    if (state.activeTab === 'eq') sldPreamp.draw();
     $('numPreamp').value = fmtDec(state.preampDb, 1, 2);
     updateEqSummaryLabel();
     scheduleParamsSend();
@@ -3186,15 +3909,23 @@ details.wf-details[open] > summary {
     for (let i = 0; i < 6; i++) {
       const meta = state.slotMeta[i];
       const nm = displaySlotName(i === state.activeSlot ? state.liveName : meta.name, i);
-      const row = document.createElement('div');
-      row.className = 'prof-item' + (i === state.saveTargetSlot ? ' selected' : '');
-      const left = document.createElement('span');
-      const activeTag = i === state.activeSlot ? (ja ? ' [現在開いている枠]' : ' [Current]') : '';
-      left.textContent = `${i + 1}: ${nm}${activeTag}`;
-      const right = document.createElement('span');
-      right.className = 'prof-meta';
-      right.textContent = `${meta.masterDb.toFixed(1)}dB / EQ:${meta.eqEnabled ? 'ON' : 'OFF'}`;
-      row.append(left, right);
+      const row = document.createElement('tr');
+      row.className = 'lv-row' + (i === state.saveTargetSlot ? ' selected' : '');
+      const tdIdx = document.createElement('td');
+      tdIdx.className = 'lv-center';
+      tdIdx.textContent = String(i + 1);
+      const tdName = document.createElement('td');
+      tdName.textContent = nm;
+      const tdState = document.createElement('td');
+      tdState.className = 'lv-center';
+      tdState.textContent = i === state.activeSlot ? (ja ? '開いている' : 'Current') : '';
+      const tdVol = document.createElement('td');
+      tdVol.className = 'lv-num';
+      tdVol.textContent = `${meta.masterDb.toFixed(1)} dB`;
+      const tdEq = document.createElement('td');
+      tdEq.className = 'lv-center';
+      tdEq.textContent = meta.eqEnabled ? 'ON' : 'OFF';
+      row.append(tdIdx, tdName, tdState, tdVol, tdEq);
       row.addEventListener('click', () => {
         state.saveTargetSlot = i;
         if (!state.saveNameEdited) {
@@ -3255,7 +3986,8 @@ details.wf-details[open] > summary {
   // E-04: Confirm both monotonic save count AND the exact 16-bit opTag of our request.
   async function waitForSaveIncrement(beforeSaves, expectedOpId) {
     const seq = state.connSeq;
-    for (let attempt = 0; attempt < 12; attempt++) {
+    // W25Q32RV worst-case 4 KB sector erase is 400 ms + 7x page program + USB EP0 round-trip (~1.8 s budget; fast path returns immediately).
+    for (let attempt = 0; attempt < 40; attempt++) {
       await sleep(45);
       if (seq !== state.connSeq || !state.dev) return false;
       try {
@@ -3320,7 +4052,7 @@ details.wf-details[open] > summary {
   $('btnConfirmSave').addEventListener('click', confirmSaveDialog);
   $('btnSave').addEventListener('click', () => openSaveDialog(state.activeSlot));
 
-  $('btnRevert').addEventListener('click', async () => {
+  async function revertUnsavedChanges() {
     if (!state.dev || state.slotBusy || state.saveBusy) return;
     state.slotBusy = true;
     setControlsEnabled(true);
@@ -3336,7 +4068,8 @@ details.wf-details[open] > summary {
       state.slotBusy = false;
       if (state.dev) setControlsEnabled(true);
     }
-  });
+  }
+  $('btnRevert').addEventListener('click', revertUnsavedChanges);
 
   async function resetCurrentSlot() {
     if (!state.dev || state.slotBusy || state.saveBusy) return;
@@ -3411,7 +4144,7 @@ details.wf-details[open] > summary {
       return;
     }
     if (slot === state.activeSlot) return;
-    if (state.dirty) {
+    if (state.slotDirty) {
       const ok = confirm(state.lang === 'ja'
         ? '今の設定がまだミキサー本体に保存されていません。保存せずに別のプロファイルへ切り替えますか？'
         : 'Current changes are not saved to the mixer yet. Switch Profiles without saving?');
@@ -3503,18 +4236,20 @@ details.wf-details[open] > summary {
   }
   $('btnProfRename').addEventListener('click', () => promptRenameSlot(state.selectedModalSlot));
 
-  // Tab & Dialog Navigation Shortcuts
-  $('btnOpenEqDetail').addEventListener('click', () => switchTab('eq'));
-  $('btnOpenAi').addEventListener('click', () => { $('lblAiMsg').textContent = ''; openModal('modalAi'); });
-  $('btnModalAi').addEventListener('click', () => { $('lblAiMsg').textContent = ''; openModal('modalAi'); });
-  $('miAbout').addEventListener('click', () => {
+  function showAboutDialog() {
     const ja = state.lang === 'ja';
     const rxV = state.dev ? formatBcd(state.rxBcd) : (ja ? '未接続' : 'Disconnected');
     const txV = (state.dev && state.links.rxOk && state.txBcd) ? formatBcd(state.txBcd) : (ja ? '未受信' : 'N/A');
     alert(ja
       ? `Biwamasu-Mixer Setting tool ${formatBcd(LATEST_FW_BCD)}\nPC側 (Pico②): ${rxV}\nSwitch2側 (Pico①): ${txV}\n\nブラウザ完結版（外部への通信なし）\nCopyright (c) 2026 mugicha_xtx (MIT License)`
       : `Biwamasu-Mixer Setting tool ${formatBcd(LATEST_FW_BCD)}\nPC Side (Pico 2): ${rxV}\nSwitch 2 Side (Pico 1): ${txV}\n\nSelf-contained WebHID page (Zero external network calls)\nCopyright (c) 2026 mugicha_xtx (MIT License)`);
-  });
+  }
+
+  // Tab & Dialog Navigation Shortcuts
+  $('btnOpenEqDetail').addEventListener('click', () => switchTab('eq'));
+  $('btnOpenAi').addEventListener('click', () => { $('lblAiMsg').textContent = ''; openModal('modalAi'); });
+  $('btnModalAi').addEventListener('click', () => { $('lblAiMsg').textContent = ''; openModal('modalAi'); });
+  $('miAbout').addEventListener('click', showAboutDialog);
 
   const MODAL_IDS = ['modalAi', 'modalSave', 'modalFlashConfirm'];
   function anyModalOpen() {
@@ -3553,7 +4288,7 @@ details.wf-details[open] > summary {
     }
   });
   window.addEventListener('beforeunload', (e) => {
-    if (state.dirty && state.dev) { e.preventDefault(); e.returnValue = ''; }
+    if (state.slotDirty && state.dev) { e.preventDefault(); e.returnValue = ''; }
   });
 
   // ===========================================================================
@@ -3706,9 +4441,23 @@ details.wf-details[open] > summary {
           }
           continue;
         }
+        if (/^(?:frequencies|gains|qualities|filters|disabled)\d+$/i.test(sec)) {
+          throw new Error(ja
+            ? `左右別々または個別スピーカー用の設定セクション ([${sec}]) を含む .peace ファイルには対応していません。`
+            : `Per-speaker filter section ([${sec}]) in .peace file is not supported.`);
+        }
         if (sec === 'general' && k === 'preamp') {
-          if (kv[2]) chPreAmps[idx] = parseStrictFloat(normVal, `PreAmp${idx}`);
-          else preampDb = parseStrictFloat(normVal, 'PreAmp');
+          if (kv[2]) {
+            const pv = parseStrictFloat(normVal, `PreAmp${idx}`);
+            if ((idx < 1 || idx > 2) && Math.abs(pv) > 0.0005) {
+              throw new Error(ja
+                ? `マルチチャンネル用の PreAmp 設定 (PreAmp${idx}=${normVal}) を含む .peace ファイルには対応していません。`
+                : `Multi-channel PreAmp setting (PreAmp${idx}=${normVal}) in .peace file is not supported.`);
+            }
+            if (idx === 1 || idx === 2) chPreAmps[idx] = pv;
+          } else {
+            preampDb = parseStrictFloat(normVal, 'PreAmp');
+          }
         }
         else if (sec === 'frequencies' && (k === 'frequency' || k === '')) freqs[idx] = parseStrictFloat(normVal, `Frequency${idx}`);
         else if (sec === 'gains' && (k === 'gain' || k === '')) gains[idx] = parseStrictFloat(normVal, `Gain${idx}`);
@@ -3716,12 +4465,16 @@ details.wf-details[open] > summary {
         else if (sec === 'filters' && (k === 'filter' || k === '')) filts[idx] = parseInt(normVal, 10);
         else if (sec === 'disabled' && (k === 'disabled' || k === '') && parseInt(normVal, 10) !== 0) dis[idx] = true;
       }
-      const chPreVals = Object.values(chPreAmps);
-      if (chPreVals.length > 1 && chPreVals.some(v => Math.abs(v - chPreVals[0]) > 0.001)) {
+      // Peace.au3 emits Speaker 0 PreAmp ('Channel: all') followed by Speaker 1/2 ('Channel: L'/'R'), which Equalizer APO sums in dB.
+      // SaveFile() omits 0 dB channels, so default missing L/R entries to 0.0 dB before checking symmetry.
+      const preL = chPreAmps[1] ?? 0.0;
+      const preR = chPreAmps[2] ?? 0.0;
+      if (Math.abs(preL - preR) > 0.001) {
         throw new Error(ja
           ? '左右で異なる PreAmp が設定された .peace ファイルには対応していません。'
           : 'Asymmetric per-channel PreAmp values in .peace file are not supported.');
       }
+      preampDb += preL;
       Object.keys(freqs).map(Number).sort((a, b) => a - b).forEach(k => {
         const desc = ja ? `Peace スライダ ${k}` : `Peace slider ${k}`;
         const enabled = !dis[k];
@@ -4296,8 +5049,37 @@ details.wf-details[open] > summary {
 
   let bootselRoleHint = null;
   let bootselRebootedUsb = null;
+  let manualBootselActiveRole = null;
   let pendingConfirmAction = null;
   let flashPrepSeq = 0;
+
+  // Prevent dropping a second normal-mode HID board into BOOTSEL while another RP2350 Boot device is already attached (Omnibus safety),
+  // without blocking direct WebUSB recovery/flashing of a board that is ALREADY in BOOTSEL.
+  async function assertNoConcurrentBootselBeforeHidReboot(targetRole) {
+    const ja = state.lang === 'ja';
+    if (manualBootselActiveRole === 'RX') {
+      let rxBackViaHid = !!(state.dev && state.dev.opened);
+      if (!rxBackViaHid && ('hid' in navigator)) {
+        try { rxBackViaHid = (await navigator.hid.getDevices()).some(isRxMixerHid); } catch (_) {}
+      }
+      if (rxBackViaHid) manualBootselActiveRole = null;
+    }
+    if (manualBootselActiveRole === 'TX') {
+      const txBackViaUart = !!(state.dev && state.dev.opened && state.links.rxOk);
+      let txBackViaHid = false;
+      if (!txBackViaUart && ('hid' in navigator)) {
+        try { txBackViaHid = (await navigator.hid.getDevices()).some(isTxBridgeHid); } catch (_) {}
+      }
+      if (txBackViaUart || txBackViaHid) manualBootselActiveRole = null;
+    }
+    const pairedBoots = await listPairedRp2350Boot();
+    if (pairedBoots.length > 0 || (manualBootselActiveRole && manualBootselActiveRole !== targetRole)) {
+      $('btnExitBootsel').style.display = 'inline-flex';
+      throw new Error(ja
+        ? 'すでに書き込みモード（RP2350 Boot）の基板が接続されています。Pico Omnibus 上での取り違え・信号衝突を防ぐため、2台同時に書き込みモードへ切り替えることはできません。先に1台目の書き込み（または「書き込まずに通常モードへ戻す」）を完了してから2台目を実行してください。'
+        : 'Another RP2350 Boot device is already connected. To prevent board mix-ups on Pico Omnibus, never place both boards into flash mode simultaneously. Finish flashing (or reboot to normal mode) on the first board before switching the second board.');
+    }
+  }
 
   function findPicobootInterface(usb, ja) {
     let pbItf = null, epOut = 0, epIn = 0;
@@ -4405,6 +5187,7 @@ details.wf-details[open] > summary {
         pendingUsbFlash = null;
         bootselRoleHint = null;
         bootselRebootedUsb = null;
+        manualBootselActiveRole = null;
         flashEraseStarted = false;
         $('btnContinueWebUsb').style.display = 'none';
         $('btnExitBootsel').style.display = 'none';
@@ -4427,6 +5210,7 @@ details.wf-details[open] > summary {
         pendingUsbFlash = null;
         bootselRoleHint = null;
         bootselRebootedUsb = null;
+        manualBootselActiveRole = null;
         flashEraseStarted = false;
         $('btnContinueWebUsb').style.display = 'none';
         $('btnExitBootsel').style.display = 'none';
@@ -4469,10 +5253,11 @@ details.wf-details[open] > summary {
         : 'WebUSB is unavailable in this browser. Unplug and replug the USB cable to return to normal mode.', true);
       return;
     }
+    let paired = [];
     try {
       // #11: Never auto-reboot an unrelated paired RP2350 Boot board; only skip the chooser when
       // paired contains the exact single board that this page just rebooted into BOOTSEL.
-      const paired = await listPairedRp2350Boot();
+      paired = await listPairedRp2350Boot();
       let usb = (paired.length === 1 && bootselRebootedUsb && paired[0] === bootselRebootedUsb) ? paired[0] : null;
       if (!usb) {
         logFw(ja
@@ -4485,6 +5270,11 @@ details.wf-details[open] > summary {
       await rebootPicobootDeviceNormal(usb, bootselRoleHint || (pendingUsbFlash && pendingUsbFlash.roleLabel));
     } catch (err) {
       if (err && err.name === 'NotFoundError') {
+        if (paired.length === 0 && !pendingUsbFlash && !flashEraseStarted) {
+          manualBootselActiveRole = null;
+          bootselRoleHint = null;
+          $('btnExitBootsel').style.display = 'none';
+        }
         logFw(ja
           ? '「RP2350 Boot」が見つからないか選択がキャンセルされました。（すでに通常モードに戻っている場合はそのまま使えます）'
           : 'No "RP2350 Boot" device selected (if the board is already in normal mode, no action is needed).', false);
@@ -4514,8 +5304,9 @@ details.wf-details[open] > summary {
       }
       if (allBlank) {
         blankRun++;
-        // Stop early on virgin flash (2 blank sectors) or past firmware end (2 blank sectors after data)
-        if (blankRun >= 2) break;
+        // Stop early only after reading non-blank firmware data (2 blank sectors past firmware end), so an interrupted
+        // erase of Sector 0..1 never skips existing role signatures remaining in Sector 2..31.
+        if (chunks.length > 0 && blankRun >= 2) break;
         continue;
       }
       blankRun = 0;
@@ -4671,6 +5462,7 @@ details.wf-details[open] > summary {
         pendingUsbFlash = null;
         bootselRoleHint = null;
         bootselRebootedUsb = null;
+        manualBootselActiveRole = null;
         flashEraseStarted = false;
       } else {
         // P1-04: After Flash erase has started, hide "Cancel & Reboot to Normal Mode" and guide user to reflash.
@@ -4737,6 +5529,7 @@ details.wf-details[open] > summary {
     // canceled or the board is not connected in normal mode, NEVER fall through blindly to WebUSB.
     if (effRole === 'RX' && ('hid' in navigator)) {
       if (state.dev && state.dev.opened) {
+        await assertNoConcurrentBootselBeforeHidReboot('RX');
         logFw(ja ? 'PC側（Pico②）を書き込みモードに切り替えています...' : 'Switching PC side (Pico 2) to flash mode...', false);
         await sendHidCmd([0x7f, 0xa5]);
         await disconnectMixer();
@@ -4760,6 +5553,7 @@ details.wf-details[open] > summary {
           }
         }
         if (rxHid) {
+          await assertNoConcurrentBootselBeforeHidReboot('RX');
           logFw(ja ? 'PC側（Pico②）を書き込みモードに切り替えています...' : 'Switching PC side (Pico 2) to flash mode...', false);
           if (!rxHid.opened) await withTimeout(rxHid.open(), HID_TIMEOUT_MS, 'rxHid.open');
           const { buf: cmd } = packHidReport([0x7f, 0xa5]);
@@ -4790,6 +5584,7 @@ details.wf-details[open] > summary {
         }
       }
       if (txHid) {
+        await assertNoConcurrentBootselBeforeHidReboot('TX');
         logFw(ja ? 'Switch2側（Pico①）を書き込みモードに切り替えています...' : 'Switching Switch 2 side (Pico 1) to flash mode...', false);
         if (!txHid.opened) await withTimeout(txHid.open(), HID_TIMEOUT_MS, 'txHid.open');
         const { buf: cmd } = packHidReport([0x7f, 0xa5]);
@@ -5066,11 +5861,13 @@ details.wf-details[open] > summary {
 
   async function enterRxBootselManual() {
     if (!state.dev) return;
+    switchTab('flash');
+    await assertNoConcurrentBootselBeforeHidReboot('RX');
     await sendHidCmd([0x7f, 0xa5]);
     await disconnectMixer();
     bootselRoleHint = 'RX';
+    manualBootselActiveRole = 'RX';
     flashEraseStarted = false;
-    switchTab('flash');
     $('btnExitBootsel').style.display = 'inline-flex';
     logFw(state.lang === 'ja'
       ? 'PC側（Pico②）が書き込みモードに切り替わりました。開いた「RP2350」ドライブへ biwamasu-mixer-rx.uf2 をコピーしてください。（やめる場合は右の「書き込まずに通常モードへ戻す」）'
@@ -5096,6 +5893,7 @@ details.wf-details[open] > summary {
     switchTab('flash');
     const ja = state.lang === 'ja';
     try {
+      await assertNoConcurrentBootselBeforeHidReboot('TX');
       logFw(ja
         ? '出てきた一覧から「Biwamasu Mixer TX」を選んでください...'
         : 'Select "Biwamasu Mixer TX" in the browser popup...', false);
@@ -5106,6 +5904,7 @@ details.wf-details[open] > summary {
         logFw(ja ? '待機中' : 'Ready', false);
         return;
       }
+      await assertNoConcurrentBootselBeforeHidReboot('TX');
       const d = picked[0];
       if (!d.opened) await d.open();
       const { buf: cmd } = packHidReport([0x7f, 0xa5]);
@@ -5115,6 +5914,7 @@ details.wf-details[open] > summary {
         try { await d.close(); } catch (_) {}
       }
       bootselRoleHint = 'TX';
+      manualBootselActiveRole = 'TX';
       flashEraseStarted = false;
       $('btnExitBootsel').style.display = 'inline-flex';
       logFw(ja
@@ -5139,7 +5939,7 @@ details.wf-details[open] > summary {
 
   // Initial render
   buildEqTable();
-  renderProfileSelectors();
+  setControlsEnabled(false);
   syncControlsFromState();
   redrawAllSliders();
 })();

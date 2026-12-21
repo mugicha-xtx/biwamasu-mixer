@@ -28,6 +28,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Cache portable toolchain (.deps)
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: toolchain-win-${{ hashFiles('tools/downloads.sha256.json', 'scripts/Setup-Toolchain.ps1') }}
+
       - name: Setup portable toolchain and verify SHA-256 checksums
         shell: pwsh
         run: .\scripts\Setup-Toolchain.ps1

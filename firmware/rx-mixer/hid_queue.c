@@ -204,7 +204,17 @@ void rx_hid_exec_cmd(rx_hid_ctx_t *ctx, const uint8_t b[56], uint16_t req_tag) {
         }
     } else if (b[0] == 0x51u && b[1] == 0xa5u) {
         rx_hid_ctx_reset_staging(ctx);
-        flash_cfg_apply_slot_to_mixer(store, store->active_slot, mixer, false);
+        bool slot_was_dirty = flash_cfg_is_slot_dirty(store, mixer);
+        uint8_t target_slot = slot_was_dirty ? store->active_slot : store->saved_active_slot;
+        if (target_slot >= DSP_PROFILE_SLOTS) target_slot = 0u;
+        if (store->mic_send_enabled != store->saved_mic_send_enabled) {
+            store->mic_send_enabled = store->saved_mic_send_enabled;
+            if (!store->mic_send_enabled) {
+                dsp_chat_set_uart_stream_active(mixer, false);
+            }
+            if (ctx->force_s2mic_hb_now) *ctx->force_s2mic_hb_now = true;
+        }
+        flash_cfg_apply_slot_to_mixer(store, target_slot, mixer, false);
     } else if (b[0] == 0x52u && b[1] == 0xa5u && b[2] <= 1u) {
         rx_hid_ctx_reset_staging(ctx);
         if (b[2] == 1u) {

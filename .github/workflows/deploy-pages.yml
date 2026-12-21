@@ -5,19 +5,18 @@ name: Deploy WebHID Setting Tool to GitHub Pages
 on:
   push:
     branches: ["main"]
-  pull_request:
-    branches: ["main"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.ref) || 'pages' }}
+  group: "pages"
   cancel-in-progress: true
 
 jobs:
   # Build and test run with a read-only token; only the deploy job below receives Pages/OIDC write access.
+  # Pull-request verification runs in ci-dev-build.yml so PRs never duplicate toolchain setup and builds.
   build:
     runs-on: windows-latest
     permissions:
@@ -26,7 +25,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build or stage GitHub Pages site
+      - name: Check official USB VID/PID configuration
+        id: usb_ids
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -42,8 +42,20 @@ jobs:
           $hasOfficialIds = ($vid -ne 0 -and $vid -ne 0xcafe -and $vid -lt 0xffff -and
                              $bpid -ne 0 -and $bpid -lt 0xffff -and
                              $mpid -ne 0 -and $mpid -lt 0xffff -and $bpid -ne $mpid)
+          "has_official=$($hasOfficialIds.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-          if ($hasOfficialIds) {
+      - name: Cache portable toolchain (.deps)
+        if: steps.usb_ids.outputs.has_official == 'true'
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: toolchain-win-${{ hashFiles('tools/downloads.sha256.json', 'scripts/Setup-Toolchain.ps1') }}
+
+      - name: Build or stage GitHub Pages site
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ('${{ steps.usb_ids.outputs.has_official }}' -eq 'true') {
             .\scripts\Setup-Toolchain.ps1
             .\scripts\Build-Release.ps1
             Copy-Item -Recurse -Force -Path "dist/release/web" -Destination "_site"
@@ -61,14 +73,12 @@ jobs:
           }
 
       - name: Upload Pages artifact
-        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: "_site"
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pages: write
