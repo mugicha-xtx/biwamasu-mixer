@@ -119,6 +119,21 @@ static void route_cb(const rx_packet_t *p, void *ctx) {
     rx_route_packet(r->mic, r->mixer, p);
 }
 
+typedef struct {
+    bool allow_write;
+    unsigned calls;
+    bool last_state_seen;
+    const bool *state_ptr;
+} jack_write_mock_t;
+
+static bool jack_write_cb(void *ctx) {
+    jack_write_mock_t *m = (jack_write_mock_t *)ctx;
+    m->calls++;
+    if (!m->allow_write) return false;
+    if (m->state_ptr) m->last_state_seen = *m->state_ptr;
+    return true;
+}
+
 #define CHECK_LINE(cond) do { if (!(cond)) return (int)__LINE__; } while (0)
 
 static int run_core_routing_and_dsp_suite(dsp_mixer_t *m, rx_usb_audio_t *mic) {
@@ -1149,6 +1164,117 @@ int full_m33_suite(void) {
         rx_hid_queue_push(&q, c_rev, 31u);
         rx_hid_drain_queue(&q, &ctx);
         if (st_rel.active_slot != 2u || flash_cfg_is_dirty(&st_rel, &mx)) return 9177;
+
+        // 22. 0x31 persistent slot rename must NOT commit unsaved boot_cfg_dirty (active_slot / mic_send_enabled)
+        c_sw[0] = 0x30u; c_sw[1] = 0u;
+        c_mic[0] = 0x21u; c_mic[1] = 0u;
+        rx_hid_queue_push(&q, c_sw, 32u);
+        rx_hid_queue_push(&q, c_mic, 33u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (!flash_cfg_is_boot_cfg_dirty(&st_rel) || flash_cfg_is_slot_dirty(&st_rel, &mx)) return 9180;
+
+        uint8_t c_ren[56]; memset(c_ren, 0, sizeof(c_ren));
+        c_ren[0] = 0x31u; c_ren[1] = 4u;
+        memcpy(c_ren + 2, "SlotFive", 8u);
+        rx_hid_queue_push(&q, c_ren, 34u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (memcmp(st_rel.slots[4].name, "SlotFive", 9u) != 0) return 9181;
+        if (st_rel.active_slot != 0u || st_rel.mic_send_enabled) return 9182;
+        if (st_rel.saved_active_slot != 2u || !st_rel.saved_mic_send_enabled) return 9183;
+        if (!flash_cfg_is_boot_cfg_dirty(&st_rel)) return 9184;
+
+        memset(c_ren, 0, sizeof(c_ren));
+        c_ren[0] = 0x31u; c_ren[1] = 0u;
+        memcpy(c_ren + 2, "SlotOne", 7u);
+        rx_hid_queue_push(&q, c_ren, 35u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (memcmp(st_rel.slots[0].name, "SlotOne", 8u) != 0 || memcmp(st_rel.live_name, "SlotOne", 8u) != 0) return 9185;
+        if (st_rel.saved_active_slot != 2u || !st_rel.saved_mic_send_enabled || !flash_cfg_is_boot_cfg_dirty(&st_rel)) return 9186;
+
+        static pack_profile_store_t st_ren_chk;
+        static dsp_mixer_t mx_ren_chk;
+        if (!flash_cfg_load_store(&st_ren_chk, &mx_ren_chk)) return 9187;
+        if (st_ren_chk.active_slot != 2u || !st_ren_chk.mic_send_enabled) return 9188;
+        if (memcmp(st_ren_chk.slots[4].name, "SlotFive", 9u) != 0 || memcmp(st_ren_chk.slots[0].name, "SlotOne", 8u) != 0) return 9189;
+
+        rx_hid_queue_push(&q, c_rev, 36u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (st_rel.active_slot != 2u || !st_rel.mic_send_enabled || flash_cfg_is_dirty(&st_rel, &mx)) return 9190;
+
+        // 23. UAC2 Jack Detection state machine, Bus Reset ISR guard, rapid 0x21 toggles, Revert, and 0x52 0x01 reset
+        uint8_t cl6[6];
+        rx_uac2_jack_encode_cluster(false, cl6);
+        if (cl6[0] != 0u || cl6[1] != 0u || cl6[2] != 0u || cl6[3] != 0u || cl6[4] != 0u || cl6[5] != 0u) return 9191;
+        rx_uac2_jack_encode_cluster(true, cl6);
+        if (cl6[0] != 2u || cl6[1] != 0x03u || cl6[2] != 0u || cl6[3] != 0u || cl6[4] != 0u || cl6[5] != 0u) return 9192;
+
+        rx_uac2_jack_t jack;
+        jack_write_mock_t jm;
+        memset(&jm, 0, sizeof(jm));
+        jm.allow_write = true;
+        jm.state_ptr = &st_rel.mic_send_enabled;
+        rx_uac2_jack_init(&jack, st_rel.mic_send_enabled);
+        if (jack.ep_armed || jack.notify_pending) return 9193;
+
+        // Pre-mount toggle queues pending state without touching Interrupt EP
+        c_mic[0] = 0x21u; c_mic[1] = 0u;
+        rx_hid_queue_push(&q, c_mic, 37u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (rx_uac2_jack_poll(&jack, st_rel.mic_send_enabled, true, jack_write_cb, &jm)) return 9194;
+        if (jm.calls != 0u || !jack.notify_pending) return 9195;
+
+        // Mount with bus_reset_pending=true must refuse to arm EP; clean mount arms EP with current state
+        rx_uac2_jack_on_mount(&jack, st_rel.mic_send_enabled, true);
+        if (jack.ep_armed) return 9196;
+        rx_uac2_jack_on_mount(&jack, st_rel.mic_send_enabled, false);
+        if (!jack.ep_armed || jack.notify_pending) return 9197;
+
+        // Rapid 0x21 toggles while Interrupt EP is busy keep notify_pending and deliver final state once free
+        jm.allow_write = false;
+        c_mic[1] = 1u;
+        rx_hid_queue_push(&q, c_mic, 38u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (rx_uac2_jack_poll(&jack, st_rel.mic_send_enabled, true, jack_write_cb, &jm)) return 9198;
+        if (jm.calls != 1u || !jack.notify_pending) return 9199;
+        c_mic[1] = 0u;
+        rx_hid_queue_push(&q, c_mic, 39u);
+        c_mic[1] = 1u;
+        rx_hid_queue_push(&q, c_mic, 40u);
+        rx_hid_drain_queue(&q, &ctx);
+        jm.allow_write = true;
+        if (!rx_uac2_jack_poll(&jack, st_rel.mic_send_enabled, true, jack_write_cb, &jm)) return 9200;
+        if (jm.calls != 2u || jack.notify_pending || !jm.last_state_seen) return 9201;
+
+        // 0x51 Revert restoring saved_mic_send_enabled (true) after 0x21 OFF notifies host
+        c_mic[1] = 0u;
+        rx_hid_queue_push(&q, c_mic, 41u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (!rx_uac2_jack_poll(&jack, st_rel.mic_send_enabled, true, jack_write_cb, &jm) || jm.last_state_seen) return 9202;
+        rx_hid_queue_push(&q, c_rev, 42u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (!rx_uac2_jack_poll(&jack, st_rel.mic_send_enabled, true, jack_write_cb, &jm) || !jm.last_state_seen) return 9203;
+
+        // 0x52 0xa5 0x01 Factory Reset All clears mic_send_enabled AND mx.chat.uart_stream_active;
+        // concurrent Bus Reset ISR disarms jack.ep_armed so poll never invokes write_fn on NULL DPRAM
+        dsp_chat_set_uart_stream_active(&mx, true);
+        force_hb = false;
+        uint8_t c_fac[56]; memset(c_fac, 0, sizeof(c_fac));
+        c_fac[0] = 0x52u; c_fac[1] = 0xa5u; c_fac[2] = 1u;
+        rx_hid_queue_push(&q, c_fac, 43u);
+        rx_hid_drain_queue(&q, &ctx);
+        if (st_rel.mic_send_enabled || mx.chat.uart_stream_active || !force_hb) return 9204;
+
+        unsigned calls_before_rst = jm.calls;
+        rx_uac2_jack_on_bus_reset_isr(&jack);
+        if (jack.ep_armed) return 9205;
+        if (rx_uac2_jack_poll(&jack, st_rel.mic_send_enabled, true, jack_write_cb, &jm)) return 9206;
+        if (jm.calls != calls_before_rst || !jack.notify_pending) return 9207;
+
+        // Re-mount + Suspend/Resume forces state re-notification
+        rx_uac2_jack_on_mount(&jack, st_rel.mic_send_enabled, false);
+        rx_uac2_jack_on_resume(&jack, st_rel.mic_send_enabled);
+        if (!rx_uac2_jack_poll(&jack, st_rel.mic_send_enabled, true, jack_write_cb, &jm)) return 9208;
+        if (jm.last_state_seen || jack.notify_pending) return 9209;
     }
 
     return 0;

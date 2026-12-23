@@ -33,5 +33,7 @@ enum {
 #define PACK_VID ((uint16_t)USB_VID)
 #define PACK_PID ((uint16_t)MIXER_USB_PID)
 
-// 9 (Config) + 246 (Func 0 UAC2) + 136 (Func 1 UAC2) + 25 (HID) = 416 bytes
-#define CONFIG_TOTAL_LEN 416
+#define EPNUM_CHAT_INT 0x83
+
+// 9 (Config) + 246 (Func 0 UAC2) + 143 (Func 1 UAC2 + 7B AC Int EP) + 25 (HID) = 423 bytes
+#define CONFIG_TOTAL_LEN 423

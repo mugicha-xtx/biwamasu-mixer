@@ -105,15 +105,24 @@ void rx_hid_exec_cmd(rx_hid_ctx_t *ctx, const uint8_t b[56], uint16_t req_tag) {
                 flash_cfg_sanitize_name(store->live_name, tmp, slot);
             } else {
                 static pack_profile_store_t cand_rn;
+                uint8_t cur_active_slot = store->active_slot;
+                bool cur_mic_send = store->mic_send_enabled;
+                uint8_t persisted_slot = (store->saved_active_slot < DSP_PROFILE_SLOTS) ? store->saved_active_slot : 0u;
                 cand_rn = *store;
                 flash_cfg_sanitize_name(cand_rn.slots[slot].name, tmp, slot);
                 cand_rn.slots[slot].crc32 = dsp_crc32((const uint8_t *)&cand_rn.slots[slot], sizeof(pack_profile_t) - 4u);
-                if (slot == cand_rn.active_slot) {
+                if (slot == cur_active_slot) {
                     memcpy(cand_rn.live_name, cand_rn.slots[slot].name, DSP_PROFILE_NAME_LEN);
                 }
+                // Persist only the slot rename against the already-saved boot header so unsaved RAM
+                // slot switches (0x30) or mic-send toggles (0x21) keep their boot_cfg_dirty state.
+                cand_rn.active_slot = persisted_slot;
+                cand_rn.mic_send_enabled = store->saved_mic_send_enabled;
                 bool did_write = false;
                 uint32_t t0 = ctx->now_us_fn ? ctx->now_us_fn() : 0u;
                 if (flash_cfg_save_store_ex(&cand_rn, &did_write)) {
+                    cand_rn.active_slot = cur_active_slot;
+                    cand_rn.mic_send_enabled = cur_mic_send;
                     *store = cand_rn;
                     if (ctx->last_save_op_id) *ctx->last_save_op_id = req_tag;
                     if (ctx->flash_saves) (*ctx->flash_saves)++;
@@ -225,6 +234,9 @@ void rx_hid_exec_cmd(rx_hid_ctx_t *ctx, const uint8_t b[56], uint16_t req_tag) {
             uint32_t t0 = ctx->now_us_fn ? ctx->now_us_fn() : 0u;
             if (flash_cfg_save_store_ex(&cand_rst, &did_write)) {
                 *store = cand_rst;
+                if (!store->mic_send_enabled) {
+                    dsp_chat_set_uart_stream_active(mixer, false);
+                }
                 flash_cfg_apply_slot_to_mixer(store, 0u, mixer, false);
                 if (ctx->last_save_op_id) *ctx->last_save_op_id = req_tag;
                 if (ctx->flash_saves) (*ctx->flash_saves)++;

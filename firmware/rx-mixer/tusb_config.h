@@ -24,7 +24,7 @@
 #define CFG_TUD_AUDIO_ENABLE_EP_OUT 1
 #define CFG_TUD_AUDIO_EP_IN_FLOW_CONTROL 0
 #define CFG_TUD_AUDIO_ENABLE_FEEDBACK_EP 0
-#define CFG_TUD_AUDIO_ENABLE_INTERRUPT_EP 0
+#define CFG_TUD_AUDIO_ENABLE_INTERRUPT_EP 1
 
 // Audio Function 1: Biwamasu Mix Out (Speaker) + Biwamasu Capture (OBS Raw Line-In)
 #define CFG_TUD_AUDIO_FUNC_1_N_CHANNELS_TX 2
@@ -37,7 +37,7 @@
 #define CFG_TUD_AUDIO_FUNC_1_EP_OUT_SZ_MAX 196
 #define CFG_TUD_AUDIO_FUNC_1_EP_OUT_SW_BUF_SZ 512
 
-// Audio Function 2: Biwamasu Mic to Switch2 (PC Mic -> Switch 2 GameChat Output)
+// Audio Function 2: Mic to Switch2 (PC Mic -> Switch 2 GameChat Output)
 #define CFG_TUD_AUDIO_FUNC_2_N_CHANNELS_TX 0
 #define CFG_TUD_AUDIO_FUNC_2_N_BYTES_PER_SAMPLE_TX 0
 #define CFG_TUD_AUDIO_FUNC_2_EP_IN_SZ_MAX 0

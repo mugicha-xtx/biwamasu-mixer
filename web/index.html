@@ -1320,7 +1320,7 @@ details.wf-details[open] > summary {
       <label for="inpSaveName" style="display:block;margin-bottom:5px;" data-i18n="lbl_save_name">2. プロファイル名（日本語 約10文字まで）:</label>
       <input type="text" id="inpSaveName" class="wf-text" style="width:100%;height:26px;" maxlength="31" placeholder="例: EarPods用 / FPS足音用 など">
 
-      <div id="lblSaveHint" style="margin-top:9px;font-size:12.5px;line-height:1.45;color:var(--text-sec);"></div>
+      <div id="lblSaveHint" style="margin-top:9px;font-size:12.5px;line-height:1.45;color:var(--text-sec);white-space:pre-line;"></div>
     </div>
     <div class="modal-footer">
       <span></span>
@@ -1376,7 +1376,7 @@ details.wf-details[open] > summary {
       },
       {
         title: '2. Windows・OBS・ゲームチャット',
-        body: `■ PCの再生先\nWindowsの音声出力先を「ヘッドホン (Biwamasu Mixer)」にします。Windowsの音量スライダーはPC音（Discordや動画など）だけに効く仕組みです。（※もう一つ出てくる「ライン (Biwamasu Mic to Switch2)」はSwitch2へマイクを送るとき専用の入り口なので、普段の再生先には選ばないでください）\n\n■ OBSでのSwitch2ゲーム音取り込み\nOBSの「音声入力キャプチャ」で「ライン (Biwamasu Mixer)」を選び、Windowsのサウンド設定で入力音量を「100」・オーディオの強化を「オフ」にしておけば、EQも音量調節もかかっていないSwitch2のゲーム音がそのままOBSに入ります。\n\n■ PCに繋いだマイクの声をSwitch2「ゲームチャット」に送るには（ジャンパ線3本時）\n1. メイン画面の「Switch2へのマイク送信」で「有効にする」にチェックを入れます。（※初期状態はオフになっており、オフの間はSwitch2本体マイクがそのまま使えます。切り替えはその場で反映され、電源を切ったあとも設定を維持したい場合は配信・録画を止めた状態で右下の「本体に保存...」を押してください。オンのままPCの電源を切っても約2秒でSwitch2側基板が自動的にマイクオフへ戻ります）\n2. OBSを使う場合：OBSの「設定 → 音声 → 詳細 → モニタリングデバイス」で「ライン (Biwamasu Mic to Switch2)」を選び、自分のマイクの「オーディオの詳細プロパティ → 音声モニタリング」を「モニターと出力」にします。（※ゲーム音やデスクトップ音声のモニタリングは必ずオフのままにしてください）\n3. OBSを使わない場合：Windowsキー＋R →「mmsys.cpl」→「録音」タブ → 自分のマイクのプロパティ →「聴く」タブで「このデバイスを聴く」にチェックを入れ、再生先に「ライン (Biwamasu Mic to Switch2)」を選びます。`
+        body: `■ PCの再生先\nWindowsの音声出力先を「ヘッドホン (Biwamasu Mixer)」にします。Windowsの音量スライダーはPC音（Discordや動画など）だけに効く仕組みです。（※「Switch2へのマイク送信」をオンにしている間だけもう一つ表示される「ライン (Mic to Switch2)」はSwitch2へマイクを送るとき専用の入り口なので、普段の再生先には選ばないでください）\n\n■ OBSでのSwitch2ゲーム音取り込み\nOBSの「音声入力キャプチャ」で「マイク (Biwamasu Mixer)」または「ライン (Biwamasu Mixer)」（環境で表示名が異なります）を選び、Windowsのサウンド設定で入力音量を「100」・オーディオの強化を「オフ」にしておけば、EQも音量調節もかかっていないSwitch2のゲーム音がそのままOBSに入ります。\n\n■ PCに繋いだマイクの声をSwitch2「ゲームチャット」に送るには（ジャンパ線3本時）\n1. メイン画面の「Switch2へのマイク送信」で「有効にする」にチェックを入れると、その場で切り替わりWindowsの出力先に「ライン (Mic to Switch2)」が現れます。初期状態はオフで、オフの間はWindowsの出力先一覧から隠れ、Switch2本体マイクがそのまま使えます。電源を切ったあとも設定を維持したい場合は、配信・録画を止めた状態で右下の「本体に保存...」を押してください。なお、オンのままPCの電源を切っても約2秒でSwitch2側基板が自動的にマイクオフへ戻ります。\n2. OBSを使う場合：OBSの「設定 → 音声 → 詳細 → モニタリングデバイス」で「ライン (Mic to Switch2)」を選び、自分のマイクの「オーディオの詳細プロパティ → 音声モニタリング」を「モニターと出力」にします。（※ゲーム音やデスクトップ音声のモニタリングは必ずオフのままにしてください）\n3. OBSを使わない場合：Windowsキー＋R →「mmsys.cpl」→「録音」タブ → 自分のマイクのプロパティ →「聴く」タブで「このデバイスを聴く」にチェックを入れ、再生先に「ライン (Mic to Switch2)」を選びます。`
       },
       {
         title: '3. イコライザー（EQ）の使い方',
@@ -1384,7 +1384,7 @@ details.wf-details[open] > summary {
       },
       {
         title: '4. プロファイル（6枠）と更新',
-        body: `■ プロファイル機能（最大6個）\nイヤホンごと・ゲームごとの音量バランスやEQ設定を、最大6個までミキサー本体に名前を付けて保存し、上部または左メニュー「プロファイル管理」から切り替えられます。\n\n■ ファームウェアのアップデート手順\n1. 左メニューの「ファームウェア更新」を開き、更新したい基板のボタンを押すと確認画面が出ます。\n2.「書き込みを開始する」を押すと基板が書き込みモードに切り替わります。初回のみブラウザ上部にデバイスの接続許可が出るので、「RP2350 Boot」を選んで「接続」を押してください。（Switch2側 Pico① の初回は先に「Biwamasu Mixer TX」の選択も出ます。また、Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です）\n3. 書き込みと照合が終わると自動で再起動します。途中でやめたくなった場合も、USBを抜かずに「書き込まずに通常モードへ戻す」ボタンで元に戻せます。ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。`
+        body: `■ プロファイル機能（最大6個）\nイヤホンごと・ゲームごとの音量バランスやEQ設定を、最大6個までミキサー本体に名前を付けて保存し、上部または左メニュー「プロファイル管理」から切り替えられます。\n\n■ ファームウェアのアップデート手順\n1. 左メニューの「ファームウェア更新」を開き、更新したい基板のボタンを押すと確認画面が出ます。\n2.「書き込みを開始する」を押すと基板が書き込みモードに切り替わります。初回のみブラウザ上部にデバイスの接続許可が出るので、「RP2350 Boot」を選んで「接続」を押してください。（Switch2側 Pico① の初回は先に「Biwamasu Mixer TX」の選択も出ます。また、Windowsの「RP2350」フォルダが自動で開いても触らなくて大丈夫です）\n3. 書き込みと照合が終わると自動で再起動します。書き込み（Flash消去）開始前にやめたくなった場合は、USBを抜かずに「書き込まずに通常モードへ戻す」ボタンで元に戻せます（消去開始後に中断した場合は「手順の続き」または手動コピーで再書き込みを完了してください）。ミキサー本体に保存したプロファイル 1〜6 は消えずに残ります。`
       }
     ],
     en: [
@@ -1394,7 +1394,7 @@ details.wf-details[open] > summary {
       },
       {
         title: '2. Windows, OBS & GameChat',
-        body: `PC Playback Device:\nSet Windows output to "Headphones (Biwamasu Mixer)". The Windows volume slider only changes PC audio (Discord, browser, etc.). Do not choose "Line (Biwamasu Mic to Switch2)" as your main Windows output.\n\nOBS Raw Game Capture:\nAdd an Audio Input Capture source in OBS and pick "Line (Biwamasu Mixer)". Set Windows input volume to 100 and disable Audio Enhancements to capture clean pre-EQ Switch 2 game audio.\n\nSending Your PC Mic to Switch 2 GameChat (3-wire jumper setup):\n1. Check "Enable" under "Mic Send to Switch 2" on the Mixer tab. (Default is OFF so Switch 2's built-in console mic works untouched. Toggling takes effect immediately; click "Save to Device..." while not recording if you want the setting remembered after power-off. When your PC is powered off, the Switch 2 board automatically reverts to Speaker-Only within ~2 seconds.)\n2. With OBS: Set OBS Monitoring Device to "Line (Biwamasu Mic to Switch2)" and set your mic's Audio Monitoring to "Monitor and Output" (keep game/desktop monitoring Off).\n3. Without OBS: Press Win+R -> mmsys.cpl -> Recording tab -> your mic Properties -> Listen tab -> check "Listen to this device" and select "Line (Biwamasu Mic to Switch2)".`
+        body: `PC Playback Device:\nSet Windows output to "Headphones (Biwamasu Mixer)". The Windows volume slider only changes PC audio (Discord, browser, etc.). ("Line (Mic to Switch2)" only appears while "Mic Send to Switch 2" is enabled; do not choose it as your main Windows output.)\n\nOBS Raw Game Capture:\nAdd an Audio Input Capture source in OBS and pick "Microphone (Biwamasu Mixer)" or "Line (Biwamasu Mixer)" (label varies by Windows setup). Set Windows input volume to 100 and disable Audio Enhancements to capture clean pre-EQ Switch 2 game audio.\n\nSending Your PC Mic to Switch 2 GameChat (3-wire jumper setup):\n1. Check "Enable" under "Mic Send to Switch 2" on the Mixer tab; it takes effect immediately and "Line (Mic to Switch2)" appears in Windows sound outputs. Default is OFF, keeping that output hidden in Windows so Switch 2's built-in console mic works untouched. Click "Save to Device..." while not recording if you want the setting remembered after power-off. When your PC is powered off, the Switch 2 board automatically reverts to Speaker-Only within ~2 seconds.\n2. With OBS: Set OBS Monitoring Device to "Line (Mic to Switch2)" and set your mic's Audio Monitoring to "Monitor and Output" (keep game/desktop monitoring Off).\n3. Without OBS: Press Win+R -> mmsys.cpl -> Recording tab -> your mic Properties -> Listen tab -> check "Listen to this device" and select "Line (Mic to Switch2)".`
       },
       {
         title: '3. Equalizer (EQ)',
@@ -1402,7 +1402,7 @@ details.wf-details[open] > summary {
       },
       {
         title: '4. Profiles (6 Slots) & Updates',
-        body: `Onboard Profiles (Up to 6):\nStore up to 6 named volume + EQ setups on the mixer hardware and switch between them anytime from the top Profile dropdown or left "Profiles" menu.\n\nFirmware Update Steps:\n1. Open "Firmware Update" on the left menu and click the update button to review the confirmation dialog.\n2. Click "Start Write" to switch the board into flash mode. On the first update, your browser will prompt for device access — select "RP2350 Boot" and click Connect (for Switch 2 Pico 1, select "Biwamasu Mixer TX" first if prompted; you can ignore any "RP2350" Explorer folder that opens automatically).\n3. Once verified, the board reboots automatically. If you cancel midway, click "Cancel & Reboot to Normal Mode" without unplugging USB. All 6 saved Profiles stay intact.`
+        body: `Onboard Profiles (Up to 6):\nStore up to 6 named volume + EQ setups on the mixer hardware and switch between them anytime from the top Profile dropdown or left "Profiles" menu.\n\nFirmware Update Steps:\n1. Open "Firmware Update" on the left menu and click the update button to review the confirmation dialog.\n2. Click "Start Write" to switch the board into flash mode. On the first update, your browser will prompt for device access — select "RP2350 Boot" and click Connect (for Switch 2 Pico 1, select "Biwamasu Mixer TX" first if prompted; you can ignore any "RP2350" Explorer folder that opens automatically).\n3. Once verified, the board reboots automatically. Before Flash erase begins, you can cancel via "Cancel & Reboot to Normal Mode" without unplugging USB (if interrupted after erase starts, finish reflashing via "Continue" or manual .uf2 copy). All 6 saved Profiles stay intact.`
       }
     ]
   };
@@ -1559,7 +1559,8 @@ details.wf-details[open] > summary {
       name: `Profile ${i + 1}`, masterDb: -45.0, eqEnabled: false, eqTarget: 0
     })),
     liveName: 'Profile 1',
-    eqSourceLabel: '',
+    eqSourceKind: '',
+    eqSourceName: '',
     dirty: false,
     slotDirty: false,
     testTone: false,
@@ -2502,12 +2503,28 @@ details.wf-details[open] > summary {
     g.lineWidth = 1;
   }
 
+  function resolveEqSourceLabel() {
+    if (state.eqSourceName) return state.eqSourceName;
+    const ja = state.lang === 'ja';
+    if (state.eqSourceKind === 'manual') return ja ? '手動調整' : 'Edited';
+    if (state.eqSourceKind === 'flat') return ja ? 'フラット' : 'Flat';
+    if (state.eqSourceKind === 'file') return ja ? 'ファイル読込' : 'Loaded EQ';
+    if (state.eqSourceKind === 'ai') return ja ? 'AI・テキスト貼付' : 'AI / Pasted EQ';
+    return displaySlotName(state.liveName, state.activeSlot);
+  }
+
+  function eqFilterBtnTitle(type) {
+    return state.lang === 'ja'
+      ? `フィルター: ${FILT_NAMES[type]}（クリックで PK / LSC / HSC 切替）`
+      : `Filter: ${FILT_NAMES[type]} (click to switch PK / LSC / HSC)`;
+  }
+
   function updateEqSummaryLabel() {
     const ja = state.lang === 'ja';
     const { rawPeak, netPeak } = computeEqPeaks();
     const activeCnt = state.bands.filter(b => b.enabled).length;
     const netStr = (netPeak >= 0 ? '+' : '') + netPeak.toFixed(1);
-    const srcLbl = state.eqSourceLabel || displaySlotName(state.liveName, state.activeSlot);
+    const srcLbl = resolveEqSourceLabel();
     $('lblEqSummary').textContent = ja
       ? `設定: ${srcLbl} (${activeCnt}バンド / Preamp ${state.preampDb.toFixed(1)} dB / ピーク ${netStr} dB)`
       : `Current: ${srcLbl} (${activeCnt} bands / Preamp ${state.preampDb.toFixed(1)} dB / Peak ${netStr} dB)`;
@@ -2520,7 +2537,8 @@ details.wf-details[open] > summary {
   }
 
   function markManualEqLabel() {
-    state.eqSourceLabel = state.lang === 'ja' ? '手動調整' : 'Edited';
+    state.eqSourceKind = 'manual';
+    state.eqSourceName = '';
   }
 
   // Prevent mouse-wheel scroll from accidentally changing focused number/range/select controls
@@ -2627,7 +2645,7 @@ details.wf-details[open] > summary {
       filtBtn.id = `eqFiltBtn${i}`;
       filtBtn.className = 'eq-filt-btn';
       filtBtn.disabled = true;
-      filtBtn.title = `Filter: ${FILT_NAMES[state.bands[i].type]} (click to switch PK / LSC / HSC)`;
+      filtBtn.title = eqFilterBtnTitle(state.bands[i].type);
       const filtCvs = document.createElement('canvas');
       filtCvs.className = 'eq-filt-cvs';
       filtBtn.appendChild(filtCvs);
@@ -2672,7 +2690,7 @@ details.wf-details[open] > summary {
       }
       if (eqFilterBtns[i]) {
         eqFilterBtns[i].disabled = dis;
-        eqFilterBtns[i].title = `Filter: ${FILT_NAMES[b.type]} (click to switch PK / LSC / HSC)`;
+        eqFilterBtns[i].title = eqFilterBtnTitle(b.type);
       }
       if (eqFilterCanvases[i]) {
         drawPeaceFilterIcon(eqFilterCanvases[i], b.type, b.enabled && !dis);
@@ -2860,7 +2878,8 @@ details.wf-details[open] > summary {
       for (let k = 0; k < 4; k++) state.bands[k] = decodeBand12(pg[8], 8 + k * 12);
       for (let k = 0; k < 4; k++) state.bands[4 + k] = decodeBand12(pg[9], 8 + k * 12);
       for (let k = 0; k < 3; k++) state.bands[8 + k] = decodeBand12(pg[10], 8 + k * 12);
-      state.eqSourceLabel = '';
+      state.eqSourceKind = '';
+      state.eqSourceName = '';
       syncControlsFromState();
       syncEqTableFromState();
       renderProfileSelectors();
@@ -2892,6 +2911,7 @@ details.wf-details[open] > summary {
     const sb = dv.getUint8(7);
     const ext = dv.getUint8(62);
 
+    const prevObs = state.links.obs;
     state.links.obs          = (st & 1) !== 0;
     state.links.rxOk         = (st & 8) !== 0;
     state.links.txOk         = (st & 16) !== 0;
@@ -3010,6 +3030,9 @@ details.wf-details[open] > summary {
     }
 
     updateStatusUi();
+    if (prevObs !== state.links.obs && $('modalSave').classList.contains('open')) {
+      renderSaveSlotList();
+    }
     if (externalSlotChange && !state.syncInFlight) {
       // Profile changed outside this page (CLI etc.): pull names, bands and sliders for the new slot.
       setTimeout(() => { syncFullDeviceState().catch(() => {}); }, 0);
@@ -3666,8 +3689,11 @@ details.wf-details[open] > summary {
     if (state.slotBusy || state.saveBusy || state.syncInFlight) return;
     if (state.paramDebounce) { clearTimeout(state.paramDebounce); state.paramDebounce = null; }
     if (state.bandDebounce) { clearTimeout(state.bandDebounce); state.bandDebounce = null; }
+    state.dirty = true;
+    state.slotDirty = true;
     state.unsentWholeEq = true;
     state.unsentParams = true;
+    updateStatusUi();
     const wRev = ++state.wholeEqRev;
     const pRev = ++state.paramsRev;
     const sentBandRevs = state.bandRevs.slice();
@@ -3688,10 +3714,10 @@ details.wf-details[open] > summary {
       handleHidWriteFailure(err, { paramsRev: pRev, wholeEqRev: wRev, sentBandRevs });
       throw err;
     }
-    if (state.pendingBands.size > 0) scheduleBandFlushTimer();
-    state.dirty = true;
-    state.slotDirty = true;
-    updateStatusUi();
+    if (state.dev && state.dev.opened) {
+      if (state.pendingBands.size > 0) scheduleBandFlushTimer();
+      updateStatusUi();
+    }
   }
 
   // Bind numeric spinboxes & checkboxes
@@ -3726,14 +3752,6 @@ details.wf-details[open] > summary {
     return null;
   }
 
-  function confirmIfRecordingForFlash() {
-    if (!state.links.obs) return true;
-    const ja = state.lang === 'ja';
-    return confirm(ja
-      ? '現在 OBS 等でゲーム音を録音中（キャプチャ有効）です。\nミキサー本体メモリ（Flash）へ保存すると約 35〜40 ms の録音欠落が発生するため、録音停止後に保存することを推奨します。\nこのまま本体への保存を実行しますか？'
-      : 'Game audio capture (OBS / Line IN) is currently active.\nWriting to mixer Flash memory causes a ~35-40 ms capture dropout; saving after stopping recording is recommended.\nProceed with Flash write anyway?');
-  }
-
   $('chkMicSendEn').addEventListener('change', async () => {
     if (!state.dev || state.slotBusy || state.saveBusy || state.syncInFlight) {
       $('chkMicSendEn').checked = state.micSendEnabled;
@@ -3753,6 +3771,7 @@ details.wf-details[open] > summary {
         await flushPendingDebouncesUnlocked();
         await sendHidCmdUnlocked([0x21, desired ? 1 : 0]);
       }));
+      const epoch = state.writeEpoch;
       const p0 = await waitForPage0Condition((dv) => (((dv.getUint8(62) >> 1) & 1) === (desired ? 1 : 0)));
       if (seq !== state.connSeq || !state.dev) return;
       if (!p0) {
@@ -3760,7 +3779,6 @@ details.wf-details[open] > summary {
           ? 'マイク逆送設定の反映確認に失敗しました。'
           : 'Failed to verify mic-send setting update.');
       }
-      const epoch = state.writeEpoch;
       const hasEdits = state.writeEpoch !== epoch || state.pendingWrites > 0 ||
         !!state.paramDebounce || !!state.bandDebounce ||
         state.unsentParams || state.unsentWholeEq || state.pendingBands.size > 0;
@@ -3866,7 +3884,8 @@ details.wf-details[open] > summary {
     if (!state.dev || state.slotBusy || state.saveBusy || state.syncInFlight) return;
     state.bands = makeDefaultBands();
     state.preampDb = 0.0;
-    state.eqSourceLabel = state.lang === 'ja' ? 'フラット' : 'Flat';
+    state.eqSourceKind = 'flat';
+    state.eqSourceName = '';
     syncControlsFromState();
     syncEqTableFromState();
     try { await sendWholeEqState(null); } catch (_) {}
@@ -3897,9 +3916,21 @@ details.wf-details[open] > summary {
     $('diagClips').style.color = 'var(--text)';
   });
 
+  function hasUnsavedCustomLiveName() {
+    const live = (state.liveName || '').trim();
+    const saved = (state.slotMeta[state.activeSlot] && state.slotMeta[state.activeSlot].name || '').trim();
+    return !!live && live !== saved && !isDefaultSlotLabel(live, state.activeSlot);
+  }
+
   function defaultSaveNameForSlot(slotIdx) {
-    const raw = slotIdx === state.activeSlot ? state.liveName : state.slotMeta[slotIdx].name;
-    return displaySlotName(raw, slotIdx);
+    if (slotIdx === state.activeSlot) {
+      return displaySlotName(state.liveName, slotIdx);
+    }
+    const dstRaw = state.slotMeta[slotIdx].name || '';
+    if (hasUnsavedCustomLiveName() && (!dstRaw.trim() || isDefaultSlotLabel(dstRaw, slotIdx))) {
+      return state.liveName.trim();
+    }
+    return displaySlotName(dstRaw, slotIdx);
   }
 
   function renderSaveSlotList() {
@@ -3908,7 +3939,9 @@ details.wf-details[open] > summary {
     box.textContent = '';
     for (let i = 0; i < 6; i++) {
       const meta = state.slotMeta[i];
-      const nm = displaySlotName(i === state.activeSlot ? state.liveName : meta.name, i);
+      // Show each slot's currently persisted Flash name alongside its persisted Master/EQ metadata
+      // so an unsaved imported preset name never hides what is already stored in the active slot.
+      const nm = displaySlotName(meta.name, i);
       const row = document.createElement('tr');
       row.className = 'lv-row' + (i === state.saveTargetSlot ? ' selected' : '');
       const tdIdx = document.createElement('td');
@@ -3936,22 +3969,26 @@ details.wf-details[open] > summary {
       box.appendChild(row);
     }
     const hint = $('lblSaveHint');
-    const recWarn = state.links.obs
-      ? (ja
-          ? ' 【注意: 現在録音中】本体保存すると約35〜40msの録音欠落が起きるため録音停止後の保存を推奨します。'
-          : ' [Recording Active] Saving to Flash causes a ~35-40 ms capture dropout; stop recording first.')
-      : '';
+    const obsWarn = ja
+      ? '【注意: PC側で音声入力を使用中】\nプロファイルを保存する際、Biwamasu Mixerからのゲーム音が少し途切れます。もし大事な録画や配信をしている最中でゲーム音の途切れを避けたい場合は、プロファイル保存は後でやることをおすすめします。'
+      : '[Note: PC Audio Input Active]\nSaving a profile briefly interrupts game audio from Biwamasu Mixer. If you are in the middle of an important recording or stream and want to avoid a brief audio dropout, consider saving later.';
     if (state.saveTargetSlot === state.activeSlot) {
-      hint.style.color = state.links.obs ? 'var(--red)' : 'var(--text-sec)';
-      hint.textContent = (ja
-        ? '※保存時は数十msほど音声が途切れる場合があります（録音停止中の保存を推奨）。PCを再起動しても設定は自動で戻ります。'
-        : 'Audio pauses briefly while writing Flash (save when not recording); settings persist across reboots.') + recWarn;
+      if (state.links.obs) {
+        hint.style.color = '#9a6700';
+        hint.textContent = obsWarn;
+      } else {
+        hint.style.color = 'var(--text-sec)';
+        hint.textContent = ja
+          ? '※保存時は数十msほど音声が途切れる場合があります（録音停止中の保存を推奨）。PCを再起動しても設定は自動で戻ります。'
+          : 'Audio pauses briefly while writing Flash (save when not recording); settings persist across reboots.';
+      }
     } else {
       const dstNm = displaySlotName(state.slotMeta[state.saveTargetSlot].name, state.saveTargetSlot);
-      hint.style.color = state.links.obs ? 'var(--red)' : '#8a5a00';
-      hint.textContent = (ja
+      const owTxt = ja
         ? `※「${state.saveTargetSlot + 1}: ${dstNm}」に今の音量・EQ設定を上書き保存し、使用中の枠も枠 ${state.saveTargetSlot + 1} に切り替わります。`
-        : `Will overwrite "${state.saveTargetSlot + 1}: ${dstNm}" with current settings and switch active slot to #${state.saveTargetSlot + 1}.`) + recWarn;
+        : `Will overwrite "${state.saveTargetSlot + 1}: ${dstNm}" with current settings and switch active slot to #${state.saveTargetSlot + 1}.`;
+      hint.style.color = '#9a6700';
+      hint.textContent = state.links.obs ? `${owTxt}\n${obsWarn}` : owTxt;
     }
   }
 
@@ -3964,9 +4001,7 @@ details.wf-details[open] > summary {
     // B-08: Bind the dialog to the current connection generation and HID device instance.
     state.saveDialogConnSeq = state.connSeq;
     state.saveDialogDev = state.dev;
-    $('inpSaveName').value = (slot === state.activeSlot)
-      ? displaySlotName(state.liveName, slot)
-      : displaySlotName(state.slotMeta[slot].name, slot);
+    $('inpSaveName').value = defaultSaveNameForSlot(slot);
     renderSaveSlotList();
     openModal('modalSave');
     setTimeout(() => {
@@ -4009,7 +4044,6 @@ details.wf-details[open] > summary {
       closeModal('modalSave');
       return;
     }
-    if (!confirmIfRecordingForFlash()) return;
     const seq = state.connSeq;
     state.saveBusy = true;
     setControlsEnabled(true);
@@ -4100,7 +4134,6 @@ details.wf-details[open] > summary {
       ? 'プロファイル 1〜6 の中身をすべて初期状態に戻して、ミキサー本体に上書き保存します。本当に初期化していいですか？'
       : 'Initialize all Profiles 1-6 back to factory defaults and overwrite mixer memory?');
     if (!ok) return;
-    if (!confirmIfRecordingForFlash()) return;
     state.saveBusy = true;
     setControlsEnabled(true);
     cancelPendingDebounces();
@@ -4201,7 +4234,6 @@ details.wf-details[open] > summary {
       ? `Profile ${slotIdx + 1}`
       : trimmed;
     if (state.saveBusy || state.slotBusy || !state.dev) return;
-    if (!confirmIfRecordingForFlash()) return;
     state.saveBusy = true;
     setControlsEnabled(true);
     const { text: expectedName, bytes: enc } = truncateUtf8Bytes(clean, 31);
@@ -4675,12 +4707,13 @@ details.wf-details[open] > summary {
     return { presetName, preampDb: Math.round(preampDb * 100) / 100, bands: specs };
   }
 
-  async function applyParsedEq(parsed, fallbackLabel) {
+  async function applyParsedEq(parsed, fallbackLabel, fallbackKind = 'file') {
     if (!state.dev || state.slotBusy || state.saveBusy || state.syncInFlight) return;
     state.bands = parsed.bands;
     state.preampDb = parsed.preampDb;
     state.eqEnabled = true;
-    state.eqSourceLabel = parsed.presetName || fallbackLabel || (state.lang === 'ja' ? 'ファイル読込' : 'Loaded EQ');
+    state.eqSourceKind = fallbackKind;
+    state.eqSourceName = parsed.presetName || fallbackLabel || '';
     let nameCmd = null;
     if (parsed.presetName) {
       const { text: cleanName, bytes: enc } = truncateUtf8Bytes(parsed.presetName, 31);
@@ -4794,7 +4827,7 @@ details.wf-details[open] > summary {
     }
     try {
       const parsed = parseEqText($('txtEqPaste').value, false);
-      await applyParsedEq(parsed, ja ? 'AI・テキスト貼付' : 'AI / Pasted EQ');
+      await applyParsedEq(parsed, '', 'ai');
       closeModal('modalAi');
     } catch (err) {
       $('lblAiMsg').style.color = 'var(--red)';
@@ -4820,14 +4853,25 @@ details.wf-details[open] > summary {
     $('inpAiGoal').placeholder = lang === 'ja'
       ? '例: 低音のボワつきを抑えて、声や足音を聞きやすくしたい'
       : 'e.g. Reduce muddy bass and make voices/footsteps clearer';
+    $('txtEqPaste').placeholder = lang === 'ja'
+      ? '# Preset: カスタムEQ\nPreamp: -3.5 dB\nFilter 1: ON LSC Fc 100 Hz Gain 3.0 dB Q 0.71\nFilter 2: ON PK Fc 1000 Hz Gain -2.0 dB Q 1.41'
+      : '# Preset: Custom EQ\nPreamp: -3.5 dB\nFilter 1: ON LSC Fc 100 Hz Gain 3.0 dB Q 0.71\nFilter 2: ON PK Fc 1000 Hz Gain -2.0 dB Q 1.41';
     $('inpSaveName').placeholder = lang === 'ja'
       ? '例: EarPods用 / FPS足音用 など'
       : 'e.g. EarPods / FPS Footsteps';
+    $('diagClips').textContent = lang === 'ja' ? `${state.clips} 回` : String(state.clips);
+    if (state.dev && state.dev.opened) {
+      $('diagSaves').textContent = lang === 'ja' ? `${state.saves} 回` : String(state.saves);
+      state.diagTick = 0;
+    } else {
+      $('diagSaves').textContent = '--';
+    }
     if ($('fwLog').textContent === '待機中' || $('fwLog').textContent === 'Ready') {
       $('fwLog').textContent = lang === 'ja' ? '待機中' : 'Ready';
     }
     refreshBrowserWarning();
     selectHelpTopic(state.activeHelpIdx);
+    syncEqTableFromState();
     renderProfileSelectors();
     updateEqSummaryLabel();
     updateStatusUi();
@@ -4840,6 +4884,9 @@ details.wf-details[open] > summary {
   // ===========================================================================
   let pendingUsbFlash = null;
   let flashEraseStarted = false;
+  function isFlashEraseActive() {
+    return !!(flashEraseStarted || (pendingUsbFlash && pendingUsbFlash.eraseStarted));
+  }
   function logFw(msg, isErr) {
     const el = $('fwLog');
     el.style.color = isErr ? 'var(--red)' : 'var(--text-sec)';
@@ -5074,7 +5121,12 @@ details.wf-details[open] > summary {
     }
     const pairedBoots = await listPairedRp2350Boot();
     if (pairedBoots.length > 0 || (manualBootselActiveRole && manualBootselActiveRole !== targetRole)) {
-      $('btnExitBootsel').style.display = 'inline-flex';
+      if (isFlashEraseActive()) {
+        $('btnExitBootsel').style.display = 'none';
+        if (pendingUsbFlash) $('btnContinueWebUsb').style.display = 'inline-flex';
+      } else {
+        $('btnExitBootsel').style.display = 'inline-flex';
+      }
       throw new Error(ja
         ? 'すでに書き込みモード（RP2350 Boot）の基板が接続されています。Pico Omnibus 上での取り違え・信号衝突を防ぐため、2台同時に書き込みモードへ切り替えることはできません。先に1台目の書き込み（または「書き込まずに通常モードへ戻す」）を完了してから2台目を実行してください。'
         : 'Another RP2350 Boot device is already connected. To prevent board mix-ups on Pico Omnibus, never place both boards into flash mode simultaneously. Finish flashing (or reboot to normal mode) on the first board before switching the second board.');
@@ -5096,8 +5148,8 @@ details.wf-details[open] > summary {
     }
     if (pbItf === null || !epOut || !epIn) {
       throw new Error(ja
-        ? '書き込み用インターフェースが見つかりませんでした。下の「手動で書き換える場合」から .uf2 ファイルを保存して RP2350 ドライブへコピーしてください。'
-        : 'PICOBOOT interface not found. Use "Manual Update" below to save the .uf2 file and copy it onto the RP2350 drive.');
+        ? '書き込み用インターフェースが見つかりませんでした。下の「ローカル .uf2 指定 ／ 手動ドライブ更新」から .uf2 ファイルを保存して RP2350 ドライブへコピーしてください。'
+        : 'PICOBOOT interface not found. Open "Local .uf2 File / Manual Drive Update" below to save the .uf2 file and copy it onto the RP2350 drive.');
     }
     return { pbItf, epOut, epIn };
   }
@@ -5482,13 +5534,13 @@ details.wf-details[open] > summary {
       const rxOk = await tryAutoReconnectRx();
       if (rxOk) {
         logFw(ja
-          ? `PC側（Pico②）の更新・再起動を確認しました（${formatBcd(state.rxBcd)}）。保存済みプロファイル 1〜6 はそのまま残っています。`
-          : `PC side (Pico 2) update & normal boot verified (${formatBcd(state.rxBcd)}). Saved Profiles 1-6 remain intact.`, false);
+          ? `PC側（Pico②）の更新・再起動を確認しました。(${formatBcd(state.rxBcd)})`
+          : `PC side (Pico 2) update & reboot verified (${formatBcd(state.rxBcd)}).`, false);
       }
     } else {
       logFw(ja
-        ? '書き込み・照合が完了しました。（ミキサー本体に保存したプロファイル 1〜6 はそのまま残っています）'
-        : 'Firmware write & verification complete. (Saved Profiles 1-6 remain intact.)', false);
+        ? '書き込み・照合が完了しました。'
+        : 'Firmware write & verification complete.', false);
     }
   }
 
@@ -5496,8 +5548,8 @@ details.wf-details[open] > summary {
     const ja = state.lang === 'ja';
     if (isFramed || !('usb' in navigator)) {
       throw new Error(ja
-        ? 'このブラウザは自動書き込み (WebUSB) に対応していません。下の「手動で書き換える場合」から書き換えてください。'
-        : 'WebUSB is not supported in this browser. Use "Manual Update" below instead.');
+        ? 'このブラウザは自動書き込み (WebUSB) に対応していません。下の「ローカル .uf2 指定 ／ 手動ドライブ更新」から手動で更新してください。'
+        : 'WebUSB is not supported in this browser. Open "Local .uf2 File / Manual Drive Update" below to update manually.');
     }
     const { sectors, detectedRole } = (uf2Input && Array.isArray(uf2Input.sectors))
       ? uf2Input
@@ -5515,12 +5567,9 @@ details.wf-details[open] > summary {
         : `This .uf2 image is for ${detectedRole === 'TX' ? 'Switch 2 side (Pico 1)' : 'PC side (Pico 2)'}, which does not match the selected target.`);
     }
 
-    $('fwProgress').style.width = '0%';
-    $('btnContinueWebUsb').style.display = 'none';
-    $('btnExitBootsel').style.display = 'none';
-    bootselRebootedUsb = null;
-    flashEraseStarted = false;
-
+    // Preserve any post-erase state until a normal-mode HID board is actually verified and rebooted into fresh BOOTSEL
+    // so retrying via main flash buttons can never re-enable non-destructive cancel on a partially erased board (KNOWN_TRAPS 4-2).
+    const prevEraseStarted = isFlashEraseActive();
     const beforeBoots = await listPairedRp2350Boot();
     let rebootedTarget = false;
     let hidPromptCanceled = false;
@@ -5599,22 +5648,34 @@ details.wf-details[open] > summary {
       }
     }
 
+    const eraseCarry = rebootedTarget ? false : prevEraseStarted;
+    flashEraseStarted = eraseCarry;
+    if (rebootedTarget) {
+      bootselRebootedUsb = null;
+    }
+
     if (!rebootedTarget && hidPromptCanceled) {
-      pendingUsbFlash = { sectors, roleLabel: effRole };
+      pendingUsbFlash = { sectors, roleLabel: effRole, eraseStarted: eraseCarry };
       $('btnContinueWebUsb').style.display = 'inline-flex';
-      if (beforeBoots.length > 0) {
-        $('btnExitBootsel').style.display = 'inline-flex';
-      }
-      logFw(ja
-        ? (beforeBoots.length > 0
-            ? '対象基板の選択がキャンセルされました（すでに別の RP2350 Boot が接続されているため自動進行を中止しました）。手動 BOOTSEL 済みの対象基板へ書き込む場合のみ「手順の続き」を押してください。'
-            : '対象基板が見つからないか選択がキャンセルされました。新品基板や手動 BOOTSEL 済みの基板へ書き込む場合は「手順の続き」を押してください。（通常モードの Switch2 側を更新する場合は先に Pico① を PC へ繋いでください）')
-        : (beforeBoots.length > 0
-            ? 'Board selection was canceled (another RP2350 Boot device is already connected, so auto-fallback was blocked). Click "Continue" only if you intentionally want to flash a board already in BOOTSEL.'
-            : 'Target board not found or selection canceled. Click "Continue" to flash a virgin or manually BOOTSEL-entered board.'),
-        beforeBoots.length > 0);
+      $('btnExitBootsel').style.display = (!eraseCarry && beforeBoots.length > 0) ? 'inline-flex' : 'none';
+      logFw(eraseCarry
+        ? (ja
+            ? 'Flash 消去開始後に中断された基板が接続されています。「手順の続き」を押して再書き込みを完了してください。'
+            : 'Flash erase was already started on the connected board. Click "Continue" to finish reflashing.')
+        : (ja
+            ? (beforeBoots.length > 0
+                ? '対象基板の選択がキャンセルされました（すでに別の RP2350 Boot が接続されているため自動進行を中止しました）。手動 BOOTSEL 済みの対象基板へ書き込む場合のみ「手順の続き」を押してください。'
+                : '対象基板が見つからないか選択がキャンセルされました。新品基板や手動 BOOTSEL 済みの基板へ書き込む場合は「手順の続き」を押してください。（通常モードの Switch2 側を更新する場合は先に Pico① を PC へ繋いでください）')
+            : (beforeBoots.length > 0
+                ? 'Board selection was canceled (another RP2350 Boot device is already connected, so auto-fallback was blocked). Click "Continue" only if you intentionally want to flash a board already in BOOTSEL.'
+                : 'Target board not found or selection canceled. Click "Continue" to flash a virgin or manually BOOTSEL-entered board.')),
+        eraseCarry || beforeBoots.length > 0);
       return;
     }
+
+    $('fwProgress').style.width = '0%';
+    $('btnContinueWebUsb').style.display = 'none';
+    $('btnExitBootsel').style.display = 'none';
 
     const afterBoots = await listPairedRp2350Boot();
     let usb = null;
@@ -5637,22 +5698,30 @@ details.wf-details[open] > summary {
         });
       } catch (err) {
         if (err && (err.name === 'SecurityError' || err.name === 'InvalidAccessError')) {
-          pendingUsbFlash = { sectors, roleLabel: effRole };
+          pendingUsbFlash = { sectors, roleLabel: effRole, eraseStarted: eraseCarry };
           $('btnContinueWebUsb').style.display = 'inline-flex';
-          $('btnExitBootsel').style.display = 'inline-flex';
-          logFw(ja
-            ? '書き込みモードに切り替わりました。右側の「手順の続き: RP2350 Boot を選んで書き込み開始」を押してください。（やめる場合は「書き込まずに通常モードへ戻す」）'
-            : 'Switched to flash mode. Click "Continue: Select RP2350 Boot to Start" (or "Cancel & Reboot to Normal Mode").', false);
+          $('btnExitBootsel').style.display = eraseCarry ? 'none' : 'inline-flex';
+          logFw(eraseCarry
+            ? (ja
+                ? '右側の「手順の続き: RP2350 Boot を選んで書き込み開始」を押して再書き込みを完了してください。'
+                : 'Click "Continue: Select RP2350 Boot to Start" to finish reflashing.')
+            : (ja
+                ? '書き込みモードに切り替わりました。右側の「手順の続き: RP2350 Boot を選んで書き込み開始」を押してください。（やめる場合は「書き込まずに通常モードへ戻す」）'
+                : 'Switched to flash mode. Click "Continue: Select RP2350 Boot to Start" (or "Cancel & Reboot to Normal Mode").'), eraseCarry);
           return;
         }
         if (err && err.name === 'NotFoundError') {
-          if (rebootedTarget) {
-            pendingUsbFlash = { sectors, roleLabel: effRole };
+          if (rebootedTarget || eraseCarry) {
+            pendingUsbFlash = { sectors, roleLabel: effRole, eraseStarted: eraseCarry };
             $('btnContinueWebUsb').style.display = 'inline-flex';
-            $('btnExitBootsel').style.display = 'inline-flex';
-            logFw(ja
-              ? '接続許可が閉じられました。書き込みを続ける場合は「手順の続き」を、やめて元に戻す場合は「書き込まずに通常モードへ戻す」を押してください。'
-              : 'Device prompt closed. Click "Continue" to finish writing, or "Cancel & Reboot to Normal Mode" to exit flash mode.', false);
+            $('btnExitBootsel').style.display = eraseCarry ? 'none' : 'inline-flex';
+            logFw(eraseCarry
+              ? (ja
+                  ? '接続許可が閉じられました。Flash 消去開始後のため「手順の続き」から再書き込みを完了してください。'
+                  : 'Device prompt closed. Flash erase already started; click "Continue" to finish reflashing.')
+              : (ja
+                  ? '接続許可が閉じられました。書き込みを続ける場合は「手順の続き」を、やめて元に戻す場合は「書き込まずに通常モードへ戻す」を押してください。'
+                  : 'Device prompt closed. Click "Continue" to finish writing, or "Cancel & Reboot to Normal Mode" to exit flash mode.'), eraseCarry);
           } else {
             logFw(ja
               ? '書き込み先の「RP2350 Boot」が選ばれませんでした。（Switch2側を書き換える場合は、先にPico①のUSBをPCへ繋いでください）'
@@ -5739,15 +5808,15 @@ details.wf-details[open] > summary {
         } catch (_) {}
         throw new Error(pendingPid
           ? (ja
-              ? `この公開ページではオープンソース USB PID 取得待ちのため、ビルド済み ${filename} はまだ同梱されていません。ご自身でビルドした .uf2 を下の「手元の .uf2 を選んで書き込む」から指定してください。`
-              : `Prebuilt ${filename} is not hosted on this page yet (pending official open-source USB PID allocation). Build locally and select your .uf2 via "Select Local .uf2 to Write" below.`)
+              ? `この公開ページではオープンソース USB PID 取得待ちのため、ビルド済み ${filename} はまだ同梱されていません。ご自身でビルドした .uf2 を下の「ローカル .uf2 指定 ／ 手動ドライブ更新」→「.uf2 ファイルを選択して書き込む...」から指定してください。`
+              : `Prebuilt ${filename} is not hosted on this page yet (pending official open-source USB PID allocation). Build locally and select your .uf2 via "Local .uf2 File / Manual Drive Update" -> "Choose .uf2 File..." below.`)
           : (ja
-              ? `このページには ${filename} が同梱されていません。下の「手元の .uf2 を選んで書き込む」からビルド済みの .uf2 ファイルを指定してください。`
-              : `${filename} is not bundled alongside this page. Use "Select Local .uf2 to Write" below to pick your local .uf2 file.`));
+              ? `このページには ${filename} が同梱されていません。下の「ローカル .uf2 指定 ／ 手動ドライブ更新」→「.uf2 ファイルを選択して書き込む...」からビルド済みの .uf2 ファイルを指定してください。`
+              : `${filename} is not bundled alongside this page. Open "Local .uf2 File / Manual Drive Update" -> "Choose .uf2 File..." below to pick your local .uf2 file.`));
       }
       throw new Error(ja
-        ? `サーバーから ${filename} を取得できませんでした (HTTP ${res.status})。下の「手元の .uf2 を選んで書き込む」から .uf2 ファイルを指定してください。`
-        : `Could not fetch ${filename} (HTTP ${res.status}). Choose a .uf2 file under "Manual Update" below.`);
+        ? `サーバーから ${filename} を取得できませんでした (HTTP ${res.status})。下の「ローカル .uf2 指定 ／ 手動ドライブ更新」→「.uf2 ファイルを選択して書き込む...」から .uf2 ファイルを指定してください。`
+        : `Could not fetch ${filename} (HTTP ${res.status}). Open "Local .uf2 File / Manual Drive Update" -> "Choose .uf2 File..." below to pick a local .uf2 file.`);
     }
     return await res.arrayBuffer();
   }
@@ -5906,10 +5975,10 @@ details.wf-details[open] > summary {
       }
       await assertNoConcurrentBootselBeforeHidReboot('TX');
       const d = picked[0];
-      if (!d.opened) await d.open();
+      if (!d.opened) await withTimeout(d.open(), HID_TIMEOUT_MS, 'txHid.open');
       const { buf: cmd } = packHidReport([0x7f, 0xa5]);
       try {
-        await d.sendFeatureReport(0, cmd);
+        await withTimeout(d.sendFeatureReport(0, cmd), HID_TIMEOUT_MS, 'txHid.sendFeatureReport');
       } finally {
         try { await d.close(); } catch (_) {}
       }
@@ -5920,7 +5989,13 @@ details.wf-details[open] > summary {
       logFw(ja
         ? 'Switch2側（Pico①）が書き込みモードに切り替わりました。開いた「RP2350」ドライブへ biwamasu-mixer-tx.uf2 をコピーしてください。（やめる場合は右の「書き込まずに通常モードへ戻す」）'
         : 'Switch 2 side (Pico 1) entered flash mode. Copy biwamasu-mixer-tx.uf2 onto the "RP2350" drive (or click "Cancel & Reboot to Normal Mode").', false);
-    } catch (err) { logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true); }
+    } catch (err) {
+      if (err && err.name === 'NotFoundError') {
+        logFw(ja ? '待機中' : 'Ready', false);
+        return;
+      }
+      logFw((ja ? 'エラー: ' : 'Error: ') + err.message, true);
+    }
   }
   $('btnTxBootsel').addEventListener('click', () => {
     const ja = state.lang === 'ja';

@@ -244,8 +244,6 @@ function makeFakeMixer() {
         else if (!fw.ignoreSave) {
           fw.names[b[1]] = name;
           if (b[1] === fw.slot) fw.liveName = name;
-          fw.savedSlot = fw.slot;
-          fw.savedMicSend = fw.micSend;
           fw.saves++;
           fw.lastOpId = tag;
         }
@@ -308,6 +306,10 @@ async function runHidRegression() {
   // --- High-2: Help text must describe RAM-immediate mic toggle + explicit Save (never claim auto-save on toggle)
   assert(!T.HELP_TOPICS_BY_LANG.ja[1].body.includes('切り替えた時点でミキサー本体に記憶され'), 'JA help must not claim mic toggle auto-saves');
   assert(!T.HELP_TOPICS_BY_LANG.en[1].body.includes('Toggling saves immediately'), 'EN help must not claim mic toggle auto-saves');
+  assert(T.HELP_TOPICS_BY_LANG.ja[1].body.includes('ライン (Mic to Switch2)'), 'JA help must use updated Line (Mic to Switch2) label');
+  assert(!T.HELP_TOPICS_BY_LANG.ja[1].body.includes('Biwamasu Mic to Switch2'), 'JA help must not retain old Biwamasu Mic to Switch2 label');
+  assert(T.HELP_TOPICS_BY_LANG.en[1].body.includes('Line (Mic to Switch2)'), 'EN help must use updated Line (Mic to Switch2) label');
+  assert(!T.HELP_TOPICS_BY_LANG.en[1].body.includes('Biwamasu Mic to Switch2'), 'EN help must not retain old Biwamasu Mic to Switch2 label');
 
   // --- Profile switch must finish (old code self-deadlocked in waitForSaveIncrement) and UI must follow the device
   let dev = makeFakeMixer();
@@ -700,6 +702,8 @@ async function runHidRegression() {
     await assert.rejects(T.fetchSameOriginUf2('biwamasu-mixer-rx.uf2'), (err) => {
       assert(!/HTTP 404/.test(err.message), 'must not expose raw HTTP 404');
       assert(/PID/.test(err.message), 'must explain pending PID / local .uf2');
+      assert(err.message.includes('.uf2 ファイルを選択して書き込む...') || err.message.includes('Choose .uf2 File...'),
+        `fetchSameOriginUf2 message must match current UI button label, got: ${err.message}`);
       return true;
     });
     globalThis.fetch = prevFetch;
@@ -791,7 +795,7 @@ async function runHidRegression() {
     await T.disconnectMixer();
   }
 
-  // --- P1-02 (Web): Active OBS capture triggers confirmation before Flash save; canceling avoids 0x50
+  // --- P1-02 (Web): Active PC audio input replaces modalSave bottom hint in yellow without top confirm() popup
   {
     dev = makeFakeMixer();
     dev.fw.obsActive = true;
@@ -800,12 +804,16 @@ async function runHidRegression() {
     await T.syncFullDeviceState();
     assert.strictEqual(T.state.links.obs, true);
     dev.fw.cmds.length = 0;
-    let confirmMsg = '';
-    globalThis.confirm = (m) => { confirmMsg = String(m); return false; };
+    let confirmCalled = false;
+    globalThis.confirm = () => { confirmCalled = true; return false; };
     T.openSaveDialog(0);
+    const saveHintEl = elements.get('lblSaveHint');
+    assert(saveHintEl.textContent.includes('【注意: PC側で音声入力を使用中】'), 'P1-02: modalSave hint must show PC audio input warning');
+    assert(!saveHintEl.textContent.includes('※保存時は数十msほど'), 'P1-02: modalSave hint must replace default bottom note');
+    assert.strictEqual(saveHintEl.style.color, '#9a6700', 'P1-02: modalSave hint must use readable yellow/amber color');
     await T.confirmSaveDialog();
-    assert(/録音|capture|Flash/i.test(confirmMsg), 'P1-02: saving during active capture must warn user');
-    assert.strictEqual(dev.fw.cmds.filter(c => c[0] === 0x50).length, 0, 'P1-02: canceling warning must not write Flash');
+    assert.strictEqual(confirmCalled, false, 'P1-02: saving must NOT trigger browser confirm() popup');
+    assert.strictEqual(dev.fw.cmds.filter(c => c[0] === 0x50).length, 1, 'P1-02: save must execute without popup interruption');
     globalThis.confirm = () => true;
   }
 
@@ -843,12 +851,92 @@ async function runHidRegression() {
       T.executePicobootSectors(failAfterEraseUsb, [[0x10000000, s0], [0x10001000, s1]], 'TX'),
       /Flash 消去|Flash erase|simulated USB/
     );
+    assert.strictEqual(T.isFlashEraseActive(), true, 'P1-04: isFlashEraseActive() must be true after mid-erase failure');
     assert.strictEqual(elements.get('btnContinueWebUsb').style.display, 'inline-flex', 'P1-04: reflash button must remain visible');
     assert.strictEqual(elements.get('btnExitBootsel').style.display, 'none', 'P1-04: cancel-to-normal button MUST be hidden after erase');
     await assert.rejects(
       T.rebootPicobootDeviceNormal(failAfterEraseUsb, 'TX'),
       /消去|erase/
     );
+    // Retrying flashViaWebUsb (HID chooser canceled) or hitting assertNoConcurrentBootselBeforeHidReboot MUST preserve post-erase cancel block (KNOWN_TRAPS 4-2)
+    const origGetUsb = globalThis.navigator.usb.getDevices;
+    const origGetHid = globalThis.navigator.hid.getDevices;
+    const origReqHid = globalThis.navigator.hid.requestDevice;
+    try {
+      globalThis.navigator.usb.getDevices = async () => [{ vendorId: 0x2e8a, productId: 0x000f }];
+      globalThis.navigator.hid.getDevices = async () => [];
+      globalThis.navigator.hid.requestDevice = async () => {
+        const e = new Error('User canceled');
+        e.name = 'NotFoundError';
+        throw e;
+      };
+      await T.flashViaWebUsb({ sectors: [[0x10000000, s0]], detectedRole: 'TX' }, 'TX');
+      assert.strictEqual(T.isFlashEraseActive(), true, 'KNOWN_TRAPS 4-2: canceled HID retry must not clear flashEraseStarted');
+      assert.strictEqual(elements.get('btnContinueWebUsb').style.display, 'inline-flex');
+      assert.strictEqual(elements.get('btnExitBootsel').style.display, 'none', 'KNOWN_TRAPS 4-2: btnExitBootsel must remain hidden on retry');
+      await assert.rejects(T.rebootPicobootDeviceNormal(failAfterEraseUsb, 'TX'), /消去|erase/);
+      await assert.rejects(T.assertNoConcurrentBootselBeforeHidReboot('RX'), /RP2350 Boot/);
+      assert.strictEqual(elements.get('btnExitBootsel').style.display, 'none', 'KNOWN_TRAPS 4-2: concurrent BOOTSEL guard must not unhide btnExitBootsel post-erase');
+    } finally {
+      globalThis.navigator.usb.getDevices = origGetUsb;
+      globalThis.navigator.hid.getDevices = origGetHid;
+      globalThis.navigator.hid.requestDevice = origReqHid;
+    }
+  }
+
+  // --- 0x31 promptRenameSlot preserves bootDirty; modalSave shows persisted slot names while carrying over unsaved # Preset: name
+  {
+    dev = makeFakeMixer();
+    T.state.dev = dev;
+    T.state.connSeq++;
+    await T.syncFullDeviceState();
+    await withDeadline(T.switchSlot(1), 6000, 'switchSlot(1) hung');
+    assert.strictEqual(T.state.dirty, true);
+    assert.strictEqual(T.state.slotDirty, false);
+
+    globalThis.prompt = () => 'RenamedFive';
+    await withDeadline(T.promptRenameSlot(4), 6000, 'promptRenameSlot(4) hung');
+    assert.strictEqual(T.state.slotMeta[4].name, 'RenamedFive');
+    const p0AfterRen = await T.readHidPage(0);
+    assert.strictEqual((p0AfterRen.getUint8(7) & 16) !== 0, true, '0x31 slot rename must preserve Page 0 boot_cfg_dirty bit');
+    assert.strictEqual(T.state.slotDirty, false);
+    assert.strictEqual(T.state.dirty, true, '0x31 slot rename must keep Save button dirty for unsaved slot switch');
+    await withDeadline(T.revertUnsavedChanges(), 6000, 'revert after 0x31 rename hung');
+    assert.strictEqual(T.state.activeSlot, 0, 'Revert after 0x31 rename must still restore saved active slot 0');
+    assert.strictEqual(T.state.dirty, false);
+
+    // Import # Preset: EarPods while on Slot 0 ('xm6'), then inspect modalSave rows & slot click behavior
+    const parsedPreset = T.parseEqText('# Preset: EarPods\nPreamp: -2.0 dB\nFilter 1: ON PK Fc 1000 Hz Gain 3.0 dB Q 1.41', false);
+    await withDeadline(T.applyParsedEq(parsedPreset, 'AI EQ'), 6000, 'applyParsedEq hung');
+    assert.strictEqual(T.state.liveName, 'EarPods');
+    assert.strictEqual(T.state.slotMeta[0].name, 'xm6');
+    T.openSaveDialog(0);
+    const saveRows = elements.get('saveSlotList').children;
+    assert.strictEqual(saveRows.length, 6);
+    assert.strictEqual(saveRows[0].children[1].textContent, 'xm6', 'modalSave row 0 must show persisted Flash name xm6');
+    assert.strictEqual(elements.get('inpSaveName').value, 'EarPods', 'inpSaveName must pre-fill unsaved liveName on active slot');
+    saveRows[2].dispatch('click'); // empty placeholder 'Profile 3'
+    assert.strictEqual(elements.get('inpSaveName').value, 'EarPods', 'clicking empty placeholder slot must carry over unsaved # Preset: name');
+    saveRows[1].dispatch('click'); // named slot 'paraII'
+    assert.strictEqual(elements.get('inpSaveName').value, 'paraII', 'clicking named slot must show that slot existing name');
+    T.closeModal('modalSave');
+    await T.disconnectMixer();
+  }
+
+  // --- Dynamic i18n refresh (eqSourceLabel, diagClips, txtEqPaste placeholder, eqFilterBtns titles, Help Topic 4)
+  {
+    T.markManualEqLabel();
+    T.applyLang('ja');
+    assert(elements.get('lblEqSummary').textContent.includes('手動調整'));
+    T.applyLang('en');
+    assert(elements.get('lblEqSummary').textContent.includes('Edited') && !elements.get('lblEqSummary').textContent.includes('手動調整'),
+      `Expected English Edited label after applyLang('en'), got: ${elements.get('lblEqSummary').textContent}`);
+    assert.strictEqual(elements.get('diagClips').textContent, '0');
+    assert(/Custom EQ/.test(elements.get('txtEqPaste').placeholder));
+    assert(/Filter:.*click to switch/.test(T.eqFilterBtns[0].title));
+    assert(/Flash消去/.test(T.HELP_TOPICS_BY_LANG.ja[3].body), 'Help JA topic 4 must clarify pre-erase vs post-erase');
+    assert(/Before Flash erase/i.test(T.HELP_TOPICS_BY_LANG.en[3].body), 'Help EN topic 4 must clarify pre-erase vs post-erase');
+    T.applyLang('ja');
   }
 
   // --- P2-04: Shared EQ import fixtures (identical cases checked against PowerShell CLI)
@@ -909,9 +997,9 @@ def run_node_js_tests(js_code: str, html_ids: set, i18n_keys=()) -> dict:
     formatBcd, formatFwVersionState, computeBiquad, magDbForCoeffs,
     encodeBand12, decodeBand12, parsePage0, buildParamsCmd,
     parseEqText, parseUf2Image, makePicobootCmd,
-    askFlashConfirmation, rebootPicobootDeviceNormal, flashViaWebUsb, executePicobootSectors, fetchSameOriginUf2,
+    askFlashConfirmation, rebootPicobootDeviceNormal, flashViaWebUsb, executePicobootSectors, fetchSameOriginUf2, isFlashEraseActive,
     probePicobootExistingRole, enterRxBootselManual, enterTxBootselManual, exitBootselInteractive, assertNoConcurrentBootselBeforeHidReboot,
-    HELP_TOPICS_BY_LANG,
+    HELP_TOPICS_BY_LANG, resolveEqSourceLabel, markManualEqLabel, defaultSaveNameForSlot,
     withHidLock, readHidPage, syncFullDeviceState, normalizeReportView, computeEqPeaks,
     switchSlot, openSaveDialog, confirmSaveDialog, promptRenameSlot, revertUnsavedChanges, factoryResetAll, disconnectMixer,
     pollLoop, scheduleParamsSend, scheduleBandSend, sendWholeEqState, toggleTestTone,
@@ -951,10 +1039,16 @@ const htmlI18nKeys = {json.dumps(sorted(i18n_keys))};
 function makeMockEl(id) {{
   const classes = new Set();
   const listeners = new Map();
+  const children = [];
+  let txt = '';
   return {{
     id,
     value: '',
-    textContent: '',
+    placeholder: '',
+    title: '',
+    children,
+    get textContent() {{ return txt; }},
+    set textContent(v) {{ txt = String(v === undefined || v === null ? '' : v); if (txt === '') children.length = 0; }},
     checked: false,
     disabled: false,
     width: 600,
@@ -979,8 +1073,8 @@ function makeMockEl(id) {{
     dispatch: (type, ev) => {{
       for (const fn of (listeners.get(type) || [])) fn(ev);
     }},
-    appendChild: () => {{}},
-    append: () => {{}},
+    appendChild: (c) => {{ children.push(c); return c; }},
+    append: (...cs) => {{ children.push(...cs); }},
     click: () => {{}},
     focus: () => {{}},
     select: () => {{}},
@@ -1666,6 +1760,19 @@ if ($fc -lt 10.0 -or $fc -gt 23500.0 -or $q -lt 0.10 -or $q -gt 20.0 -or $g -ne 
 $blocked = $false
 try { Assert-NoExistingRp2350Bootsel @('USB:VID_2E8A&PID_000F') } catch { $blocked = $true }
 if (-not $blocked) { throw 'Assert-NoExistingRp2350Bootsel failed to block' }
+foreach ($badCombo in @(
+    @{ Bootsel = $true; Save = $true },
+    @{ Bootsel = $true; MasterDb = -30.0 },
+    @{ Revert = $true; Save = $true },
+    @{ Revert = $true; Slot = 2 },
+    @{ TargetTx = $true; ForceSaveDuringCapture = $true }
+)) {
+    $rejected = $false
+    try { Assert-ValidCliOptionCombinations $badCombo } catch { $rejected = $true }
+    if (-not $rejected) { throw "Assert-ValidCliOptionCombinations failed to reject $($badCombo.Keys -join '+')" }
+}
+Assert-ValidCliOptionCombinations @{ Bootsel = $true; TargetTx = $true; DevTestIds = $true }
+Assert-ValidCliOptionCombinations @{ Revert = $true; DevTestIds = $true }
 $tmpDir = Join-Path ([IO.Path]::GetTempPath()) ('biwamasu-cli-' + [IO.Path]::GetRandomFileName())
 New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
 $cnt = 0

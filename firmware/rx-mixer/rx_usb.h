@@ -62,3 +62,19 @@ void rx_route_packet(rx_usb_audio_t *mic, dsp_mixer_t *mixer, const rx_packet_t 
 // Produces a legal 47/48/49-frame USB IN packet, zero-padding only trailing silence.
 unsigned rx_usb_take(rx_usb_audio_t *a, uint8_t out[196]);
 unsigned rx_usb_packet(rx_usb_audio_t *a, uint8_t out[196], unsigned *real_frames);
+
+// UAC2 Output Terminal Connector Control + AC Interrupt EP state machine.
+typedef struct {
+    bool reported_en;
+    bool notify_pending;
+    volatile bool ep_armed;
+} rx_uac2_jack_t;
+
+void rx_uac2_jack_init(rx_uac2_jack_t *j, bool cur_en);
+void rx_uac2_jack_on_bus_reset_isr(rx_uac2_jack_t *j);
+void rx_uac2_jack_on_reset(rx_uac2_jack_t *j, bool cur_en);
+void rx_uac2_jack_on_mount(rx_uac2_jack_t *j, bool cur_en, bool bus_reset_pending);
+void rx_uac2_jack_on_resume(rx_uac2_jack_t *j, bool cur_en);
+void rx_uac2_jack_encode_cluster(bool connected, uint8_t out_cluster6[6]);
+bool rx_uac2_jack_poll(rx_uac2_jack_t *j, bool cur_en, bool hw_ep_ready,
+                       bool (*write_fn)(void *ctx), void *write_ctx);

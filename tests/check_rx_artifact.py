@@ -297,7 +297,7 @@ def main() -> None:
     cfg = symbols['pack_configuration_descriptor']
     assert struct.unpack_from('<HH', dev, 8) == (exp_vid, exp_pid), 'Unexpected VID:PID in rx-mixer ELF'
     assert dev[4:7] == bytes((0xef, 2, 1)), 'Device must advertise IAD misc class'
-    assert len(cfg) == struct.unpack_from('<H', cfg, 2)[0] == 416 and cfg[4] == 6
+    assert len(cfg) == struct.unpack_from('<H', cfg, 2)[0] == 423 and cfg[4] == 6
 
     desc = []
     i = 0
@@ -314,7 +314,7 @@ def main() -> None:
         (1, 1, 1),
         (2, 0, 0),
         (2, 1, 1),
-        (3, 0, 0),
+        (3, 0, 1),
         (4, 0, 0),
         (4, 1, 1),
         (5, 0, 1),
@@ -327,13 +327,17 @@ def main() -> None:
     fu_ids = [x[3] for x in cs if x[2] == 6]
     assert clk_ids == [0x04, 0x14, 0x24]
     assert fu_ids == [0x02, 0x13, 0x22]
+    ot_by_id = {x[3]: x for x in cs if x[2] == 3 and len(x) == 12}
+    assert struct.unpack_from('<H', ot_by_id[0x03], 4)[0] == 0x0302 and struct.unpack_from('<H', ot_by_id[0x03], 9)[0] == 0x0000
+    assert struct.unpack_from('<H', ot_by_id[0x23], 4)[0] == 0x0603 and struct.unpack_from('<H', ot_by_id[0x23], 9)[0] == 0x0004
 
     eps = [x for x in desc if x[1] == 5]
-    assert len(eps) == 4
+    assert len(eps) == 5
     assert eps[0][:7] == bytes((7, 5, 0x01, 0x09, 196, 0, 1))
     assert eps[1][:7] == bytes((7, 5, 0x81, 0x05, 196, 0, 1))
-    assert eps[2][:7] == bytes((7, 5, 0x02, 0x09, 196, 0, 1))
-    assert eps[3][2] == 0x82 and eps[3][3] == 0x03
+    assert eps[2][:7] == bytes((7, 5, 0x83, 0x03, 6, 0, 8))
+    assert eps[3][:7] == bytes((7, 5, 0x02, 0x09, 196, 0, 1))
+    assert eps[4][2] == 0x82 and eps[4][3] == 0x03
 
     assert 'cyw43_arch_init' not in symbols, 'Must target non-wireless Pico 2 H'
     assert 'uart_init' in symbols and 'pio_sm_init' in symbols and 'flash_range_program' in symbols
@@ -409,6 +413,8 @@ def main() -> None:
     assert dev in payload, 'Device descriptor (with expected VID:PID) missing from rx-mixer UF2'
     assert cfg in payload, 'Configuration descriptor missing from rx-mixer UF2'
     assert b'Biwamasu Mixer HID' not in payload, 'Legacy Biwamasu Mixer HID string must not appear in rx-mixer UF2'
+    assert b'Biwamasu Mic to Switch2' not in payload, 'Legacy Biwamasu Mic to Switch2 string must not appear in rx-mixer UF2'
+    assert b'Mic to Switch2\x00' in payload, 'Expected Mic to Switch2 USB string missing from rx-mixer UF2'
 
     bad_patterns = ('users\\', 'users/', ':\\users', ':/users', '/home/', 'desktop-', 'laptop-', 'c:/', 'c:\\', 's:/', 'r:/', 't:/')
     for s in re.findall(rb'[ -~]{4,}', payload):
@@ -423,7 +429,7 @@ def main() -> None:
     # Dynamic XIP-unmapped Cortex-M33 execution check complements static Thumb-2 scanning (catches computed XIP loads)
     rt_blocks = verify_elf_sram_rt_no_xip_unicorn(elf, symbol_addrs)
 
-    print(f'PASS: rx-mixer VID=0x{exp_vid:04x} PID=0x{exp_pid:04x}, Dual-UAC2+HID 416B, Core1 SRAM verified ({len(rt_seen)} real-time functions walked + {rt_blocks} Unicorn XIP-unmapped blocks, no Flash refs), {len(blocks)} RP2350 UF2 blocks, 0 leaks')
+    print(f'PASS: rx-mixer VID=0x{exp_vid:04x} PID=0x{exp_pid:04x}, Dual-UAC2+HID 423B, Core1 SRAM verified ({len(rt_seen)} real-time functions walked + {rt_blocks} Unicorn XIP-unmapped blocks, no Flash refs), {len(blocks)} RP2350 UF2 blocks, 0 leaks')
 
 
 if __name__ == '__main__':

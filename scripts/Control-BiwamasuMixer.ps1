@@ -667,7 +667,35 @@ function Assert-NoExistingRp2350Bootsel([string[]]$ExistingDevices) {
     }
 }
 
+function Assert-ValidCliOptionCombinations([hashtable]$BoundParams) {
+    if ($BoundParams.ContainsKey('Bootsel') -and [bool]$BoundParams['Bootsel']) {
+        $allowedBootsel = @('Bootsel', 'TargetTx', 'DevTestIds', 'UsbVid', 'UsbPid')
+        $badBootsel = @($BoundParams.Keys | Where-Object { $_ -notin $allowedBootsel })
+        if ($badBootsel.Count -gt 0) {
+            throw "-Bootsel immediately reboots the target board into RP2350 flash mode and cannot be combined with: $($badBootsel -join ', ')"
+        }
+        return
+    }
+    if ($BoundParams.ContainsKey('TargetTx') -and [bool]$BoundParams['TargetTx']) {
+        $allowedTx = @('TargetTx', 'DevTestIds', 'UsbVid', 'UsbPid')
+        $ignored = @($BoundParams.Keys | Where-Object { $_ -notin $allowedTx })
+        if ($ignored.Count -gt 0) {
+            throw "-TargetTx only reads Pico1 status; these PC-side (Pico2) options cannot be combined with it: $($ignored -join ', ')"
+        }
+        return
+    }
+    if ($BoundParams.ContainsKey('Revert') -and [bool]$BoundParams['Revert']) {
+        $allowedRevert = @('Revert', 'DevTestIds', 'UsbVid', 'UsbPid', 'ListProfiles', 'ShowEq', 'ClearClips', 'TestTone', 'TestToneSeconds')
+        $badRevert = @($BoundParams.Keys | Where-Object { $_ -notin $allowedRevert })
+        if ($badRevert.Count -gt 0) {
+            throw "-Revert discards unsaved RAM state and cannot be combined with modification or save options: $($badRevert -join ', ')"
+        }
+    }
+}
+
 if ($MyInvocation.InvocationName -eq '.') { return }
+
+Assert-ValidCliOptionCombinations $PSBoundParameters
 
 if ($vidHex -eq '0000' -or $pidHex -eq '0000') {
     throw 'USB VID/PID in include/usb_ids.h is still 0x0000. Configure your official IDs in include/usb_ids.h, or pass -DevTestIds (or -UsbVid / -UsbPid) when testing development firmware.'
@@ -682,13 +710,6 @@ if ($Bootsel) {
 }
 
 if ($TargetTx) {
-    $rxOnlyParams = @('Slot', 'SaveToSlot', 'ProfileName', 'MasterDb', 'GameDb', 'PcTrimDb', 'MicSend', 'MicSendDb', 'PreampDb',
-        'Eq', 'EqTarget', 'MuteMaster', 'MuteGame', 'MutePc', 'MuteMicSend', 'PeaceFile', 'TestTone', 'TestToneSeconds', 'ListProfiles',
-        'ShowEq', 'Save', 'Revert', 'ResetDefaults', 'FactoryResetAll', 'ClearClips')
-    $ignored = @($PSBoundParameters.Keys | Where-Object { $_ -in $rxOnlyParams })
-    if ($ignored.Count -gt 0) {
-        throw "-TargetTx only reads Pico1 status; these PC-side (Pico2) options cannot be combined with it: $($ignored -join ', ')"
-    }
     $txRaw = [BiwamasuHid]::Exchange($vidHex, $pidHex, $null, $true, 'S2B5')
     $txBcd = [uint16]($txRaw[8] -bor ([uint16]$txRaw[61] -shl 8))
     $lbits = $txRaw[7]
@@ -802,8 +823,14 @@ if ($ResetDefaults -and -not $FactoryResetAll) {
 }
 
 if ($Revert) {
+    $preRev = Read-PageWithRetry 0
+    $bothDirty = ((($preRev[8] -band 8) -ne 0) -and (($preRev[8] -band 16) -ne 0))
     [void][BiwamasuHid]::Exchange($vidHex, $pidHex, [byte[]]@(0x51, 0xa5), $false, $null)
-    Start-Sleep -Milliseconds 30
+    if ($bothDirty) {
+        $null = Wait-Page0Condition { param($p) (($p[8] -band 8) -eq 0) } 'Revert(Slot)'
+    } else {
+        $null = Wait-Page0Condition { param($p) (($p[7] -band 128) -eq 0) } 'Revert'
+    }
 }
 
 if ($ClearClips) {
@@ -937,8 +964,6 @@ if ($doSave) {
     $beforeSaves = [BitConverter]::ToUInt32($pre0, 49)
     $targetSlotByte = if ($null -ne $SaveToSlot) {
         [byte]($SaveToSlot - 1)
-    } elseif ($null -ne $Slot) {
-        [byte]($Slot - 1)
     } else {
         [byte]($pre0[8] -band 0x07)
     }
@@ -994,6 +1019,7 @@ $outObj = [ordered]@{
     MicSendEnabled    = ((($extFlags -shr 1) -band 1) -ne 0)
     UnsavedChanges     = (($stFlags -band 128) -ne 0)
     UnsavedSlotChanges = (($slotByte -band 8) -ne 0)
+    UnsavedBootChanges = (($slotByte -band 16) -ne 0)
     FlashLoaded        = (($stFlags -band 64) -ne 0)
     Links = [ordered]@{
         Switch2ToMixerRxOk   = $uartLocked

@@ -63,6 +63,9 @@ _Static_assert(CS_AC_FUNC1_INNER_LEN == 55, "Func1 CS_AC entity byte count");
     (AUDIO20_CTRL_RW << AUDIO20_FEATURE_UNIT_CTRL_MUTE_POS) | \
     (AUDIO20_CTRL_RW << AUDIO20_FEATURE_UNIT_CTRL_VOLUME_POS))
 
+#define CHAT_OT_CTRL_CONNECTOR ( \
+    AUDIO20_CTRL_R << AUDIO20_OUT_TERM_CTRL_CONNECTOR_POS)
+
 const uint8_t pack_configuration_descriptor[] = {
     TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, CONFIG_TOTAL_LEN, 0, 250),
 
@@ -112,14 +115,15 @@ const uint8_t pack_configuration_descriptor[] = {
     TUD_AUDIO20_DESC_CS_AS_ISO_EP(0, 0, 0, 0),
 
     // =========================================================================
-    // Audio Function 1: Biwamasu Mic to Switch2 (Line Connector Out -> TX Mic)
+    // Audio Function 1: Mic to Switch2 (Line Connector Out -> TX Mic)
     // Uses EXTERNAL_LINE_CONNECTOR so Discord/Windows will not hijack it as a
-    // default communications headset.
+    // default communications headset, plus UAC2 Connector Control + AC Interrupt
+    // EP so Windows hides the endpoint (UNPLUGGED) while mic-send is OFF.
     // =========================================================================
     TUD_AUDIO20_DESC_IAD(ITF_NUM_CHAT_CONTROL, 2, 7),
 
-    // Interface 3: Chat Send Audio Control
-    TUD_AUDIO20_DESC_STD_AC(ITF_NUM_CHAT_CONTROL, 0, 7),
+    // Interface 3: Chat Send Audio Control (+ 6B Interrupt IN EP 0x83)
+    TUD_AUDIO20_DESC_STD_AC(ITF_NUM_CHAT_CONTROL, 1, 7),
     TUD_AUDIO20_DESC_CS_AC(0x0200, AUDIO20_FUNC_IO_BOX, CS_AC_FUNC1_INNER_LEN, 0),
 
     TUD_AUDIO20_DESC_CLK_SRC(UAC2_ENTITY_CHAT_CLOCK, AUDIO20_CLOCK_SOURCE_ATT_INT_FIX_CLK, 5, 0, 0),
@@ -128,7 +132,8 @@ const uint8_t pack_configuration_descriptor[] = {
     TUD_AUDIO20_DESC_FEATURE_UNIT(UAC2_ENTITY_CHAT_FEATURE_UNIT, UAC2_ENTITY_CHAT_INPUT_TERMINAL, 0,
         FU_CTRL_MUTE_VOL, FU_CTRL_MUTE_VOL, FU_CTRL_MUTE_VOL),
     TUD_AUDIO20_DESC_OUTPUT_TERM(UAC2_ENTITY_CHAT_OUTPUT_TERMINAL, AUDIO_TERM_TYPE_EXTERNAL_LINE_CONNECTOR, 0,
-        UAC2_ENTITY_CHAT_FEATURE_UNIT, UAC2_ENTITY_CHAT_CLOCK, 0, 7),
+        UAC2_ENTITY_CHAT_FEATURE_UNIT, UAC2_ENTITY_CHAT_CLOCK, CHAT_OT_CTRL_CONNECTOR, 7),
+    TUD_AUDIO20_DESC_STD_AC_INT_EP(EPNUM_CHAT_INT, 8),
 
     // Interface 4: Chat Send Audio Streaming (EP 0x02 OUT Adaptive 196B Stereo -> Mono downmix)
     TUD_AUDIO20_DESC_STD_AS_INT(ITF_NUM_CHAT_STREAMING_OUT, 0, 0, 7),
@@ -173,7 +178,7 @@ const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {
         "Biwamasu Mix Out",
         "Biwamasu Capture",
         "Biwamasu Mixer",
-        "Biwamasu Mic to Switch2"
+        "Mic to Switch2"
     };
     if (!index) {
         out[0] = 0x0304;

@@ -11,6 +11,7 @@
 #include "hardware/sync.h"
 #include "hardware/timer.h"
 #include "hardware/uart.h"
+#include "hardware/structs/usb.h"
 #include "tusb.h"
 #include "device/dcd.h"
 #include "i2s_out.pio.h"
@@ -39,6 +40,7 @@ volatile uint16_t uart_ring[4096] __attribute__((aligned(8192)));
 static int32_t i2s_buf[2][DSP_I2S_BLOCK_FRAMES * 2] __attribute__((aligned(256)));
 static int32_t i2s_stage[DSP_I2S_BLOCK_FRAMES * 2];
 _Static_assert(sizeof(i2s_buf[0]) == 256, "Each I2S DMA ping-pong block must be 256 bytes for 8-bit hardware ring wrap");
+_Static_assert(sizeof(audio20_desc_channel_cluster_t) == 6, "UAC2 connector cluster response must be 6 bytes");
 
 static dsp_mixer_t mixer;
 static rx_usb_audio_t mic;
@@ -105,6 +107,7 @@ static volatile uint8_t usb_bus_reset_req = 0; // bit0=reset pending, bit1=count
 static bool timed_out = false;
 static int16_t win_vol_q8[3] = {0, 0, 0};
 static int16_t chat_win_vol_q8[3] = {0, 0, 0};
+static rx_uac2_jack_t chat_jack;
 
 void DSP_TIME_CRITICAL(dsp_lock_irq)(uint32_t *state_out) {
     if (dsp_spinlock) {
@@ -697,9 +700,19 @@ bool tud_audio_set_itf_close_ep_cb(uint8_t port, const tusb_control_request_t *r
     return true;
 }
 
-void tud_mount_cb(void) {
-    suspended = false;
-    force_s2mic_hb_now = true;
+static bool chat_jack_write_int_ep(void *ctx) {
+    (void)ctx;
+    const audio_interrupt_data_t msg = {
+        .v2 = {
+            .bInfo = 0u, // Class-specific, interface-originated
+            .bAttribute = AUDIO20_CS_REQ_CUR,
+            .wValue_cn_or_mcn = 0u,
+            .wValue_cs = AUDIO20_TE_CTRL_CONNECTOR,
+            .wIndex_ep_or_int = ITF_NUM_CHAT_CONTROL,
+            .wIndex_entity_id = UAC2_ENTITY_CHAT_OUTPUT_TERMINAL,
+        }
+    };
+    return tud_audio_int_n_write(1u, &msg);
 }
 
 static void reset_usb_host_state(bool count_bus_reset) {
@@ -707,6 +720,7 @@ static void reset_usb_host_state(bool count_bus_reset) {
     mic_active = false;
     chat_active = false;
     suspended = false;
+    rx_uac2_jack_on_reset(&chat_jack, profile_store.mic_send_enabled);
     rx_hid_queue_init(&hid_queue);
     rx_hid_ctx_reset_staging(&hid_ctx);
     // A-07 / D-07: Stop & flush all USB streams BEFORE clearing Windows mutes atomically under lock.
@@ -722,12 +736,49 @@ static void reset_usb_host_state(bool count_bus_reset) {
     if (count_bus_reset) bus_resets++;
 }
 
+static void drain_pending_usb_bus_reset(void) {
+    if (usb_bus_reset_req == 0u) return;
+    uint32_t irq = save_and_disable_interrupts();
+    uint8_t req = usb_bus_reset_req;
+    usb_bus_reset_req = 0u;
+    restore_interrupts(irq);
+    if (req != 0u) reset_usb_host_state((req & 2u) != 0u);
+}
+
+static void chat_jack_poll(void) {
+    drain_pending_usb_bus_reset();
+    bool cur_en = profile_store.mic_send_enabled;
+    if (cur_en == chat_jack.reported_en && !chat_jack.notify_pending) {
+        return;
+    }
+    // Mask USBCTRL_IRQ while checking hardware DPRAM EP enable so a concurrent USB bus reset ISR
+    // (which zeroes hw_endpoints[3][IN].dpram_buf to NULL) can never race tud_audio_int_n_write().
+    uint32_t irq = save_and_disable_interrupts();
+    bool hw_ep_ready = (usb_bus_reset_req == 0u) && !suspended && tud_mounted() && tud_audio_n_mounted(1u) &&
+                       ((usb_dpram->ep_ctrl[tu_edpt_number(EPNUM_CHAT_INT) - 1u].in & EP_CTRL_ENABLE_BITS) != 0u);
+    (void)rx_uac2_jack_poll(&chat_jack, profile_store.mic_send_enabled, hw_ep_ready, chat_jack_write_int_ep, NULL);
+    restore_interrupts(irq);
+}
+
+void tud_mount_cb(void) {
+    drain_pending_usb_bus_reset();
+    uint32_t irq = save_and_disable_interrupts();
+    bool rst_pending = (usb_bus_reset_req != 0u);
+    if (!rst_pending) {
+        suspended = false;
+        force_s2mic_hb_now = true;
+    }
+    rx_uac2_jack_on_mount(&chat_jack, profile_store.mic_send_enabled, rst_pending);
+    restore_interrupts(irq);
+}
+
 void tud_event_hook_cb(uint8_t port, uint32_t event, bool isr) {
     (void)port; (void)isr;
     if (event == DCD_EVENT_BUS_RESET_START || event == DCD_EVENT_BUS_RESET_END) {
         spk_active = false;
         mic_active = false;
         chat_active = false;
+        rx_uac2_jack_on_bus_reset_isr(&chat_jack);
         usb_bus_reset_req |= (uint8_t)(1u | (event == DCD_EVENT_BUS_RESET_END ? 2u : 0u));
     }
 }
@@ -758,6 +809,7 @@ void tud_resume_cb(void) {
         fill_mic();
     }
     restore_interrupts(irq);
+    rx_uac2_jack_on_resume(&chat_jack, profile_store.mic_send_enabled);
     force_s2mic_hb_now = true;
 }
 
@@ -783,6 +835,15 @@ bool tud_audio_get_req_entity_cb(uint8_t port, const tusb_control_request_t *r) 
         if (ctrl_sel == AUDIO20_CS_CTRL_CLK_VALID && r->bRequest == AUDIO20_CS_REQ_CUR) {
             audio20_control_cur_1_t valid = { .bCur = 1 };
             return tud_audio_buffer_and_schedule_control_xfer(port, r, &valid, sizeof(valid));
+        }
+        return false;
+    }
+
+    if (entity_id == UAC2_ENTITY_CHAT_OUTPUT_TERMINAL) {
+        if (ctrl_sel == AUDIO20_TE_CTRL_CONNECTOR && r->bRequest == AUDIO20_CS_REQ_CUR && ch == 0u) {
+            audio20_desc_channel_cluster_t cluster;
+            rx_uac2_jack_encode_cluster(profile_store.mic_send_enabled, (uint8_t *)&cluster);
+            return tud_audio_buffer_and_schedule_control_xfer(port, r, &cluster, sizeof(cluster));
         }
         return false;
     }
@@ -1116,6 +1177,7 @@ int main(void) {
     hid_ctx.now_us_fn = time_us_32;
     hid_ctx.after_flash_write_fn = on_after_flash_write;
     flash_cfg_load_store(&profile_store, &mixer);
+    rx_uac2_jack_init(&chat_jack, profile_store.mic_send_enabled);
 
     // Configure PIO0 SM0 for 48 kHz 32-bit 64fs Philips I2S
     pio_offset = pio_add_program(pio0, &i2s_out_32_program);
@@ -1172,13 +1234,7 @@ int main(void) {
         loop_last = now;
         if (gap > loop_max_us) loop_max_us = gap;
 
-        if (usb_bus_reset_req != 0u) {
-            uint32_t irq = save_and_disable_interrupts();
-            uint8_t req = usb_bus_reset_req;
-            usb_bus_reset_req = 0u;
-            restore_interrupts(irq);
-            reset_usb_host_state((req & 2u) != 0u);
-        }
+        drain_pending_usb_bus_reset();
 
         uart_poll();
         reverse_uart_poll(time_us_32());
@@ -1206,6 +1262,7 @@ int main(void) {
 
         // #5: Execute all queued HID state mutations strictly in FIFO arrival order.
         rx_hid_drain_queue(&hid_queue, &hid_ctx);
+        chat_jack_poll();
 
         if (boot_requested && (uint32_t)(time_us_32() - boot_requested) > 25000u) {
             reset_usb_boot(0, 0);

@@ -308,3 +308,58 @@ unsigned rx_usb_packet(rx_usb_audio_t *a, uint8_t out[196], unsigned *real_frame
     if (real_frames) *real_frames = real;
     return n;
 }
+
+void rx_uac2_jack_init(rx_uac2_jack_t *j, bool cur_en) {
+    j->reported_en = cur_en;
+    j->notify_pending = false;
+    j->ep_armed = false;
+}
+
+void rx_uac2_jack_on_bus_reset_isr(rx_uac2_jack_t *j) {
+    j->ep_armed = false;
+}
+
+void rx_uac2_jack_on_reset(rx_uac2_jack_t *j, bool cur_en) {
+    j->ep_armed = false;
+    j->reported_en = cur_en;
+    j->notify_pending = false;
+}
+
+void rx_uac2_jack_on_mount(rx_uac2_jack_t *j, bool cur_en, bool bus_reset_pending) {
+    if (bus_reset_pending) {
+        j->ep_armed = false;
+        return;
+    }
+    j->ep_armed = true;
+    j->reported_en = cur_en;
+    j->notify_pending = false;
+}
+
+void rx_uac2_jack_on_resume(rx_uac2_jack_t *j, bool cur_en) {
+    j->reported_en = cur_en;
+    j->notify_pending = true;
+}
+
+void rx_uac2_jack_encode_cluster(bool connected, uint8_t out_cluster6[6]) {
+    memset(out_cluster6, 0, 6u);
+    if (connected) {
+        out_cluster6[0] = 2u;    // bNrChannels = 2 (Front Left + Front Right)
+        out_cluster6[1] = 0x03u; // bmChannelConfig = 0x00000003 LE
+    }
+}
+
+bool rx_uac2_jack_poll(rx_uac2_jack_t *j, bool cur_en, bool hw_ep_ready,
+                       bool (*write_fn)(void *ctx), void *write_ctx) {
+    if (cur_en != j->reported_en) {
+        j->reported_en = cur_en;
+        j->notify_pending = true;
+    }
+    if (!j->notify_pending || !j->ep_armed || !hw_ep_ready || !write_fn) {
+        return false;
+    }
+    if (write_fn(write_ctx)) {
+        j->notify_pending = false;
+        return true;
+    }
+    return false;
+}

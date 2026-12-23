@@ -141,7 +141,7 @@
   <text x="919" y="408" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">Windows PC Host (Dual UAC 2.0 + WebHID)</text>
   <text x="919" y="427" text-anchor="middle" font-size="10.2" fill="#334155">Playback 1: Headphone (Biwamasu Mixer) — PC Audio Mix</text>
   <text x="919" y="444" text-anchor="middle" font-size="10.2" fill="#334155">Capture:    Line (Biwamasu Mixer) — OBS Raw Pre-EQ</text>
-  <text x="919" y="461" text-anchor="middle" font-size="10.2" fill="#334155">Playback 2: Line Out (Biwamasu Mic to Switch2) — Voice Chat</text>
+  <text x="919" y="461" text-anchor="middle" font-size="10.2" fill="#334155">Playback 2: Line Out (Mic to Switch2) — Voice Chat</text>
   <text x="919" y="478" text-anchor="middle" font-size="10.2" fill="#334155">WebHID/USB: Browser Tuning &amp; 1-Click Update (web/index.html)</text>
   <text x="919" y="498" text-anchor="middle" font-size="9.5" fill="#64748b">(Zero .exe install — self-contained offline-capable HTML)</text>
 

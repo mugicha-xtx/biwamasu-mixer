@@ -22,11 +22,11 @@
 
 ![Biwamasu Mixer 配線図](hardware/schematic.svg)
 
-- **信号経路とI2Sクロック維持範囲**：`Pico①`（`Biwamasu Mixer TX`）⇔ 3Mbps全二重UART（ジャンパ線3本直結）⇔ `Pico②`（`Biwamasu Mixer`）→ `Pico Omnibus`経由でI2S DAC（`PCM5100A` ＋ `PAM8908`）へ出力します。音声合成と11バンドEQは`RP2350`のCore 1専用SRAM上で動作し、通常動作中（音量・EQ変更、プロファイル切替、本体保存）はI2Sクロックを連続維持するため、DAC PLLロストによるポップノイズは起きません。プロファイル切替とマイク逆送切替はRAM上で即時反映（録音欠落ゼロ）され、Flashへの本体保存時のみCore 0が約35〜40ms停止します（録音停止中の保存を推奨）。ファームウェア更新（BOOTSEL再起動）時は事前に`GP22=LOW`でミュートし、再起動・クロック安定後にミュートを解除します（初期値はEQ OFF・マスター音量`-45.0 dB`）。
-- **遅延の推定根拠（約4.6〜4.9ms）**：計装実測とデータシートに基づく推定値です。UART 244B転送`0.813 ms` ＋ RX受信完了〜I2S出力の実測平均`2.475 ms` ＋ `PCM5100A`通常フィルタ群遅延約`0.458 ms`（計約`3.75 ms`）に、Switch2側のUSBパケット化位相とTX処理を加算しています（Switch2のUSB入力からアナログ出力までを共通クロックで直接比較した絶対遅延測定値ではありません）。
-- **OBS用の無加工分岐とビット完全一致条件**：Switch2の48kHz / 16bit / ステレオ音声は、EQや音量処理の手前でUAC 2.0入力（Windows表示名：`マイク (Biwamasu Mixer)`または`ライン (Biwamasu Mixer)`、内部端子種別`LineLevel`、上限`0.0 dB` Feature Unit）へ分岐します。Windows側が入力音量`100`・ミュート解除・「オーディオの強化」オフの状態でビット完全一致となります（OS側で録音音量を下げたりミュートした場合はその減衰・無音処理が適用されます）。
-- **PCマイク逆送と誤配線保護**：Windowsの再生先`Biwamasu Mic to Switch2`へ流した音声を`Pico①`へ逆送します。初期状態はオフ（Switch2本体マイク利用可）で、オン時もPC電源オフや逆送線の抜去から約2秒で自動的にオフへ復帰します。`Pico②`の`GP0`は正規信号の受信確立までハイインピーダンス入力に保たれ、ジャンパ1・2番の誤配線時でも出力衝突を防ぎます。
-- **WebHID / WebUSB単一HTML**：[`web/index.html`](web/index.html)は`Content-Security-Policy`で外部通信を遮断した単一HTMLです（ファームウェア自動更新時のみ同一オリジン上の公式`.uf2`を取得します。ローカルの`file://`直開きではWebHIDが無効になるため、GitHub Pages URLまたは`python -m http.server`等の`localhost`経由で開いてください）。
+- **信号経路とI2Sクロック維持範囲**：`Pico①`（`Biwamasu Mixer TX`）⇔ 3Mbps全二重UART（ジャンパ線3本直結）⇔ `Pico②`（`Biwamasu Mixer`）→ `Pico Omnibus`経由でI2S DAC（`PCM5100A` ＋ `PAM8908`）へ出力します。音声合成と11バンドEQは`RP2350`のCore 1専用SRAM上で動作し、音量・EQ変更、プロファイル切替、本体保存といった通常動作中はI2Sクロックを連続維持するため、DAC PLLロストによるポップノイズは起きません。プロファイル切替とマイク逆送切替は録音欠落なしでRAMへ即時反映され、Flashへの本体保存時のみCore 0が約35〜40ms停止するため、録音停止中の保存を推奨します。ファームウェア更新でのBOOTSEL再起動時は事前に`GP22=LOW`でミュートし、再起動・クロック安定後にミュートを解除します（初期値はEQ OFF・マスター音量`-45.0 dB`）。
+- **遅延の推定根拠（約4.6〜4.9ms）**：計装実測とデータシートに基づく推定値です。UART 244B転送`0.813 ms` ＋ RX受信完了〜I2S出力の実測平均`2.475 ms` ＋ `PCM5100A`通常フィルタ群遅延約`0.458 ms`（計約`3.75 ms`）に、Switch2側のUSBパケット化位相とTX処理を加算しています。Switch2のUSB入力からアナログ出力までを共通クロックで直接比較した絶対遅延測定値ではありません。
+- **OBS用の無加工分岐とビット完全一致条件**：Switch2の48kHz / 16bit / ステレオ音声は、EQや音量処理の手前でUAC 2.0入力へ分岐します（Windows表示名は`マイク (Biwamasu Mixer)`または`ライン (Biwamasu Mixer)`、内部端子種別`LineLevel`、上限`0.0 dB` Feature Unit）。Windows側が入力音量`100`・ミュート解除・「オーディオの強化」オフの状態でビット完全一致となり、OS側で録音音量を下げたりミュートした場合はその減衰・無音処理が適用されます。
+- **PCマイク逆送と誤配線保護**：Windowsの再生先`ライン (Mic to Switch2)`へ流した音声を`Pico①`へ逆送します。初期状態はオフになっており、オフの間はSwitch2本体マイクをそのまま使えるほか、UAC2端子接続検出によってWindowsの出力デバイス一覧からも自動で非表示になります。オン時も、PC電源オフや逆送線の抜去から約2秒で自動的にオフへ復帰します。また、`Pico②`の`GP0`は正規信号の受信確立までハイインピーダンス入力に保たれ、ジャンパ1・2番の誤配線時でも出力衝突を防ぎます。
+- **WebHID / WebUSB単一HTML**：[`web/index.html`](web/index.html)は`Content-Security-Policy`で外部通信を遮断した単一HTMLで、ファームウェア自動更新時のみ同一オリジン上の公式`.uf2`を取得します。ローカルの`file://`直開きではWebHIDが無効になるため、GitHub Pages URLまたは`python -m http.server`等の`localhost`経由で開いてください。
 
 </details>
 
@@ -183,7 +183,7 @@ Switch2本体の音量をMAXにして使う仕組みなので、音量設定が�
 - Switch2の本体設定から「ヘッドホン バーチャルサラウンド」をON、「ヘッドホンの最大音量を下げる」をOFFにして、Switch2本体の音量を**MAX**（最大）まで上げておきます（小さいままだと後段で音量を上げたときにホワイトノイズが目立ちやすくなり、OBSに入る音量も小さくなるためです）。
 
 ### 2. WindowsとOBSの設定
-- **PCの再生先**：Windowsの音声出力先を「**ヘッドホン (Biwamasu Mixer)**」にします。Windowsの音量スライダーはPC音（Discordや動画など）だけに効くため、通話音とのバランス調整もWindows側からそのまま行えます。（※もう一つ出る **`Biwamasu Mic to Switch2`** はゲームチャット逆送用なので、普段の再生先には選ばないでください）
+- **PCの再生先**：Windowsの音声出力先を「**ヘッドホン (Biwamasu Mixer)**」にします。Windowsの音量スライダーはPC音（Discordや動画など）だけに効くため、通話音とのバランス調整もWindows側からそのまま行えます。（※「Switch2へのマイク送信」をオンにしている間だけもう一つ出る **`ライン (Mic to Switch2)`** はゲームチャット逆送用なので、普段の再生先には選ばないでください）
 - **OBSの設定**：OBSのソースから「音声入力キャプチャ」を追加し、デバイスに「**マイク (Biwamasu Mixer)**」または「**ライン (Biwamasu Mixer)**」（環境で表示名が異なります）を選びます。Windowsの「設定 → システム → サウンド → 入力」で該当デバイスを開き、**入力音量「100」・ミュート解除・「オーディオの強化」オフ**になっていることを確認してください。EQや音量調節を通らない無加工のSwitch2ゲーム音がそのままOBSに入ります。
 
 <details>
@@ -342,17 +342,18 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Control-BiwamasuMixer.ps1
 <details>
 <summary>PCに繋いだマイクの声をSwitch2本体の「ゲームチャット」にも送る方法</summary>
 
-ジャンパ線を3本繋いでいる場合、PCに繋いだUSBマイクやXLRマイクの声を、**DiscordやOBSで使いながら同時にSwitch2本体の「ゲームチャット」へも送れます**（Windowsの再生先 **`Biwamasu Mic to Switch2`** に流した音声がSwitch2へUSBマイクとして届きます）。
+ジャンパ線を3本繋いでいる場合、PCに繋いだUSBマイクやXLRマイクの声を、**DiscordやOBSで使いながら同時にSwitch2本体の「ゲームチャット」へも送れます**（Windowsの再生先 **`ライン (Mic to Switch2)`** に流した音声がSwitch2へUSBマイクとして届きます）。
 
 - **事前準備：Web設定ページで「Switch2へのマイク送信」をオンにする**
-  - Switch2はUSBマイクが繋がっていると自動でそちらを優先する仕様のため、普段Switch2本体マイクを邪魔しないよう**初期状態はオフ**になっています。
-  - Web設定ページの **`Switch2へのマイク送信`** 欄で「**有効にする**」にチェックを入れると即時切り替わり、約1秒だけSwitch2側のUSB音声が再接続されます。電源オフ後もオンを維持したい場合は、録音停止中に右下の **`[本体に保存...]`** を押してください（保存後はプロファイルを切り替えても維持されます。また、オンのままPCの電源を切っても約2秒で自動的にオフへ戻るため、PCオフ時はそのままSwitch2本体マイクで遊べます）。
+  - Switch2はUSBマイクが繋がっていると自動でそちらを優先する仕様のため、普段Switch2本体マイクを邪魔しないよう**初期状態はオフ**になっています。オフの間はWindowsの出力デバイス一覧からも自動で隠れます。
+  - Web設定ページの **`Switch2へのマイク送信`** 欄で「**有効にする**」にチェックを入れると即時切り替わり、Windowsの出力先に **`ライン (Mic to Switch2)`** が現れるとともに、約1秒だけSwitch2側のUSB音声が再接続されます。
+  - 電源オフ後もオンを維持したい場合は、録音停止中に右下の **`[本体に保存...]`** を押してください。保存後はプロファイルを切り替えても設定が維持されます。また、オンのままPCの電源を切っても約2秒で自動的にオフへ戻るため、PCオフ時はそのままSwitch2本体マイクで遊べます。
 - **方法A：OBSを使っている場合（ノイズ抑制フィルタ等も効かせられるのでおすすめ）**
-  1. OBSの「設定 → 音声 → 詳細 → **モニタリングデバイス**」で **`Biwamasu Mic to Switch2`** を選んで「OK」を押します。
+  1. OBSの「設定 → 音声 → 詳細 → **モニタリングデバイス**」で **`ライン (Mic to Switch2)`** を選んで「OK」を押します。
   2. OBSの「音声ミキサー」にある自分のマイクの歯車アイコン →「**オーディオの詳細プロパティ**」を開き、自分のマイクの「**音声モニタリング**」を **`モニターと出力`**（録画・配信に自分の声を入れたくないときは`モニターのみ（出力はミュート）`）にします。（※ゲーム音やデスクトップ音声は必ず **`モニターオフ`** のままにしてください。オンにするとゲーム音までボイチャ相手に送られます）
 - **方法B：OBSを起動せずに送りたい場合（Windows標準機能）**
   1. Windowsキー＋`R`で`mmsys.cpl`を開き、「**録音**」タブから自分のマイクをダブルクリックします。
-  2. 「**聴く**」タブで「**このデバイスを聴く**」にチェックを入れ、「このデバイスを使用して再生する」から **`Biwamasu Mic to Switch2`** を選んで「OK」を押します。
+  2. 「**聴く**」タブで「**このデバイスを聴く**」にチェックを入れ、「このデバイスを使用して再生する」から **`ライン (Mic to Switch2)`** を選んで「OK」を押します。
 - **音量調整とSwitch2側のマイク切り替え**：送信音量や一時ミュートはWeb設定ページから操作できます。オンの状態でも、Switch2の「設定 → オーディオ」やゲームチャット設定からUSBマイク（`Biwamasu Mixer TX`）と本体マイクを手動で切り替えられます。
 
 </details>
@@ -397,7 +398,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Control-BiwamasuMixer.ps1
    - Enumerates as **`Biwamasu Mixer TX`**: UAC 1.0 USB Headset (48 kHz stereo speaker OUT + optional 48 kHz mono mic IN) + Vendor HID (`S2B5`) with software BOOTSEL support.
    - Forwards console stereo PCM over UART and returns downmixed, pace-adapted PC microphone audio to console GameChat when enabled.
 2. **`firmware/rx-mixer` (`biwamasu-mixer-rx.uf2`, `MIXER_USB_PID`) — PC USB Host Port**
-   - Enumerates as **`Biwamasu Mixer`**: Dual-UAC 2.0 composite audio device (`Headphone` OUT + `Line` IN + `Biwamasu Mic to Switch2` Line OUT) + Vendor HID (`UAP2`).
+   - Enumerates as **`Biwamasu Mixer`**: Dual-UAC 2.0 composite audio device (`Headphone` OUT + `Line` IN + `Mic to Switch2` Line OUT with UAC2 connector presence detection) + Vendor HID (`UAP2`).
    - **Core 1 SRAM DSP**: Runs I2S DMA, 4-point Catmull-Rom resamplers, and a 64-bit RBJ-derived float32 11-band parametric EQ (`Switch 2 + PC Mix` or `Switch 2 Only`) in SRAM on Core 1 (`~4.6–4.9 ms` estimated console-to-headphone latency). Keeps I2S clocks continuous across normal edits, RAM profile switches, and Flash saves, and mutes `GP22` across BOOTSEL reboots.
    - **OBS Raw Capture (`Line` IN)**: Branches upstream of the mixer/EQ (`0.0 dB` max Feature Unit; bit-exact when OS input volume is 100, unmuted, and audio enhancements are off).
    - **Host Control**: Single-file WebHID/WebUSB interface ([`web/index.html`](web/index.html), `Content-Security-Policy: default-src 'none'`) and PowerShell CLI (`scripts/Control-BiwamasuMixer.ps1`) for mixing, Peace EQ import, 6-slot onboard profile storage, and `PICOBOOT` firmware updates.

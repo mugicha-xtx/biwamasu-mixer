@@ -75,4 +75,4 @@ git commit -m "Configure official USB VID/PID"
 1. **`biwamasu-mixer-tx`（`firmware/tx-bridge`, `BRIDGE_USB_PID`）**
    - ゲーム機（Switch 2 ドック等）に接続する UAC 1.0 ヘッドセット（48 kHz ステレオスピーカー OUT ＋ 48 kHz モノラルマイク IN）＋ 診断/BOOTSEL 用 Vendor HID（`S2B5`）。
 2. **`biwamasu-mixer-rx`（`firmware/rx-mixer`, `MIXER_USB_PID`）**
-   - Windows PC に接続する Dual-UAC 2.0 複合オーディオインターフェース（PC ミックス再生用ヘッドホン OUT ＋ OBS 無加工録音用ライン IN ＋ Switch 2 ボイチャ送信用第 2 再生ライン OUT `Biwamasu Mic to Switch2`）＋ WebHID / CLI 制御・オンボード 6 プロファイル・リアルタイムレベルメーター用 Vendor HID（`UAP2`）。
+   - Windows PC に接続する Dual-UAC 2.0 複合オーディオインターフェース（PC ミックス再生用ヘッドホン OUT ＋ OBS 無加工録音用ライン IN ＋ Switch 2 ボイチャ送信用第 2 再生ライン OUT `Mic to Switch2`）＋ WebHID / CLI 制御・オンボード 6 プロファイル・リアルタイムレベルメーター用 Vendor HID（`UAP2`）。
