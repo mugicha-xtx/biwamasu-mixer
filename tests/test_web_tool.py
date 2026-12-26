@@ -612,6 +612,17 @@ async function runHidRegression() {
     assert.deepStrictEqual(writes, [0x10001000, 0x10000000], '#12: boot sector 0x10000000 must be written LAST');
     assert.deepStrictEqual(readsAfterErase, [0x10001000, 0x10000000], '#12: body sector must verify before boot sector write/verify');
     assert.strictEqual(virgin.ops[virgin.ops.length - 1].cmdId, 0x0a, '#12: final op must be PC_REBOOT2');
+
+    // RX post-flash auto-reconnect timeout/miss must guide manual connection instead of hanging on "Reconnecting..."
+    const prevNavRx = globalThis.navigator;
+    try {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { usb: prevNavRx.usb } });
+      const virginRx = makeMockPicobootUsb([]);
+      await T.executePicobootSectors(virginRx.usb, [[0x10000000, sec0]], 'RX');
+      assert(elements.get('fwLog').textContent.includes('接続する'), 'RX auto-reconnect miss must guide manual Connect');
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: prevNavRx });
+    }
   }
 
   // --- #11: Confirmation modal must not be overwritten while already open
@@ -974,6 +985,22 @@ async function runHidRegression() {
   assert.strictEqual(T.state.testTone, false, 'failed toggleTestTone must roll state.testTone back');
   assert.strictEqual(alerts.length, 1, 'failed toggleTestTone must alert user');
 
+  // --- Failed btnFlatEq and btnClearClips must alert user instead of silently swallowing HID errors
+  dev.fw.failSendOnce = true;
+  alerts.length = 0;
+  elements.get('btnFlatEq').dispatch('click');
+  for (let i = 0; i < 200 && (alerts.length === 0 || T.state.pendingWrites > 0 || T.state.syncInFlight); i++) await sleep(5);
+  assert.strictEqual(alerts.length, 1, 'failed btnFlatEq must alert user');
+
+  T.state.clips = 7;
+  elements.get('diagClips').textContent = '7 回';
+  dev.fw.failSendOnce = true;
+  alerts.length = 0;
+  elements.get('btnClearClips').dispatch('click');
+  for (let i = 0; i < 200 && (alerts.length === 0 || T.state.pendingWrites > 0); i++) await sleep(5);
+  assert.strictEqual(alerts.length, 1, 'failed btnClearClips must alert user');
+  assert.strictEqual(T.state.clips, 7, 'failed btnClearClips must not clear clip count');
+
   await T.disconnectMixer();
   T.state.dev = null;
 }
@@ -1090,7 +1117,7 @@ function makeMockEl(id) {{
 
 const elements = new Map();
 for (const id of htmlIds) elements.set(id, makeMockEl(id));
-const dynamicIdPattern = /^(eqRow|eqOn|eqType|eqFiltBtn|eqFc|eqCvs|eqRng|eqGain|eqQ)\\d+$/;
+const dynamicIdPattern = /^(eqRow|eqOn|eqFiltBtn|eqFc|eqCvs|eqRng|eqGain|eqQ)\\d+$/;
 const missingIds = [];
 
 globalThis.window = {{

@@ -913,13 +913,6 @@ void dsp_sw_push_s16le(dsp_mixer_t *m, const uint8_t *pcm, unsigned frames) {
     dsp_unlock_irq(irq);
 }
 
-void dsp_pc_flush(dsp_mixer_t *m) {
-    uint32_t irq = 0;
-    dsp_lock_irq(&irq);
-    dsp_pc_flush_unlocked(m);
-    dsp_unlock_irq(irq);
-}
-
 void dsp_pc_set_active(dsp_mixer_t *m, bool on) {
     uint32_t irq = 0;
     dsp_lock_irq(&irq);

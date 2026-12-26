@@ -626,9 +626,6 @@ fieldset.grp-box > legend {
   opacity: 0.45;
   filter: grayscale(1);
 }
-.eq-hidden-sel {
-  display: none;
-}
 .eq-graph-box {
   background: #ffffff;
   border: 1px solid var(--border-list);
@@ -1032,7 +1029,6 @@ details.wf-details[open] > summary {
               </svg>
             </span>
           </button>
-          <input type="checkbox" id="chkEqModal" style="display:none;" disabled>
         </div>
 
         <div class="eq-subbar">
@@ -2617,28 +2613,14 @@ details.wf-details[open] > summary {
         onSingleBandEdited(i);
       });
 
-      const sel = document.createElement('select');
-      sel.className = 'eq-hidden-sel'; sel.id = `eqType${i}`;
-      FILT_NAMES.forEach((n, code) => {
-        const opt = document.createElement('option');
-        opt.value = String(code); opt.textContent = n;
-        sel.appendChild(opt);
-      });
-      sel.value = String(state.bands[i].type);
-
       const applyFilterType = (nt) => {
         state.bands[i].type = nt;
-        sel.value = String(nt);
         if (nt !== 0 && state.bands[i].q === 1.41) state.bands[i].q = 0.71;
         if (nt === 0 && state.bands[i].q === 0.71) state.bands[i].q = 1.41;
         markManualEqLabel();
         syncEqTableFromState();
         onSingleBandEdited(i);
       };
-
-      sel.addEventListener('change', () => {
-        applyFilterType(parseInt(sel.value, 10));
-      });
 
       const filtBtn = document.createElement('button');
       filtBtn.type = 'button';
@@ -2672,7 +2654,7 @@ details.wf-details[open] > summary {
       onWrap.appendChild(chk);
 
       // Exact Peace 1.7 vertical order: Frequencies -> Vertical TrackBar -> Gain Values -> Quality (Q) -> Filter Curve Button -> Band ON
-      col.append(inpFc, cvsGain, inpGain, inpQ, filtBtn, sel, onWrap);
+      col.append(inpFc, cvsGain, inpGain, inpQ, filtBtn, onWrap);
       rack.appendChild(col);
     }
   }
@@ -2683,7 +2665,6 @@ details.wf-details[open] > summary {
       const b = state.bands[i];
       if ($(`eqOn${i}`)) {
         $(`eqOn${i}`).checked = b.enabled; $(`eqOn${i}`).disabled = dis;
-        $(`eqType${i}`).value = String(b.type); $(`eqType${i}`).disabled = dis;
         $(`eqFc${i}`).value = fmtDec(b.fc, 0, 2); $(`eqFc${i}`).disabled = dis;
         $(`eqGain${i}`).value = fmtDec(b.gain, 1, 2); $(`eqGain${i}`).disabled = dis;
         $(`eqQ${i}`).value = fmtDec(b.q, 2, 4); $(`eqQ${i}`).disabled = dis;
@@ -2946,7 +2927,6 @@ details.wf-details[open] > summary {
       $('mutePc').checked     = (state.userMute & 4) !== 0;
       $('muteMic').checked    = (state.userMute & 8) !== 0;
       $('chkEq').checked = state.eqEnabled;
-      $('chkEqModal').checked = state.eqEnabled;
       $('selEqTarget').value = String(state.eqTarget);
       $('selEqTargetEq').value = String(state.eqTarget);
       syncEqPowerUi();
@@ -3295,7 +3275,7 @@ details.wf-details[open] > summary {
       'selSlotQuick', 'numMaster', 'muteMaster',
       'numGame', 'muteGame', 'numPc', 'mutePc', 'chkMicSendEn',
       'chkEq', 'btnEqPower', 'selEqTarget', 'btnLoadPeace', 'btnOpenAi',
-      'chkEqModal', 'selEqTargetEq', 'numPreamp', 'btnAutoPreamp', 'btnFlatEq',
+      'selEqTargetEq', 'numPreamp', 'btnAutoPreamp', 'btnFlatEq',
       'btnModalLoadPeace', 'btnModalExportPeace', 'btnModalAi',
       'btnProfSwitch', 'btnProfSaveHere', 'btnProfRename', 'btnProfFactory',
       'btnTestTone', 'btnClearClips', 'btnResetSlot', 'btnSave', 'btnRxBootsel'
@@ -3335,7 +3315,6 @@ details.wf-details[open] > summary {
     $('muteMic').checked    = (state.userMute & 8) !== 0;
 
     $('chkEq').checked = state.eqEnabled;
-    $('chkEqModal').checked = state.eqEnabled;
     syncEqPowerUi();
     $('selEqTarget').value = String(state.eqTarget);
     $('selEqTargetEq').value = String(state.eqTarget);
@@ -3822,7 +3801,6 @@ details.wf-details[open] > summary {
     if (!state.dev || state.slotBusy || state.saveBusy || state.syncInFlight) return;
     state.eqEnabled = !state.eqEnabled;
     $('chkEq').checked = state.eqEnabled;
-    $('chkEqModal').checked = state.eqEnabled;
     syncEqPowerUi();
     updateEqSummaryLabel();
     scheduleParamsSend();
@@ -3831,15 +3809,6 @@ details.wf-details[open] > summary {
   $('chkEq').addEventListener('change', () => {
     if (state.slotBusy || state.saveBusy || state.syncInFlight) { $('chkEq').checked = state.eqEnabled; return; }
     state.eqEnabled = $('chkEq').checked;
-    $('chkEqModal').checked = state.eqEnabled;
-    syncEqPowerUi();
-    updateEqSummaryLabel();
-    scheduleParamsSend();
-  });
-  $('chkEqModal').addEventListener('change', () => {
-    if (state.slotBusy || state.saveBusy || state.syncInFlight) { $('chkEqModal').checked = state.eqEnabled; return; }
-    state.eqEnabled = $('chkEqModal').checked;
-    $('chkEq').checked = state.eqEnabled;
     syncEqPowerUi();
     updateEqSummaryLabel();
     scheduleParamsSend();
@@ -3888,7 +3857,11 @@ details.wf-details[open] > summary {
     state.eqSourceName = '';
     syncControlsFromState();
     syncEqTableFromState();
-    try { await sendWholeEqState(null); } catch (_) {}
+    try {
+      await sendWholeEqState(null);
+    } catch (err) {
+      alert((state.lang === 'ja' ? 'フラット設定の送信に失敗しました: ' : 'Failed to apply flat EQ: ') + (err && err.message ? err.message : String(err)));
+    }
   });
 
   // Test Tone, Clip Reset, Save, Revert, Reset
@@ -3910,7 +3883,12 @@ details.wf-details[open] > summary {
 
   $('btnClearClips').addEventListener('click', async () => {
     if (!state.dev) return;
-    try { await sendHidCmd([0x53, 0xa5]); } catch (_) { return; }
+    try {
+      await trackedSend(() => sendHidCmd([0x53, 0xa5]));
+    } catch (err) {
+      alert((state.lang === 'ja' ? '音割れ回数のリセットに失敗しました: ' : 'Failed to reset clip counter: ') + (err && err.message ? err.message : String(err)));
+      return;
+    }
     state.clips = 0;
     $('diagClips').textContent = state.lang === 'ja' ? '0 回' : '0';
     $('diagClips').style.color = 'var(--text)';
@@ -5536,6 +5514,10 @@ details.wf-details[open] > summary {
         logFw(ja
           ? `PC側（Pico②）の更新・再起動を確認しました。(${formatBcd(state.rxBcd)})`
           : `PC side (Pico 2) update & reboot verified (${formatBcd(state.rxBcd)}).`, false);
+      } else {
+        logFw(ja
+          ? 'PC側（Pico②）の書き込み・照合が完了しました。自動で再接続できなかったため、右上の「接続する」から接続してください。（認識されない場合はUSBケーブルを一度抜き差ししてください）'
+          : 'PC side (Pico 2) update & verification complete. Automatic reconnection timed out — click "Connect" at the top right (replug the USB cable once if not listed).', false);
       }
     } else {
       logFw(ja

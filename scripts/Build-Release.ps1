@@ -78,10 +78,24 @@ if ($effBridgePid -eq $effMixerPid) {
 if ($effVid -ge 0xffff -or $effBridgePid -ge 0xffff -or $effMixerPid -ge 0xffff) {
     throw 'USB VID/PID must be in 0x0001..0xFFFE (0xFFFF is reserved).'
 }
-if (!$DevTestIds -and !$AllowDirty -and (Get-Command git -ErrorAction SilentlyContinue)) {
-    $dirtyLines = git -C $root status --porcelain
+if (!$DevTestIds -and !$AllowDirty) {
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+        throw 'Git is required to verify a clean working tree before building a public release (install Git for Windows or pass -AllowDirty).'
+    }
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $global:LASTEXITCODE = 0
+        $dirtyLines = & git -C $root status --porcelain 2>$null
+        $gitRc = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
+    if ($gitRc -ne 0) {
+        throw "Failed to verify Git working tree status in '$root' (git status exited with code $gitRc). Ensure this is a valid Git checkout or pass -AllowDirty."
+    }
     if ($dirtyLines) {
-        throw "Working tree has uncommitted modifications. Commit all changes before building a public release (or pass -AllowDirty)."
+        throw 'Working tree has uncommitted modifications. Commit all changes before building a public release (or pass -AllowDirty).'
     }
 }
 

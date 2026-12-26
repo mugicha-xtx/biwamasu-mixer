@@ -277,7 +277,6 @@ void dsp_sw_mark_ended(dsp_mixer_t *m);
 void dsp_sw_set_active(dsp_mixer_t *m, bool on);
 void dsp_sw_push_s16le(dsp_mixer_t *m, const uint8_t *pcm, unsigned frames);
 
-void dsp_pc_flush(dsp_mixer_t *m);
 void dsp_pc_set_active(dsp_mixer_t *m, bool on);
 void dsp_pc_push_s16le(dsp_mixer_t *m, const uint8_t *pcm, unsigned frames);
 
