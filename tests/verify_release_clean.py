@@ -35,6 +35,9 @@ required_files = [
     'tests/check_rx_artifact.py',
     '.github/workflows/deploy-pages.yml',
     '.github/workflows/ci-dev-build.yml',
+    '.github/ISSUE_TEMPLATE/config.yml',
+    '.github/ISSUE_TEMPLATE/01-bug-report.yml',
+    '.github/ISSUE_TEMPLATE/02-feature-request.yml',
     'tests/test_tx_bridge_arm.py',
     'tests/test_rx_dsp_arm.py',
     'tests/test_web_tool.py',
@@ -209,7 +212,7 @@ if __name__ == '__main__':
         else:
             txt = p.read_text(encoding='utf-8')
 
-        if ext in spdx_exts or p.name in ('CMakeLists.txt', 'deploy-pages.yml', 'ci-dev-build.yml'):
+        if ext in spdx_exts or ext == '.yml' or p.name == 'CMakeLists.txt':
             head = txt[:240]
             assert 'SPDX-License-Identifier: MIT' in head, f'Missing SPDX header in {rel}'
             assert 'Copyright (c) 2026 mugicha_xtx' in head, f'Missing copyright header in {rel}'

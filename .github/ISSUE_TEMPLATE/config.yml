@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 mugicha_xtx
+blank_issues_enabled: false
+contact_links:
+  - name: "⚠️ 個別サポート対象外 / No Individual Support"
+    url: https://github.com/mugicha-xtx/biwamasu-mixer#readme
+    about: "動かない・設定が分からない等の個別相談はサポート対象外です。READMEと状況をChatGPT/Claude/Gemini等に渡して自己解決してください / No 1-on-1 setup support. Pass the README & your setup to an AI assistant."

@@ -1,5 +1,7 @@
 # Biwamasu Mixer
 
+> **English**: Architecture & USB PID notes: **[English Summary](#english-summary)** ｜ BOM & pin-to-pin wiring: **[hardware/README.md](hardware/README.md)** ｜ The **[Web Setting Tool](https://mugicha-xtx.github.io/biwamasu-mixer/)** has an **`EN`** toggle (top right). For full assembly & Windows/OBS setup steps, translate this page with your browser or pass it to an AI assistant (personal DIY project; no individual support).
+
 **（🚧現在、オープンソース用USB PIDの取得待ち中のため、Releasesへの配布ZIP公開はしていません。配布ZIP公開はPIDが取得できるまでお待ちください。）**
 
 **Biwamasu Mixer**は、Switch2のUSB音声とPCの音をハードウェア側でミックスして聴ける、オープンソースの自作オーディオミキサーです。市販のマイコン基板をはんだ付け不要で繋いで組めます。
@@ -386,6 +388,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Control-BiwamasuMixer.ps1
 
 ---
 
+<a id="english-summary"></a>
 ## English Summary (For Open-Source Hardware & USB PID Reviewers)
 
 **Biwamasu Mixer** (formerly `Switch2 Pico Audio Pack Bridge`) is a dual-RP2350 open-source USB audio bridge and hardware mixer released under the **MIT License** (`Copyright (c) 2026 mugicha_xtx`).

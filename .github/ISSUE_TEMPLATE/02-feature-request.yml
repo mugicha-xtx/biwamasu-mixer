@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 mugicha_xtx
+name: "機能要望 / Feature Request"
+description: "機能改善や追加アイデアの提案（実装・返信の約束なし） / Suggest an enhancement (no guarantee of implementation or reply)."
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        - 日本語または英語でご記入いただけます（英語の提案は AI 翻訳で読みます）。
+        - 個人開発のため個別返信や実装のお約束はできませんが、作者が必要と判断したもののみ今後の参考にします。
+        - English submissions are welcome (read via AI translation). No replies or implementation are promised.
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "提案内容と背景（ユースケース） / Proposal & Use Case"
+      description: "「どんな場面で何に困っていて、どういう改善があるとよいか」を簡潔に記載してください。 / Briefly describe the use case or problem and your proposed improvement."
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: agreement
+    attributes:
+      label: "受付条件への同意 / Policy Agreement"
+      options:
+        - label: "**実装や返信は約束されず、作者が必要と判断したもののみ今後の参考にする（見送りの場合も回答なしでクローズされることがある）**ことに同意する / I agree that **implementation and replies are not promised**, and suggestions are only considered at the author's discretion."
+          required: true

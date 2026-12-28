@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 mugicha_xtx
+name: "バグ報告 / Bug Report"
+description: "客観データ（動作チェック画面・CLI出力・配線写真）付きの不具合報告専用（個別サポート不可） / Reproducible bug reports with diagnostics only (no 1-on-1 support)."
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        - **個別サポートや往復ヒアリングは一切行いません。**「動かない・設定方法が分からない」といった個別トラブルは、[README](https://github.com/mugicha-xtx/biwamasu-mixer#readme)（および [hardware/README.md](https://github.com/mugicha-xtx/biwamasu-mixer/blob/main/hardware/README.md)）とご自身の状況を ChatGPT / Claude / Gemini 等の AI に渡して自己解決してください。
+        - 日本語または英語でご記入いただけます（作者は英語の報告を AI 翻訳で読みます）。
+        - **No 1-on-1 troubleshooting or back-and-forth support is provided.** For setup or wiring questions, pass the README and your situation to an AI assistant. Reports in English are welcome (read via AI translation).
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: "事前確認・受付条件への同意 / Pre-flight Checks & Policy Agreement"
+      description: "すべて確認・同意のうえチェックしてください。 / All items below must be verified and agreed to before submitting."
+      options:
+        - label: "指定パーツ（**Raspberry Pi Pico 2 H ×2**、**Pimoroni Pico Omnibus**、**Pico Audio Pack `PIM544`**）および **Windows 11 + Switch 2（ドック接続）** 環境であることを確認した / Verified on the specified hardware (`Pico 2 H` x2, `Pico Omnibus`, `Pico Audio Pack PIM544`) with **Windows 11 + Switch 2 (docked)**."
+          required: true
+        - label: "両方の Micro-USB ケーブルが**データ通信対応品**（充電専用ではない）であり、`Pico①`（Switch 2側 = `tx.uf2`）と `Pico②`（PC側 = `rx.uf2`）の取り違えや `Omnibus` 空きスロットへの `Pico①` 直挿しをしていないことを確認した / Verified both Micro-USB cables carry data (not charge-only), TX/RX `.uf2` roles match `Pico 1`/`Pico 2`, and `Pico 1` is NOT plugged into `Pico Omnibus`."
+          required: true
+        - label: "有線イヤホン／ヘッドホンを `LINE OUT` ではなく **`PHONES` 端子の根元（カチッと止まる奥）まで**挿し、Switch 2・Windows・Web設定ページの音量とミュート設定を確認した / Verified wired headphones are fully seated in **`PHONES`** (not `LINE OUT`) and volume/mute settings are checked."
+          required: true
+        - label: "**個別サポート・全件返信の保証はなく、情報不足や環境・配線固有の問題は回答なしでクローズされる**ことに同意する / I agree that **1-on-1 support and replies are not guaranteed**, and incomplete or environment/wiring-specific issues will be closed without response."
+          required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: "ファームウェアのバージョン・コミット / Firmware Version or Commit"
+      description: "Web設定ページや Control-BiwamasuMixer.ps1 に表示されるバージョン、またはビルド元コミット / Version shown in the Web Setting Tool / CLI, or git commit hash."
+      placeholder: "例 / e.g.: v1.0.0 (RX v1.0 / TX v1.0) or commit bd3f2ed"
+    validations:
+      required: true
+
+  - type: textarea
+    id: symptoms
+    attributes:
+      label: "現象と再現手順 / Symptoms & Steps to Reproduce"
+      description: "「何をしたら・どうなったか（期待する動作との違い）」を簡潔・具体的に記載してください。 / Describe what happened, exact steps to reproduce, and expected behavior."
+      placeholder: |
+        1.
+        2.
+        実際の挙動 / Actual:
+        期待する挙動 / Expected:
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: "【必須】Web設定ページ「動作チェック」画面のスクショ、または CLI 出力 / [Required] \"Audio Check\" Tab Screenshot or CLI Output"
+      description: "Web設定ページ左メニュー `[動作チェック]`（英語表示: `[Audio Check]`）タブ全体のスクリーンショットをこの欄へドラッグ＆ドロップ（または貼り付け）するか、PowerShell で `.\\scripts\\Control-BiwamasuMixer.ps1` を実行した JSON 出力全文を貼り付けてください。（※PC自体に認識されず両方とも取得不能な場合のみ、Windows デバイスマネージャー等の画面スクショを添付してください） / Drag & drop a full screenshot of the `[Audio Check]` tab here, OR paste the full JSON output of `.\\scripts\\Control-BiwamasuMixer.ps1` (if neither enumerates on PC, attach a Windows Device Manager screenshot)."
+      placeholder: "ここにスクリーンショット画像をドラッグ＆ドロップ（または Ctrl+V 貼付）、もしくは Control-BiwamasuMixer.ps1 の JSON 出力を貼り付け / Drop screenshot image or paste CLI JSON output here"
+    validations:
+      required: true
+
+  - type: textarea
+    id: wiring_photos
+    attributes:
+      label: "実物の配線写真（認識しない・音が出ない・マイク逆送不可等のハード関連時） / Hardware Wiring Photos"
+      description: "認識しない・音が出ない・リンク待機中のまま等のハード関連症状では、① `Pico①` 裏面のピン1〜3番と ② `Pico Omnibus`（`DECK 1` 内側列・中央 `Pico②`・右 `Audio Pack` の向きと `LO/HI GAIN` スイッチ）の両方が判別できる実物写真をここにドラッグ＆ドロップしてください（写真のないハード関連報告は原因判別不能のため回答なしでクローズします）。純粋な Web 画面・スクリプトのみの不具合でハード無関係な場合は `該当なし / N/A` と記入してください。 / For hardware, recognition, or no-audio issues, attach clear photos showing (1) `Pico 1` pins 1-3 and (2) `Pico Omnibus` (`DECK 1` inner row, board orientations, and `GAIN` switch). Write `N/A` only for pure software/UI bugs."
+      placeholder: "ハード関連の症状は実物配線写真をここにドラッグ＆ドロップ（ソフトのみの不具合は N/A と記入） / Drop wiring photos here (or write N/A for pure software bugs)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: "周辺機器・ブラウザ等の補足（任意） / Additional Context (Optional)"
+      description: "ブラウザ名・バージョン（Chrome / Edge 等）、イヤホン機種、キャプチャボードや USB アイソレータの有無など / Browser version, headphones, capture card, USB isolator, etc."
+    validations:
+      required: false
