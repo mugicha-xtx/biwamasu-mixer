@@ -2,6 +2,7 @@
 # Copyright (c) 2026 mugicha_xtx
 """Automated security, DOM integrity, and JS protocol/math test for web/index.html."""
 
+import base64
 import html.parser
 import json
 import math
@@ -63,7 +64,17 @@ class DomInspector(html.parser.HTMLParser):
             if tag == "script" and attr_name == "src":
                 self.external_attrs.append((tag, attr_name, v))
             if tag == "link" and attr_name == "href":
-                self.external_attrs.append((tag, attr_name, v))
+                is_inline_icon = (
+                    attr_map.get("rel", "").strip().lower() == "icon"
+                    and re.match(r"^data:image/png;base64,[A-Za-z0-9+/=]+\Z", v)
+                )
+                if is_inline_icon:
+                    raw_png = base64.b64decode(v.split(",", 1)[1], validate=True)
+                    assert raw_png.startswith(b"\x89PNG\r\n\x1a\n") and raw_png.endswith(b"IEND\xaeB`\x82"), (
+                        "Invalid inline PNG favicon payload"
+                    )
+                else:
+                    self.external_attrs.append((tag, attr_name, v))
 
         if tag == "script":
             self._in_script = True
