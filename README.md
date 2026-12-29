@@ -24,10 +24,10 @@
 - PCからSwitch2側にマイク音を送る事も出来ます
 
 <details>
-<summary>(折りたたみ) ソースからビルドする人・回路図を見たい開発者向け案内</summary>
+<summary>(折りたたみ) ソースからビルドする人・回路図を見たい開発者向け案内（普通に使う人は見なくても大丈夫です）</summary>
 
 > [!NOTE]
-> **開発者向け資料（※普通に使う人は読み飛ばして大丈夫です）**  
+> **開発者向け資料**  
 > - **ソースからのビルド手順・USB VID/PID設定**：[docs/USB_PID_APPLICATION.md](docs/USB_PID_APPLICATION.md)（MIT License／仮ID `0xCAFE` の誤配布を防ぐため初期値の `include/usb_ids.h` は `0x0000` でコンパイルブロックしています）  
 > - **回路ブロック図・部品表・ピン配線仕様（英語）**：[hardware/README.md](hardware/README.md)
 
