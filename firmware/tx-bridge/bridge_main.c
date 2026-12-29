@@ -210,12 +210,11 @@ static void rx_poll(void) {
     rx_available -= count;
 
     for (unsigned i = 0; i < count; i++) {
-        if (scratch[i] & 0xf00u) {
+        if (scratch[i] & BRIDGE_UART_DR_ERR_MASK) {
             s.rx_uart_errors++;
             uart_get_hw(uart0)->rsr = 0;
-            bridge_mic_parser_reset(&mic_parser);
             uint32_t irq = save_and_disable_interrupts();
-            bridge_mic_ring_flush_unlocked(&mic_ring);
+            bridge_mic_on_uart_error_unlocked(&mic_parser, &mic_ring, scratch[i]);
             restore_interrupts(irq);
             continue;
         }

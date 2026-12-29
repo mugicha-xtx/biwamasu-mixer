@@ -203,6 +203,46 @@ uint32_t tx_core_selftest(void) {
         CHECK(g_ring.expected_seq == 203u);
     }
 
+    // 11. Single-byte UART FE keeps mic_ring & PLC continuity; BE/OE flushes immediately
+    {
+        bridge_mic_parser_reset(&g_parser);
+        bridge_mic_ring_init(&g_ring);
+        g_ring.active = true;
+        unsigned fe_cbs = 0;
+        for (unsigned k = 0; k < 2u; k++) {
+            unsigned n = dsp_s2mic_encode(wire, 1u, 1u, (uint16_t)(300u + k), pcm, 96u);
+            bridge_mic_feed(&g_parser, wire, n, on_pkt, &fe_cbs);
+        }
+        CHECK(fe_cbs == 2u && g_parser.locked && bridge_mic_ring_level(&g_ring) == 96u);
+        out_s = bridge_mic_ring_packet_unlocked(&g_ring, usb_out, &real_s);
+        CHECK(out_s == 48u && real_s == 48u && g_ring.primed && bridge_mic_ring_level(&g_ring) == 48u);
+
+        unsigned corrupted_len = dsp_s2mic_encode(wire, 1u, 1u, 302u, pcm, 96u);
+        bridge_mic_feed(&g_parser, wire, 40u, on_pkt, &fe_cbs);
+        CHECK(g_parser.used == 40u);
+        bridge_mic_on_uart_error_unlocked(&g_parser, &g_ring, 0x0155u);
+        CHECK(g_parser.used == 0u && g_parser.locked && g_ring.primed && bridge_mic_ring_level(&g_ring) == 48u);
+        bridge_mic_feed(&g_parser, wire + 41u, corrupted_len - 41u, on_pkt, &fe_cbs);
+        CHECK(fe_cbs == 2u && bridge_mic_ring_level(&g_ring) == 48u);
+
+        out_s = bridge_mic_ring_packet_unlocked(&g_ring, usb_out, &real_s);
+        CHECK(out_s == 47u && real_s == 47u && g_ring.underflows == 0u && bridge_mic_ring_level(&g_ring) == 1u);
+
+        unsigned next_len = dsp_s2mic_encode(wire, 1u, 1u, 303u, pcm, 96u);
+        bridge_mic_feed(&g_parser, wire, next_len, on_pkt, &fe_cbs);
+        CHECK(fe_cbs == 3u && g_ring.seq_errors == 1u && g_ring.underflows == 0u);
+        CHECK(bridge_mic_ring_level(&g_ring) == 97u);
+
+        bridge_mic_on_uart_error_unlocked(&g_parser, &g_ring, 0x0400u);
+        CHECK(!g_parser.locked && !g_ring.primed && !g_ring.have_seq && bridge_mic_ring_level(&g_ring) == 0u);
+
+        unsigned p304 = dsp_s2mic_encode(wire, 1u, 1u, 304u, pcm, 96u);
+        bridge_mic_feed(&g_parser, wire, p304, on_pkt, &fe_cbs);
+        CHECK(g_parser.locked && bridge_mic_ring_level(&g_ring) == 48u);
+        bridge_mic_on_uart_error_unlocked(&g_parser, &g_ring, 0x0800u);
+        CHECK(!g_parser.locked && !g_ring.have_seq && bridge_mic_ring_level(&g_ring) == 0u);
+    }
+
     return 0;
 }
 ''', encoding='utf-8')

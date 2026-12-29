@@ -876,7 +876,38 @@ async function runHidRegression() {
     await T.confirmSaveDialog();
     assert.strictEqual(confirmCalled, false, 'P1-02: saving must NOT trigger browser confirm() popup');
     assert.strictEqual(dev.fw.cmds.filter(c => c[0] === 0x50).length, 1, 'P1-02: save must execute without popup interruption');
+
+    let lastPromptMsg = '';
+    let lastConfirmMsg = '';
+    globalThis.prompt = (msg) => { lastPromptMsg = String(msg); return null; };
+    globalThis.confirm = (msg) => { lastConfirmMsg = String(msg); return false; };
+    await T.promptRenameSlot(0);
+    assert(lastPromptMsg.includes('PC側で音声入力を使用中'), 'rename prompt must warn when PC audio input is active (ja)');
+    await T.factoryResetAll();
+    assert(lastConfirmMsg.includes('PC側で音声入力を使用中'), 'factoryResetAll confirm must warn when PC audio input is active (ja)');
+
+    T.applyLang('en');
+    await T.promptRenameSlot(0);
+    assert(lastPromptMsg.includes('PC audio input is active'), 'rename prompt must warn when PC audio input is active (en)');
+    await T.factoryResetAll();
+    assert(lastConfirmMsg.includes('PC Audio Input Active'), 'factoryResetAll confirm must warn when PC audio input is active (en)');
+    T.applyLang('ja');
+
+    dev.fw.obsActive = false;
+    await T.syncFullDeviceState();
+    assert.strictEqual(T.state.links.obs, false);
+    lastPromptMsg = '';
+    lastConfirmMsg = '';
+    await T.promptRenameSlot(0);
+    assert(lastPromptMsg.includes('プロファイル 1 の新しい名前'), 'rename prompt must still fire when PC audio input is inactive');
+    assert(!lastPromptMsg.includes('PC側で音声入力を使用中') && !lastPromptMsg.toLowerCase().includes('pc audio input'),
+           'rename prompt must omit ja/en warning when PC audio input is inactive');
+    await T.factoryResetAll();
+    assert(lastConfirmMsg.includes('プロファイル 1〜6 の中身をすべて初期状態'), 'factoryResetAll confirm must still fire when PC audio input is inactive');
+    assert(!lastConfirmMsg.includes('PC側で音声入力を使用中') && !lastConfirmMsg.toLowerCase().includes('pc audio input'),
+           'factoryResetAll confirm must omit ja/en warning when PC audio input is inactive');
     globalThis.confirm = () => true;
+    await T.disconnectMixer();
   }
 
   // --- P1-04: Failure AFTER first sector 0x10000000 erase must hide cancel-to-normal button and block rebootPicobootDeviceNormal

@@ -4111,9 +4111,14 @@ details.wf-details[open] > summary {
 
   async function factoryResetAll() {
     if (!state.dev || state.slotBusy || state.saveBusy) return;
-    const ok = confirm(state.lang === 'ja'
+    const obsNote = state.links.obs
+      ? (state.lang === 'ja'
+          ? '\n\n【注意: PC側で音声入力を使用中】\n初期化するとミキサー本体の保存処理により、ゲーム音・録音が少し途切れます。'
+          : '\n\n[Note: PC Audio Input Active]\nInitializing writes to mixer flash and briefly interrupts game audio/capture.')
+      : '';
+    const ok = confirm((state.lang === 'ja'
       ? 'プロファイル 1〜6 の中身をすべて初期状態に戻して、ミキサー本体に上書き保存します。本当に初期化していいですか？'
-      : 'Initialize all Profiles 1-6 back to factory defaults and overwrite mixer memory?');
+      : 'Initialize all Profiles 1-6 back to factory defaults and overwrite mixer memory?') + obsNote);
     if (!ok) return;
     state.saveBusy = true;
     setControlsEnabled(true);
@@ -4203,10 +4208,15 @@ details.wf-details[open] > summary {
     if (!state.dev || state.saveBusy || state.slotBusy) return;
     const rawCur = slotIdx === state.activeSlot ? state.liveName : state.slotMeta[slotIdx].name;
     const curDisp = displaySlotName(rawCur, slotIdx);
+    const obsNote = state.links.obs
+      ? (state.lang === 'ja'
+          ? '\n※注意: PC側で音声入力を使用中のため、変更すると保存の一瞬だけゲーム音・録音が少し途切れます。'
+          : '\nNote: PC audio input is active; renaming writes to mixer flash and briefly interrupts game audio/capture.')
+      : '';
     const entered = prompt(
-      state.lang === 'ja'
+      (state.lang === 'ja'
         ? `プロファイル ${slotIdx + 1} の新しい名前を入力してください（日本語は約10文字まで）:`
-        : `Enter a new name for Profile ${slotIdx + 1} (up to 31 UTF-8 bytes):`,
+        : `Enter a new name for Profile ${slotIdx + 1} (up to 31 UTF-8 bytes):`) + obsNote,
       curDisp
     );
     if (entered === null) return;

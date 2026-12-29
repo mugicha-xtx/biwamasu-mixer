@@ -28,7 +28,11 @@ enum {
     // Status bits reported in S2AUD002 status word v[4] bits [15:8]
     BRIDGE_LINK_BIT_RX_OK       = 0x0100u,
     BRIDGE_LINK_BIT_MIC_ACTIVE  = 0x0200u,
-    BRIDGE_LINK_BIT_MIC_ENABLED = 0x0400u
+    BRIDGE_LINK_BIT_MIC_ENABLED = 0x0400u,
+
+    // RP2350 PL011 UARTDR error bits [11:8]
+    BRIDGE_UART_DR_ERR_MASK     = 0x0f00u,
+    BRIDGE_UART_DR_FATAL_MASK   = 0x0c00u  // BE (0x0400) | OE (0x0800)
 };
 
 typedef struct {
@@ -88,6 +92,7 @@ unsigned bridge_encode(uint8_t out[256], const bridge_pcm_t *p, uint8_t type, ui
 void bridge_put32(uint8_t *p, uint32_t n);
 
 void bridge_mic_parser_reset(bridge_mic_parser_t *s);
+void bridge_mic_on_uart_error_unlocked(bridge_mic_parser_t *s, bridge_mic_ring_t *r, uint16_t dr_word);
 void bridge_mic_feed(bridge_mic_parser_t *s, const uint8_t *data, unsigned count, bridge_mic_cb_t cb, void *ctx);
 
 void bridge_mic_ring_init(bridge_mic_ring_t *r);

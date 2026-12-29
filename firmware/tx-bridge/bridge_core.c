@@ -89,6 +89,16 @@ void bridge_mic_parser_reset(bridge_mic_parser_t *s) {
     s->locked = false;
 }
 
+void bridge_mic_on_uart_error_unlocked(bridge_mic_parser_t *s, bridge_mic_ring_t *r, uint16_t dr_word) {
+    if (!s || (dr_word & BRIDGE_UART_DR_ERR_MASK) == 0u) return;
+    if ((dr_word & BRIDGE_UART_DR_FATAL_MASK) != 0u) {
+        bridge_mic_parser_reset(s);
+        if (r) bridge_mic_ring_flush_unlocked(r);
+    } else {
+        s->used = 0u;
+    }
+}
+
 void bridge_mic_feed(bridge_mic_parser_t *s, const uint8_t *data, unsigned count, bridge_mic_cb_t cb, void *ctx) {
     while (count--) {
         if (s->used == sizeof(s->bytes)) mic_discard(s, 1u);
