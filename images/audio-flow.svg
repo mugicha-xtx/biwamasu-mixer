@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 mugicha_xtx -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 652 312" width="652" height="312" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', Meiryo, sans-serif">
+  <rect x="-16" y="-16" width="652" height="312" fill="#121212"/>
+
+  <!-- Left: PC -->
+  <rect x="0" y="30" width="130" height="120" fill="#121212" stroke="#ffffff" stroke-width="1"/>
+  <text x="65" y="95" text-anchor="middle" font-size="13" fill="#ffffff">PC</text>
+
+  <!-- Center: biwamasu-mixer -->
+  <rect x="211" y="0" width="200" height="167" fill="#121212" stroke="#ffffff" stroke-width="1"/>
+  <text x="311" y="21" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">biwamasu-mixer</text>
+
+  <!-- Inner: Parametric EQ -->
+  <rect x="264" y="100" width="92" height="47" fill="#121212" stroke="#ffffff" stroke-width="1"/>
+  <text x="310" y="120" text-anchor="middle" font-size="12" fill="#ffffff">パラメトリック</text>
+  <text x="310" y="137" text-anchor="middle" font-size="12" fill="#ffffff">EQ</text>
+
+  <!-- Right: Switch2 -->
+  <rect x="490" y="30" width="130" height="120" fill="#121212" stroke="#ffffff" stroke-width="1"/>
+  <text x="555" y="95" text-anchor="middle" font-size="13" fill="#ffffff">Switch2</text>
+
+  <!-- Bottom: Headphones etc. -->
+  <rect x="250" y="220" width="120" height="60" fill="#121212" stroke="#ffffff" stroke-width="1"/>
+  <text x="310" y="255" text-anchor="middle" font-size="12.5" fill="#ffffff">ヘッドホンなど</text>
+
+  <!-- Switch2 -> PC (Raw Game Audio) -->
+  <line x1="490" y1="64" x2="136" y2="64" stroke="#ffffff" stroke-width="1"/>
+  <polygon points="130,64 138,60 136,64 138,68" fill="#ffffff"/>
+
+  <rect x="425" y="55" width="50" height="18" fill="#121212"/>
+  <text x="450" y="68" text-anchor="middle" font-size="11.5" fill="#ffffff">ゲーム音</text>
+
+  <rect x="143" y="48" width="52" height="30" fill="#121212"/>
+  <text x="169" y="60" text-anchor="middle" font-size="11" fill="#ffffff">無加工</text>
+  <text x="169" y="74" text-anchor="middle" font-size="11" fill="#ffffff">ゲーム音</text>
+
+  <!-- Branch down into Parametric EQ -->
+  <line x1="310" y1="64" x2="310" y2="94" stroke="#ffffff" stroke-width="1"/>
+  <polygon points="310,100 306,92 310,94 314,92" fill="#ffffff"/>
+
+  <!-- PC -> Parametric EQ (PC Audio) -->
+  <line x1="130" y1="117" x2="258" y2="117" stroke="#ffffff" stroke-width="1"/>
+  <polygon points="264,117 256,113 258,117 256,121" fill="#ffffff"/>
+  <rect x="161" y="108" width="32" height="18" fill="#121212"/>
+  <text x="177" y="121" text-anchor="middle" font-size="11.5" fill="#ffffff">PC音</text>
+
+  <!-- Parametric EQ -> Headphones (Mixed Audio) -->
+  <line x1="310" y1="147" x2="310" y2="214" stroke="#ffffff" stroke-width="1"/>
+  <polygon points="310,220 306,212 310,214 314,212" fill="#ffffff"/>
+  <rect x="262" y="174" width="96" height="18" fill="#121212"/>
+  <text x="310" y="187" text-anchor="middle" font-size="11.5" fill="#ffffff">ミックスされた音</text>
+</svg>

@@ -1221,10 +1221,11 @@ details.wf-details[open] > summary {
           <div id="helpTopicList" class="help-topics"></div>
           <div id="helpTopicBody" class="help-body"></div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:9px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap;">
           <span style="font-size:12.5px;color:var(--text-sec);">
             <a id="lnkNotices" href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener" data-i18n="lnk_notices">ライセンス・第三者通知</a>
             / <a id="lnkLicense" href="./LICENSE" target="_blank" rel="noopener">LICENSE</a>
+            <span style="margin-left:8px;" data-i18n="lbl_disclaimer">※これは個人の非公式DIYツールであり、任天堂等の各社とは無関係です</span>
           </span>
           <button type="button" id="miAbout" class="wf-btn" data-i18n="mi_about">バージョン情報...</button>
         </div>
@@ -1459,6 +1460,7 @@ details.wf-details[open] > summary {
       dg_time: 'マイコン処理時間', dg_clip: '音割れ回数（0 dBFS超過）', dg_saves: '本体保存回数', btn_clear_clips: 'リセット',
       btn_close: '閉じる',
       lnk_notices: 'ライセンス・第三者通知',
+      lbl_disclaimer: '※これは個人の非公式DIYツールであり、任天堂等の各社とは無関係です',
       tone_off: '左右テスト音: OFF', tone_on: '左右テスト音: ON'
     },
     en: {
@@ -1516,6 +1518,7 @@ details.wf-details[open] > summary {
       dg_time: 'MCU Peak Time', dg_clip: 'Clipped Samples (>0 dBFS)', dg_saves: 'Session Saves', btn_clear_clips: 'Reset',
       btn_close: 'Close',
       lnk_notices: 'License & Third-Party Notices',
+      lbl_disclaimer: '* This is an unofficial personal DIY tool and is not affiliated with Nintendo or any other company.',
       tone_off: 'L/R Test Tone: OFF', tone_on: 'L/R Test Tone: ON'
     }
   };
@@ -4251,8 +4254,8 @@ details.wf-details[open] > summary {
     const rxV = state.dev ? formatBcd(state.rxBcd) : (ja ? '未接続' : 'Disconnected');
     const txV = (state.dev && state.links.rxOk && state.txBcd) ? formatBcd(state.txBcd) : (ja ? '未受信' : 'N/A');
     alert(ja
-      ? `Biwamasu-Mixer Setting tool ${formatBcd(LATEST_FW_BCD)}\nPC側 (Pico②): ${rxV}\nSwitch2側 (Pico①): ${txV}\n\nブラウザ完結版（外部への通信なし）\nCopyright (c) 2026 mugicha_xtx (MIT License)`
-      : `Biwamasu-Mixer Setting tool ${formatBcd(LATEST_FW_BCD)}\nPC Side (Pico 2): ${rxV}\nSwitch 2 Side (Pico 1): ${txV}\n\nSelf-contained WebHID page (Zero external network calls)\nCopyright (c) 2026 mugicha_xtx (MIT License)`);
+      ? `Biwamasu-Mixer Setting tool ${formatBcd(LATEST_FW_BCD)}\nPC側 (Pico②): ${rxV}\nSwitch2側 (Pico①): ${txV}\n\nブラウザ完結版（外部への通信なし）\n※これは個人の非公式DIYツールであり、任天堂等の各社とは無関係です\nCopyright (c) 2026 mugicha_xtx (MIT License)`
+      : `Biwamasu-Mixer Setting tool ${formatBcd(LATEST_FW_BCD)}\nPC Side (Pico 2): ${rxV}\nSwitch 2 Side (Pico 1): ${txV}\n\nSelf-contained WebHID page (Zero external network calls)\n* This is an unofficial personal DIY tool and is not affiliated with Nintendo or any other company.\nCopyright (c) 2026 mugicha_xtx (MIT License)`);
   }
 
   // Tab & Dialog Navigation Shortcuts

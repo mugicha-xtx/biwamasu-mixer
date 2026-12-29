@@ -250,14 +250,14 @@ try {
     foreach ($sub in @('web', 'web/licenses', 'scripts', 'include', 'presets', 'images', 'hardware', 'licenses', 'docs')) {
         New-Item -ItemType Directory -Force -Path (Join-Path $bundleDir $sub) | Out-Null
     }
-    Copy-Item -LiteralPath $txUf2, $rxUf2, (Join-Path $root 'README.md'), (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination $bundleDir -Force
+    Copy-Item -LiteralPath $txUf2, $rxUf2, (Join-Path $root 'README.md'), (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD_PARTY_NOTICES.md'), (Join-Path $root 'SECURITY.md') -Destination $bundleDir -Force
     Copy-Item -LiteralPath $webHtml -Destination (Join-Path $bundleDir 'web/index.html') -Force
     Copy-Item -LiteralPath $txUf2, $rxUf2, (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination (Join-Path $bundleDir 'web') -Force
     Copy-Item -LiteralPath (Join-Path $root 'scripts/Control-BiwamasuMixer.ps1') -Destination (Join-Path $bundleDir 'scripts') -Force
     Copy-Item -LiteralPath (Join-Path $root 'presets/sample-peace.txt') -Destination (Join-Path $bundleDir 'presets') -Force
     Copy-Item -LiteralPath (Join-Path $root 'docs/USB_PID_APPLICATION.md') -Destination (Join-Path $bundleDir 'docs') -Force
     Get-ChildItem -LiteralPath (Join-Path $root 'images') -File |
-        Where-Object { $_.Extension -in @('.jpg', '.png') } |
+        Where-Object { $_.Extension -in @('.jpg', '.png', '.svg') } |
         Copy-Item -Destination (Join-Path $bundleDir 'images') -Force
     Copy-Item -LiteralPath (Join-Path $root 'hardware/schematic.svg'), (Join-Path $root 'hardware/README.md') -Destination (Join-Path $bundleDir 'hardware') -Force
     $licFiles = Get-ChildItem -LiteralPath (Join-Path $root 'licenses') -File
