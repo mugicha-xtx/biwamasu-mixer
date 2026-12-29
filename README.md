@@ -4,39 +4,30 @@
 
 **（🚧現在、オープンソース用USB PIDの取得待ち中のため、Releasesへの配布ZIP公開はしていません。配布ZIP公開はPIDが取得できるまでお待ちください。）**
 
-**Biwamasu Mixer**は、Switch2のUSB音声とPCの音をハードウェア側でミックスして聴ける、オープンソースの自作オーディオミキサーです。市販のマイコン基板をはんだ付け不要で繋いで組めます。
+**Biwamasu Mixer**は、Switch2の音とPCの音をUSBで取り込み、マイコンで低遅延ミックスして3.5mm出力で聴ける、オープンソースの自作オーディオミキサーです。市販のマイコン基板をはんだ付け不要で繋いで組めます。
 
 > **目次**：[**Web設定ページ**](https://mugicha-xtx.github.io/biwamasu-mixer/) ｜ [注意事項](#cautions) ｜ [買ってくるもの](#買ってくるものリスト) ｜ [ファームウェア書き込み](#ファームウェアのダウンロードと書き込み) ｜ [組み立て・配線](#組み立て配線手順) ｜ [使い方・EQ設定](#使い方) ｜ [マイク併用・ゲームチャット逆送](#mic-guide) ｜ [よくある質問（FAQ）](#よくある質問faq)
 
 ![Biwamasu Mixer 音声の流れ](images/audio-flow.svg)
 
-- Switch2音とPC音を約4.6〜4.9ms（推定値）の低遅延でミックス再生しつつ、OBSには無加工のSwitch2ゲーム音だけを別系統で渡せます。
-- ブラウザ上のWeb設定ページから音量バランスや11バンドEQ（Peace形式対応・適用先の切替可）を調整し、本体に6枠まで保存できます。
-- PCに繋いだマイクの声を、DiscordやOBSで使いながらSwitch2本体の「ゲームチャット」へ同時に送れます（不要ならジャンパ線2本でも動きます）。
-- 3.5mm有線接続専用です（イヤホン・ヘッドホンは`PHONES`、外部アンプ等のライン入力機器は`LINE OUT`へ接続）。
-
-| 項目 | 仕様 |
-|---|---|
-| **専用ドライバ・常駐ソフト** | **不要**（OS標準のUSBオーディオ＋ブラウザのみ。PCへの`.exe`インストールなし） |
-| **Web設定ページの外部通信** | **なし**（`Content-Security-Policy`で外部送信を遮断した単一静的HTML） |
-| **設定データの保存先** | **ミキサー本体**（基板内メモリに最大6枠保存。設定後はブラウザを閉じてOK） |
-| **必要な工作・材料費** | **はんだ付け不要**（市販基板とジャンパ線の差し込みのみ／基本構成 約8,000〜9,000円） |
+- 材料費：8000~9000円くらい
+- ミキサー通過によるPC音･Switch2音の遅延：約5ms
+- Switch2からはUSBヘッドホンとして認識される為、対応ソフトなら「ヘッドホンのサラウンド効果」が使えます
+- OBSには無加工のSwitch2ゲーム音を別系統で渡せます
+- 簡単組み立て はんだ付け不要
+- ウェブサイト(WebHID)で設定変更可能 設定ソフトのダウンロード不要
+- 専用ドライバ・常駐ソフト不要 プラグアンドプレイ
+- Web設定ページの外部通信なし 
+- ミキサー本体に設定データの保存可能（最大6プロファイル）
+- PCからSwtich2側にマイク音を送る事も出来ます
 
 <details>
-<summary>(折りたたみ) 詳しい技術仕様・配線図・ソースからビルドする開発者向け案内</summary>
+<summary>(折りたたみ) 詳しい技術仕様・ソースからビルドする開発者向け案内</summary>
 
 > [!NOTE]
-> **ソースからのビルドとUSB VID/PIDについて（※配布ZIPを使う人は読み飛ばして大丈夫です）**  
-> ソースコードは**MIT License**で公開しています。テスト用の仮ID（`0xCAFE`）が配布バイナリに混入しないよう、初期状態の`include/usb_ids.h`は未設定プレースホルダー（`0x0000`）になっており、そのままではコンパイル時にブロックされます。ビルド手順は[docs/USB_PID_APPLICATION.md](docs/USB_PID_APPLICATION.md)を参照してください。
-
-![Biwamasu Mixer 配線図](hardware/schematic.svg)
-
-- **信号経路とI2Sクロック維持範囲**：`Pico①`（`Biwamasu Mixer TX`）⇔ 3Mbps全二重UART（ジャンパ線3本直結）⇔ `Pico②`（`Biwamasu Mixer`）→ `Pico Omnibus`経由でI2S DAC（`PCM5100A` ＋ `PAM8908`）へ出力します。音声合成と11バンドEQは`RP2350`のCore 1専用SRAM上で動作し、音量・EQ変更、プロファイル切替、本体保存といった通常動作中はI2Sクロックを連続維持するため、DAC PLLロストによるポップノイズは起きません。プロファイル切替とマイク逆送切替は録音欠落なしでRAMへ即時反映され、Flashへの本体保存時のみCore 0が約35〜40ms停止するため、録音停止中の保存を推奨します。ファームウェア更新でのBOOTSEL再起動時は事前に`GP22=LOW`でミュートし、再起動・クロック安定後にミュートを解除します（初期値はEQ OFF・マスター音量`-45.0 dB`）。
-- **遅延の推定根拠（約4.6〜4.9ms）**：計装実測とデータシートに基づく推定値です。UART 244B転送`0.813 ms` ＋ RX受信完了〜I2S出力の実測平均`2.475 ms` ＋ `PCM5100A`通常フィルタ群遅延約`0.458 ms`（計約`3.75 ms`）に、Switch2側のUSBパケット化位相とTX処理を加算しています。Switch2のUSB入力からアナログ出力までを共通クロックで直接比較した絶対遅延測定値ではありません。
-- **OBS用の無加工分岐とビット完全一致条件**：Switch2の48kHz / 16bit / ステレオ音声は、EQや音量処理の手前でUAC 2.0入力へ分岐します（Windows表示名は`マイク (Biwamasu Mixer)`または`ライン (Biwamasu Mixer)`、内部端子種別`LineLevel`、上限`0.0 dB` Feature Unit）。Windows側が入力音量`100`・ミュート解除・「オーディオの強化」オフの状態でビット完全一致となり、OS側で録音音量を下げたりミュートした場合はその減衰・無音処理が適用されます。
-- **PCマイク逆送と誤配線保護**：Windowsの再生先`ライン (Mic to Switch2)`へ流した音声を`Pico①`へ逆送します。初期状態はオフになっており、オフの間はSwitch2本体マイクをそのまま使えるほか、UAC2端子接続検出によってWindowsの出力デバイス一覧からも自動で非表示になります。オン時も、PC電源オフや逆送線の抜去から約2秒で自動的にオフへ復帰します。また、`Pico②`の`GP0`は正規信号の受信確立までハイインピーダンス入力に保たれ、ジャンパ1・2番の誤配線時でも出力衝突を防ぎます。
-- **WebHID / WebUSB単一HTML**：[`web/index.html`](web/index.html)は`Content-Security-Policy`で外部通信を遮断した単一HTMLで、ファームウェア自動更新時のみ同一オリジン上の公式`.uf2`を取得します。ローカルの`file://`直開きではWebHIDが無効になるため、GitHub Pages URLまたは`python -m http.server`等の`localhost`経由で開いてください。
-
+> **開発者向け資料（※普通に使う人は読み飛ばして大丈夫です）**  
+> - **ソースからのビルド手順・USB VID/PID設定**：[docs/USB_PID_APPLICATION.md](docs/USB_PID_APPLICATION.md)（MIT License／仮ID `0xCAFE` の誤配布を防ぐため初期値の `include/usb_ids.h` は `0x0000` でコンパイルブロックしています）  
+> - **回路ブロック図・部品表・ピン配線仕様（英語）**：[hardware/README.md](hardware/README.md)
 </details>
 
 ---
@@ -354,7 +345,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Control-BiwamasuMixer.ps1
 <details>
 <summary>(折りたたみ) PCに繋いだマイクの声をSwitch2本体の「ゲームチャット」にも送る方法</summary>
 
-ジャンパ線を3本繋いでいる場合、PCに繋いだUSBマイクやXLRマイクの声を、**DiscordやOBSで使いながら同時にSwitch2本体の「ゲームチャット」へも送れます**（Windowsの再生先 **`ライン (Mic to Switch2)`** に流した音声がSwitch2へUSBマイクとして届きます）。
+このミキサーには、PCに繋いだUSBマイクやXLRマイクの音を、**DiscordやOBSで使いながら同時にSwitch2本体へUSBマイク音声として送れる**機能が入っています。
+Switch2本体のボイスチャット機能やマイクを使う
 
 - **事前準備：Web設定ページで「Switch2へのマイク送信」をオンにする**
   - Switch2はUSBマイクが繋がっていると自動でそちらを優先する仕様のため、普段Switch2本体マイクを邪魔しないよう**初期状態はオフ**になっています。オフの間はWindowsの出力デバイス一覧からも自動で隠れます。
@@ -389,7 +381,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Control-BiwamasuMixer.ps1
   - A. ①Switch2の出力先が`Biwamasu Mixer TX`になっているか、②ジャンパ線3本が **`Pico①`の`GP2`列・USB側から1・2・3番目 ⇔ Omnibus `DECK 1`内側列（`Pico②`寄り）の`1`・`0`・`[-]`**（1番と2番はクロス）に挿さっているか、③充電専用のMicro-USBケーブルを使っていないか、の3点を確認してください。
 - **Q. Switch2側をSwitch2以外（初代Switch・PS5・スマホ・別のPCなど）に繋いでも使えますか？**
   - A. `Pico①`は標準的なUSBオーディオ機器（UAC1 / 48kHz）として動くので使える可能性は高いです。初代Switchとスマホでは動きました。しかし僕の手元にはSwitch2とWindows 11しかなく、それ以外の機器は検証できないためサポート対象外です。試す場合は自己責任でお願いします。
-
 ---
 
 ## ライセンス・著作権表示（License & Third-Party Notices）
