@@ -9,6 +9,7 @@
 > **目次**：[**Web設定ページ**](https://mugicha-xtx.github.io/biwamasu-mixer/) ｜ [注意事項](#cautions) ｜ [買ってくるもの](#買ってくるものリスト) ｜ [ファームウェア書き込み](#ファームウェアのダウンロードと書き込み) ｜ [組み立て・配線](#組み立て配線手順) ｜ [使い方・EQ設定](#使い方) ｜ [マイク併用・ゲームチャット逆送](#mic-guide) ｜ [よくある質問（FAQ）](#よくある質問faq)
 
 ![Biwamasu Mixer 音声の流れ](images/audio-flow.svg)
+
 ↑draw.ioで作った図
 
 - 材料費：8000~9000円くらい
