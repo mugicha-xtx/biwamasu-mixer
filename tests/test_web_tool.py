@@ -687,16 +687,56 @@ async function runHidRegression() {
     assert.strictEqual(T.state.masterDb, -18, '#15: syncFullDeviceState must override focused control with real slot volume');
   }
 
-  // --- #17: Unconnected AI paste must NOT close modal silently; rename must flush unsent edits; chkMicSendEn rolls back on failure
+  // --- #17: Unconnected/error AI paste must keep modal open & preserve text; valid paste clears text & closes modal; rename flushes edits
   {
+    const validPaste = 'Filter 1: ON PK Fc 1000 Hz Gain 2.0 dB Q 1.41';
     T.state.dev = null;
     T.openModal('modalAi');
-    elements.get('txtEqPaste').value = 'Filter 1: ON PK Fc 1000 Hz Gain 2.0 dB Q 1.41';
+    elements.get('inpAiModel').value = 'Sony WH-1000XM6';
+    elements.get('inpAiGoal').value = '足音重視';
+    elements.get('txtEqPaste').value = validPaste;
     elements.get('btnApplyPaste').dispatch('click');
     await sleep(10);
     assert.strictEqual(elements.get('modalAi').classList.contains('open'), true, '#17: unconnected AI paste must keep modal open');
+    assert.strictEqual(elements.get('txtEqPaste').value, validPaste, '#17: unconnected AI paste must preserve txtEqPaste.value');
     assert(elements.get('lblAiMsg').textContent.length > 0, '#17: unconnected AI paste must show error message');
-    T.closeModal('modalAi');
+
+    // Connected parse error keeps modalAi open and preserves txtEqPaste.value
+    dev = makeFakeMixer();
+    T.state.dev = dev;
+    T.state.connSeq++;
+    await T.syncFullDeviceState();
+    const badPaste = 'Filter 1: ON BADTYPE Fc 1000 Hz Gain 2.0 dB Q 1.41';
+    elements.get('txtEqPaste').value = badPaste;
+    elements.get('lblAiMsg').textContent = '';
+    elements.get('btnApplyPaste').dispatch('click');
+    await sleep(10);
+    assert.strictEqual(elements.get('modalAi').classList.contains('open'), true, '#17: parse error must keep modalAi open');
+    assert.strictEqual(elements.get('txtEqPaste').value, badPaste, '#17: parse error must preserve txtEqPaste.value');
+    assert(elements.get('lblAiMsg').textContent.length > 0, '#17: parse error must display error message');
+
+    // Connected HID write failure keeps modalAi open and preserves txtEqPaste.value
+    dev.fw.failSendOnce = true;
+    elements.get('txtEqPaste').value = validPaste;
+    elements.get('lblAiMsg').textContent = '';
+    elements.get('btnApplyPaste').dispatch('click');
+    for (let i = 0; i < 80 && (T.state.pendingWrites > 0 || T.state.syncInFlight || elements.get('lblAiMsg').textContent === ''); i++) await sleep(15);
+    assert.strictEqual(elements.get('modalAi').classList.contains('open'), true, '#17: HID send error must keep modalAi open');
+    assert.strictEqual(elements.get('txtEqPaste').value, validPaste, '#17: HID send error must preserve txtEqPaste.value');
+
+    // Connected valid EQ paste applies settings, clears txtEqPaste & lblAiMsg (preserving model/goal), and closes modalAi
+    const fullValidPaste = '# Preset: AI Footstep\nPreamp: -2.0 dB\nFilter 1: ON PK Fc 1000 Hz Gain 2.0 dB Q 1.41';
+    elements.get('txtEqPaste').value = fullValidPaste;
+    elements.get('btnApplyPaste').dispatch('click');
+    for (let i = 0; i < 60 && elements.get('modalAi').classList.contains('open'); i++) await sleep(10);
+    assert.strictEqual(elements.get('modalAi').classList.contains('open'), false, '#17: valid AI paste must close modalAi');
+    assert.strictEqual(elements.get('txtEqPaste').value, '', '#17: valid AI paste must clear txtEqPaste.value');
+    assert.strictEqual(elements.get('lblAiMsg').textContent, '', '#17: valid AI paste must clear lblAiMsg');
+    assert.strictEqual(elements.get('inpAiModel').value, 'Sony WH-1000XM6', '#17: valid AI paste must preserve inpAiModel');
+    assert.strictEqual(elements.get('inpAiGoal').value, '足音重視', '#17: valid AI paste must preserve inpAiGoal');
+    assert.strictEqual(T.state.liveName, 'AI Footstep', '#17: valid AI paste must apply preset name');
+    elements.get('inpAiModel').value = '';
+    elements.get('inpAiGoal').value = '';
 
     // Rename flushes pending debounced edits instead of dropping them
     dev = makeFakeMixer();
@@ -958,6 +998,20 @@ async function runHidRegression() {
     assert(/Filter:.*click to switch/.test(T.eqFilterBtns[0].title));
     assert(/Flash消去/.test(T.HELP_TOPICS_BY_LANG.ja[3].body), 'Help JA topic 4 must clarify pre-erase vs post-erase');
     assert(/Before Flash erase/i.test(T.HELP_TOPICS_BY_LANG.en[3].body), 'Help EN topic 4 must clarify pre-erase vs post-erase');
+    assert.strictEqual(T.I18N.ja.btn_load_peace, 'ファイルから読込...');
+    assert.strictEqual(T.I18N.ja.btn_open_ai, 'AIで作る・貼付...');
+    assert.strictEqual(T.I18N.ja.btn_open_detail, '手動で調整');
+    assert.strictEqual(T.I18N.en.btn_load_peace, 'Load File...');
+    assert.strictEqual(T.I18N.en.btn_open_ai, 'AI Assist / Paste...');
+    assert.strictEqual(T.I18N.en.btn_open_detail, 'Adjust Sliders');
+    assert(T.HELP_TOPICS_BY_LANG.ja[2].body.includes('ファイルから読込...') && T.HELP_TOPICS_BY_LANG.ja[2].body.includes('AIで作る・貼付...'),
+      'Help JA topic 3 must reference updated EQ button labels');
+    assert(!T.HELP_TOPICS_BY_LANG.ja[2].body.includes('「ファイル読込...」') && !T.HELP_TOPICS_BY_LANG.ja[2].body.includes('AI・テキスト貼付...'),
+      'Help JA topic 3 must not retain old EQ button labels');
+    assert(T.HELP_TOPICS_BY_LANG.en[2].body.includes('Load File...') && T.HELP_TOPICS_BY_LANG.en[2].body.includes('AI Assist / Paste...'),
+      'Help EN topic 3 must reference updated EQ button labels');
+    assert(!T.HELP_TOPICS_BY_LANG.en[2].body.includes('AI / Paste Text...'),
+      'Help EN topic 3 must not retain old AI button label');
     T.applyLang('ja');
   }
 
