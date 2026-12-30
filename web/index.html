@@ -241,16 +241,84 @@ input, select, textarea, button {
   font-weight: 700;
 }
 
-/* Warning Banner (only if browser lacks WebHID or file://) */
-.warn-strip {
-  display: none;
-  background: #ffffe1;
-  border-bottom: 1px solid var(--border-list);
-  color: #000000;
-  padding: 6px 12px;
-  font-size: 13.5px;
+/* Full-Screen Unsupported Browser / Context View (Win32 Surface) */
+.app-shell.is-unsupported {
+  max-width: none;
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--form-bg);
 }
-.warn-strip.show { display: block; }
+.app-shell.is-unsupported .conn-strip,
+.app-shell.is-unsupported .workspace-grid,
+.app-shell.is-unsupported .bottom-bar {
+  display: none;
+}
+.unsup-screen {
+  display: none;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px 48px;
+  background: var(--form-bg);
+}
+.app-shell.is-unsupported .unsup-screen {
+  display: flex;
+}
+.unsup-inner {
+  width: 100%;
+  max-width: 540px;
+  text-align: center;
+}
+.unsup-fish {
+  display: block;
+  width: 160px;
+  height: auto;
+  margin: 0 auto 18px;
+}
+.unsup-title {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text);
+  user-select: text;
+}
+.unsup-lead {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text);
+  white-space: pre-line;
+  user-select: text;
+}
+.unsup-box {
+  background: #ffffff;
+  border: 1px solid var(--border-list);
+  padding: 11px 15px;
+  text-align: left;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text);
+  user-select: text;
+}
+.unsup-box-title {
+  font-weight: 700;
+  margin-bottom: 4px;
+  color: var(--text);
+}
+.unsup-box-body {
+  white-space: pre-line;
+  color: var(--text);
+}
+@media (max-width: 480px) {
+  .unsup-fish { width: 132px; margin-bottom: 14px; }
+  .unsup-title { font-size: 17.5px; }
+  .unsup-lead { font-size: 13.5px; }
+}
 
 /* Persistent Top Connection & Profile Bar */
 .conn-strip {
@@ -900,7 +968,17 @@ details.wf-details[open] > summary {
     </div>
   </div>
 
-  <div id="browserWarn" class="warn-strip"></div>
+  <div id="browserWarn" class="unsup-screen" role="alert">
+    <div class="unsup-inner">
+      <img src="data:image/png;base64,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" width="160" height="111" alt="Biwamasu Mixer" class="unsup-fish">
+      <h1 id="unsupTitle" class="unsup-title"></h1>
+      <p id="unsupLead" class="unsup-lead"></p>
+      <div class="unsup-box">
+        <div id="unsupBoxTitle" class="unsup-box-title"></div>
+        <div id="unsupBoxBody" class="unsup-box-body"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- Persistent Connection & Profile Bar -->
   <div class="conn-strip">
@@ -1669,29 +1747,96 @@ details.wf-details[open] > summary {
     try { return window.self !== window.top; } catch (_) { return true; }
   })();
 
-  function refreshBrowserWarning() {
-    const bw = $('browserWarn');
-    if (isFramed) {
-      bw.classList.add('show');
-      bw.textContent = state.lang === 'ja'
-        ? 'セキュリティ保護のため、外部ページのフレーム（iframe）内では動作しません。このページを単独のタブで直接開いてください。'
-        : 'For security, this tool is disabled inside embedded frames (iframes). Open this page directly in its own tab.';
-      return;
+  function detectMobileClient() {
+    try {
+      if (navigator.userAgentData && navigator.userAgentData.mobile === true) return true;
+      const ua = String((navigator && navigator.userAgent) || '');
+      if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+      if (/Macintosh/i.test(ua) && Number((navigator && navigator.maxTouchPoints) || 0) > 1) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function getUnsupportedReason() {
+    if (isFramed) return 'framed';
+    if ('hid' in navigator) return '';
+    if (!window.isSecureContext) return 'insecure';
+    if (detectMobileClient()) return 'mobile';
+    return 'browser';
+  }
+
+  const UNSUPPORTED_COPY = {
+    ja: {
+      browser: {
+        title: '今開いているブラウザは WebHID に対応していません',
+        lead: 'この設定ツールはブラウザの WebHID 機能を使ってミキサー本体と直接USB通信を行うため、Firefox や Safari などの非Chromium系ブラウザでは動作しません。',
+        boxTitle: '対応している環境',
+        boxBody: 'ミキサーをUSB接続した PC 上で、Google Chrome / Microsoft Edge / Vivaldi などの PC版 Chromium系ブラウザからこのページを開いてください。'
+      },
+      mobile: {
+        title: 'スマートフォン・タブレットには対応していません',
+        lead: 'スマホ・タブレット版のブラウザは WebHID（USB機器との直接通信機能）に非対応のため、この端末からは設定ツールを使えません。',
+        boxTitle: '対応している環境',
+        boxBody: 'ミキサーをUSB接続した PC 上で、Google Chrome / Microsoft Edge / Vivaldi などの PC版 Chromium系ブラウザからこのページを開いてください。'
+      },
+      insecure: {
+        title: '現在の開き方では WebHID が無効になっています',
+        lead: 'ダウンロードした HTML ファイルを直接開いたり、保護されていない接続（非HTTPS）で開いたりすると、ブラウザのセキュリティ制限でミキサーと通信できません。',
+        boxTitle: '開き方',
+        boxBody: 'PC版の Google Chrome / Microsoft Edge / Vivaldi などを使い、公開ページのURL（GitHub Pages）または localhost 経由で開いてください。'
+      },
+      framed: {
+        title: '外部ページのフレーム（iframe）内では動作しません',
+        lead: 'セキュリティ保護のため、外部ページに埋め込まれた状態ではミキサーとの通信機能を無効にしています。',
+        boxTitle: '開き方',
+        boxBody: 'PC版の Google Chrome / Microsoft Edge / Vivaldi などで、このページを単独のタブとして直接開いてください。'
+      }
+    },
+    en: {
+      browser: {
+        title: 'Your Browser Does Not Support WebHID',
+        lead: 'This setting tool communicates directly with the mixer over USB via WebHID, so it cannot run in non-Chromium browsers such as Firefox or Safari.',
+        boxTitle: 'Supported Environment',
+        boxBody: 'Please open this page on the PC connected to your mixer using a desktop Chromium-based browser such as Google Chrome, Microsoft Edge, or Vivaldi.'
+      },
+      mobile: {
+        title: 'Mobile Devices Are Not Supported',
+        lead: 'Mobile and tablet browsers do not support WebHID (direct USB device communication), so this setting tool cannot be used on this device.',
+        boxTitle: 'Supported Environment',
+        boxBody: 'Please open this page on the PC connected to your mixer using a desktop Chromium-based browser such as Google Chrome, Microsoft Edge, or Vivaldi.'
+      },
+      insecure: {
+        title: 'WebHID Is Disabled in This Context',
+        lead: 'Opening a downloaded HTML file directly or over an insecure (non-HTTPS) connection disables WebHID due to browser security rules.',
+        boxTitle: 'How to Open',
+        boxBody: 'Using desktop Google Chrome, Microsoft Edge, or Vivaldi on your PC, open the hosted page URL (GitHub Pages) or serve it via localhost.'
+      },
+      framed: {
+        title: 'Disabled Inside Embedded Frames (iframes)',
+        lead: 'For security protection, mixer communication is disabled when this tool is embedded inside another page.',
+        boxTitle: 'How to Open',
+        boxBody: 'Please open this page directly in its own browser tab using desktop Google Chrome, Microsoft Edge, or Vivaldi on your PC.'
+      }
     }
-    if ('hid' in navigator) {
+  };
+
+  function refreshBrowserWarning() {
+    const reason = getUnsupportedReason();
+    const mainWin = $('mainWinForm');
+    const bw = $('browserWarn');
+    if (!reason) {
+      mainWin.classList.remove('is-unsupported');
       bw.classList.remove('show');
       return;
     }
+    const lang = state.lang === 'en' ? 'en' : 'ja';
+    const copy = UNSUPPORTED_COPY[lang][reason] || UNSUPPORTED_COPY[lang].browser;
+    $('unsupTitle').textContent = copy.title;
+    $('unsupLead').textContent = copy.lead;
+    $('unsupBoxTitle').textContent = copy.boxTitle;
+    $('unsupBoxBody').textContent = copy.boxBody;
+    mainWin.classList.add('is-unsupported');
     bw.classList.add('show');
-    if (state.lang === 'ja') {
-      bw.textContent = window.isSecureContext
-        ? '今開いているブラウザは WebHID に対応していません。Google Chrome / Microsoft Edge / Vivaldi などの対応ブラウザで開いてください。'
-        : 'ダウンロードした html ファイルを直接ダブルクリックして開くと、ブラウザの制限でミキサーと通信できません。公開ページのURL（GitHub Pages）から開くか、localhost 経由で開いてください。';
-    } else {
-      bw.textContent = window.isSecureContext
-        ? 'Your browser does not support WebHID. Please open this page in Google Chrome, Microsoft Edge, or Vivaldi.'
-        : 'Opening a local HTML file directly disables WebHID due to browser security rules. Open via GitHub Pages or localhost instead.';
-    }
   }
   refreshBrowserWarning();
 
@@ -4280,6 +4425,7 @@ details.wf-details[open] > summary {
   }
 
   window.addEventListener('keydown', (e) => {
+    if (getUnsupportedReason()) return;
     if (e.key === 'F1') { e.preventDefault(); switchTab('help'); }
     if (e.key === 'Escape') {
       MODAL_IDS.forEach(id => { if ($(id).classList.contains('open')) closeModal(id); });

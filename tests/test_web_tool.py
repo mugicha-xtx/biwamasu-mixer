@@ -1044,6 +1044,43 @@ async function runHidRegression() {
     assert(!T.HELP_TOPICS_BY_LANG.en[2].body.includes('AI / Paste Text...'),
       'Help EN topic 3 must not retain old AI button label');
     T.applyLang('ja');
+
+    // Full-screen unsupported browser / mobile / insecure view + JP/EN toggle
+    const origNav = globalThis.navigator;
+    const origSecure = globalThis.window.isSecureContext;
+    try {
+      assert.strictEqual(elements.get('mainWinForm').classList.contains('is-unsupported'), false, 'supported browser must not show unsupported screen');
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0', maxTouchPoints: 0 }
+      });
+      T.refreshBrowserWarning();
+      assert.strictEqual(T.getUnsupportedReason(), 'browser');
+      assert.strictEqual(elements.get('mainWinForm').classList.contains('is-unsupported'), true, 'desktop Firefox must activate full-screen unsupported view');
+      assert(elements.get('unsupTitle').textContent.includes('WebHID に対応していません'));
+      T.applyLang('en');
+      assert(elements.get('unsupTitle').textContent.includes('Does Not Support WebHID'));
+
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148', maxTouchPoints: 5 }
+      });
+      T.applyLang('ja');
+      assert.strictEqual(T.getUnsupportedReason(), 'mobile');
+      assert(elements.get('unsupTitle').textContent.includes('スマートフォン・タブレット'));
+      T.applyLang('en');
+      assert(elements.get('unsupTitle').textContent.includes('Mobile Devices'));
+
+      globalThis.window.isSecureContext = false;
+      T.applyLang('ja');
+      assert.strictEqual(T.getUnsupportedReason(), 'insecure');
+      assert(elements.get('unsupTitle').textContent.includes('WebHID が無効'));
+    } finally {
+      globalThis.window.isSecureContext = origSecure;
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: origNav });
+      T.applyLang('ja');
+    }
+    assert.strictEqual(elements.get('mainWinForm').classList.contains('is-unsupported'), false, 'restoring hid must exit unsupported view');
   }
 
   // --- P2-04: Shared EQ import fixtures (identical cases checked against PowerShell CLI)
@@ -1114,7 +1151,7 @@ def run_node_js_tests(js_code: str, html_ids: set, i18n_keys=()) -> dict:
     export_snippet = """
   globalThis.__TEST_EXPORTS__ = {
     state, I18N, HID_USAGE_PAGE, RX_HID_USAGE, TX_HID_USAGE, isRxMixerHid, isTxBridgeHid,
-    POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang, syncMicRowEnabled, switchTab,
+    POLL_SLOW_MS, POLL_FAST_MS, displaySlotName, applyLang, refreshBrowserWarning, getUnsupportedReason, syncMicRowEnabled, switchTab,
     openModal, closeModal, bindModalBackdrop, updateStatusUi, blockWheelValueChange,
     parseFiniteOr, truncateUtf8Bytes, crc32Bytes, packHidReport,
     formatBcd, formatFwVersionState, computeBiquad, magDbForCoeffs,
