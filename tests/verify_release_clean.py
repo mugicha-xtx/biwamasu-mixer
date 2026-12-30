@@ -44,6 +44,7 @@ required_files = [
     'tests/test_web_tool.py',
     'tests/eq_import_cases.json',
     'images/audio-flow.svg',
+    'images/logo.png',
     'images/overview.jpg',
     'images/wiring-2-omnibus.jpg',
     'images/wiring-2-pico1.jpg',

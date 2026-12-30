@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="images/logo.png" alt="Biwamasu Mixer" width="400">
+</p>
+
 # Biwamasu Mixer
 
 > **English**: Architecture & USB PID notes: **[English Summary](#english-summary)** ｜ BOM & pin-to-pin wiring: **[hardware/README.md](hardware/README.md)** ｜ The **[Web Setting Tool](https://mugicha-xtx.github.io/biwamasu-mixer/)** has an **`EN`** toggle (top right). For full assembly & Windows/OBS setup steps, translate this page with your browser or pass it to an AI assistant (personal DIY project; no individual support).
